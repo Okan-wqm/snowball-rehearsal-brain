@@ -151,13 +151,12 @@ class Artifacts(unittest.TestCase):
         others = {(r["part"], r["kind"]): r for r in self.other_writers_rows()}
         revert = others[("events", "revert")]
         self.assert_reason({k: v for k, v in revert.items() if k != "cause"}, "row.cause: missing")
-        # tohum/26f:17-18 ``{merge_sha, head_sha}``: the head is a commit id when it is there; a row of the
-        # earlier shape (``merge_sha`` alone, what the referee transferred before 2026-11-28 writes) conforms
+        # tohum/26f:17-18 ``{merge_sha, head_sha}``: both required, each a commit id
         self.assertEqual(revert["payload"], {"merge_sha": "a" * 40, "head_sha": "b" * 40})
         self.assert_reason(dict(revert, payload=dict(revert["payload"], head_sha="b" * 39)), "payload.head_sha")
         self.assert_reason(dict(revert, payload=dict(revert["payload"], head_sha=None)), "payload.head_sha")
         self.assert_reason(dict(revert, payload=dict(revert["payload"], base_sha="b" * 40)), "payload.base_sha")
-        self.assertEqual(schema.row_reasons(stored(dict(revert, payload={"merge_sha": "a" * 40}))), [])
+        self.assert_reason(dict(revert, payload={"merge_sha": "a" * 40}), "payload.head_sha")
         self.assert_reason(dict(revert, payload={"head_sha": "b" * 40}), "payload.merge_sha")
         plant = others[("drill", "plant")]
         self.assert_reason(dict(plant, payload=dict(plant["payload"], drill="lesson")), "payload.drill")

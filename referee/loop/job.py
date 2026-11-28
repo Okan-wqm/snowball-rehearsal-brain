@@ -353,10 +353,8 @@ refused tree is ``pulled_invalid``). Then:
   not of the form ``ledger.anchor`` reads, and carries ``heads`` and ``state``; Rekor unreadable, or an answer that
   is not the entry asked for, is unusable. Then tohum/13's chain break of ``brain/integration`` (E637), still
   before the target's tree is fetched: the listed head against the commit the anchored ledger names
-  (``loop.integration``; ``_cek_integration``): for a ``cut`` or ``merge`` row and for a ``revert`` row that names
-  its ``head_sha`` (tohum/26f:78-79) the head must be that commit and
-  nothing is fetched; for a revert row without it (the earlier shape, ``loop.integration``) the head's ancestry is fetched without trees into
-  ``cek-*/integration-history.git`` (a failed fetch is unusable) and the head judged by its parents and tree id; a
+  (``loop.integration``; ``_cek_integration``): the head must be the commit the ``cut`` or ``merge`` row or
+  the ``revert`` row's ``head_sha`` (tohum/26f:78-79) names, and nothing is fetched; a
   refusal is ``integration_refused`` with ``loop.integration``'s reasons and carries ``heads``, ``state``, ``root``
   and, when the ledger names one, ``integration`` (the row and the commit it names: the break's row; the head is
   in ``heads``). Then ``pulled_refused`` with
@@ -370,7 +368,7 @@ refused tree is ``pulled_invalid``). Then:
   and ``assembled``. When all of it holds, the line's ``accepted`` has ``brain_sha`` (the accepted commit: ``candidates/`` and ``targets/`` are read there),
   ``transfer_sha`` (the transfer row's commit) and ``referee_tree_sha256`` (the ``referee/`` hash of
   ``transfer_sha``, equal to the row's), ``result_sha256``, ``artifact_id``; each target's line has ``heads`` (branch to commit), ``state`` (``head``, ``previous``, ``rows``),
-  ``root`` (``root``, ``rekor_uuid``), ``integration`` (``row_id``, ``kind``, ``sha``: the row of the ledger that names ``brain/integration``'s commit, or, with kind ``reverted``, a revert row without ``head_sha`` and the merge it reverted, which is not the head; ``None`` in a genesis cycle), ``assembled`` (``target``, ``commit``, ``candidates``, ``organs``: the ids of the organs carried, ``loop.cek`` "Organs", ``snapshot_id``: the clean snapshot's, ``snapshot.make``, and ``mutations``: the ids ``cases.build`` proposed), ``profile``
+  ``root`` (``root``, ``rekor_uuid``), ``integration`` (``row_id``, ``kind``, ``sha``: the row of the ledger that names ``brain/integration``'s commit; ``None`` in a genesis cycle), ``assembled`` (``target``, ``commit``, ``candidates``, ``organs``: the ids of the organs carried, ``loop.cek`` "Organs", ``snapshot_id``: the clean snapshot's, ``snapshot.make``, and ``mutations``: the ids ``cases.build`` proposed), ``profile``
   (``unit_id``); the job's ``checked`` is ``CEK_CHECKED``: every check of D1's row has run. When every target
   holds, each served target's assembled directory, the bytes MF4 judged, is moved to ``$RUNNER_TEMP/out/pulled/<id>``
   and ``served.json`` written (``_hand_over``; ``out/pulled`` must not exist before, else exit 2), the line has ``ok`` true and ``done`` ``["D1"]``, exit 0, so the upload step runs and ``getir``, ``kos``,
@@ -1497,7 +1495,7 @@ def _cek_target(environ: dict[str, str], files: dict[str, bytes], target: dict, 
         if "reason" in anchored:
             return dict(anchored, heads=heads, state=state)
         commit = heads[B.INTEGRATION]
-        named = _cek_integration(url, commit, chains[B.STATE_LEDGER], root, git, environ)
+        named = _cek_integration(commit, chains[B.STATE_LEDGER])
         if "reason" in named:
             return dict(named, heads=heads, state=state, root=anchored)
     target_dir = os.path.join(root, "target.git")
@@ -1573,27 +1571,16 @@ def _cek_root(chains: dict[str, bytes | None], entries: Any) -> dict[str, Any]:
     return {"root": found["root"], "rekor_uuid": found["rekor_uuid"]}
 
 
-def _cek_integration(url: str, head: str, ledger: bytes, root: str, git: str,
-                     environ: dict[str, str]) -> dict[str, Any]:
+def _cek_integration(head: str, ledger: bytes) -> dict[str, Any]:
     """tohum/13's chain break of ``brain/integration`` (E637, ``loop.integration``) on the verified and anchored
     ledger: the row and commit it names, ``{row_id, kind, sha}``, or ``{reason: integration_refused, reasons,
-    integration?}`` (``integration`` the named row and commit, when the ledger names one). Only for a ``reverted`` row
-    (a revert row without ``head_sha``, ``ledger.serial.integration_tip``) is anything fetched: the head's ancestry without trees (``loop.fetch`` ``history``) into
-    ``cek-*/integration-history.git``."""
+    integration?}`` (``integration`` the named row and commit, when the ledger names one). Nothing is fetched: the
+    listed head is compared with the commit named."""
     try:
         tip = IG.named(ledger)
     except P.PulledError as exc:
         return {"reason": "integration_refused", "reasons": exc.reasons}
-    if tip["kind"] != "reverted":
-        reasons = IG.reasons(tip, head)
-    else:
-        history_dir = os.path.join(root, "integration-history.git")
-        try:
-            F.fetch(history_dir, url, head, git=git, environ=environ, history=True)
-        except P.PulledError as exc:
-            raise Unusable("cek: integration history fetch: %s" % ", ".join(exc.reasons)) from None
-        with G.GitBatch(history_dir, git=git, environ=environ) as history:
-            reasons = IG.reasons(tip, head, history)
+    reasons = IG.reasons(tip, head)
     return {"reason": "integration_refused", "reasons": reasons, "integration": tip} if reasons else tip
 
 
