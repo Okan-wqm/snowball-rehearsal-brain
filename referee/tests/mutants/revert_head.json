@@ -109,10 +109,10 @@
    ]
   },
   {
-   "id": "yaz_standing_revert_row_head",
+   "id": "yaz_standing_revert_row_head_is_the_reverted_merge",
    "file": "loop/write_cycle.py",
    "old": "reverted and reverted[\"merge_sha\"]) + frozen,",
-   "new": "reverted and reverted[\"commit\"]) + frozen,",
+   "new": "reverted and reverted[\"reverted\"]) + frozen,",
    "tests": [
     "test_loop_write.D7.test_a_revert_that_ended_before_its_merge_is_finished_by_the_next_cycle"
    ]
