@@ -742,8 +742,71 @@
   {
    "id": "open_given_has_no_check",
    "file": "tests/agent_rules.py",
-   "old": "\"earns\": earns, \"improves\": improves,\n          \"open_given\": open_given}",
-   "new": "\"earns\": earns, \"improves\": improves}",
+   "old": "\"earns\": earns, \"improves\": improves,\n          \"open_given\": open_given, \"own_diff_repaired\"",
+   "new": "\"earns\": earns, \"improves\": improves,\n          \"own_diff_repaired\"",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "own_diff_repaired_has_no_check",
+   "file": "tests/agent_rules.py",
+   "old": "\"open_given\": open_given, \"own_diff_repaired\": own_diff_repaired}",
+   "new": "\"open_given\": open_given}",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "a_finding_without_in_diff_is_not_seen",
+   "file": "tests/agent_rules.py",
+   "old": "if A.IN_DIFF not in f]",
+   "new": "if False]",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "any_carried_finding_refutes_repaired",
+   "file": "tests/agent_rules.py",
+   "old": "if f.get(A.IN_DIFF) is True and f[\"verdict\"] == A.CARRIED]",
+   "new": "if f[\"verdict\"] == A.CARRIED]",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "any_finding_in_the_diff_refutes_repaired",
+   "file": "tests/agent_rules.py",
+   "old": "if f.get(A.IN_DIFF) is True and f[\"verdict\"] == A.CARRIED]",
+   "new": "if f.get(A.IN_DIFF) is True]",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "a_carried_finding_in_the_diff_does_not_refute",
+   "file": "tests/agent_rules.py",
+   "old": "REFUTED if unstated or carried else HELD",
+   "new": "REFUTED if unstated else HELD",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "repaired_judges_runs_of_closed_designs",
+   "file": "tests/agent_rules.py",
+   "old": "if A.design_of(run, ctx[\"closed\"]) == len(ctx[\"closed\"]) + 1 for f in run[\"findings\"]]",
+   "new": "for f in run[\"findings\"]]",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "repaired_is_due_without_a_run",
+   "file": "tests/agent_rules.py",
+   "old": "NOT_DUE if not runs else REFUTED if unstated",
+   "new": "REFUTED if unstated",
    "tests": [
     "test_agent_rules.py"
    ]

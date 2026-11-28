@@ -61,13 +61,14 @@ The rules, each bound by ``tests/test_agent_run.py``:
    ``findings``. A finding has exactly ``n`` (the integers 1, 2, ... in order), ``class``, ``claim`` (texts),
    ``ref`` (text or null), ``verdict`` (one of ``VERDICTS2``), ``evidence`` (text or null; text unless the
    verdict is ``unjudged``: for ``caught`` the test that was red before the repair and green after, or the
-   referee's or rival's confirmation; for ``false_alarm`` the reason; for ``carried`` why it is true and not
-   repaired here), ``carried_in`` (for ``carried``: ``reports/<file>.json`` or a row id ``f<n>``, the place that
+   referee's or rival's confirmation; for ``false_alarm`` the reason; for ``carried`` why it is true, stood before
+   the push and is not repaired here), ``carried_in`` (for ``carried``: ``reports/<file>.json`` or a row id ``f<n>``, the place that
    keeps it open; null for any other verdict), ``repeat_of`` (null, or ``f<n>#<m>``: the earlier finding
    this one says again) and ``in_diff`` (true when the defect the finding names is in what the push's diff adds
    or changes, false when it stood before the push; null only while the verdict is ``unjudged``). It is the
    session's word, as the verdict is. A finding with ``in_diff`` true and the verdict ``carried`` is refused
-   (``carried_in_diff:<n>``): what a push itself adds is repaired in that push or the finding is refused with
+   when ``record`` writes it, in a run's row or an amending one (``carried_in_diff:<n>``; a row that holds one
+   all the same is read by rule 6, and the rule ``repaired`` of ``tests/agent_rules.py`` is refuted by it): what a push itself adds is repaired in that push or the finding is refused with
    its reason; ``carried`` is for what stood before (the third design of the rules was closed on a finding
    carried so, founder row f2312). The rows written before this key carry none and are still read (rule 6); a
    row written now states it for every finding (``in_diff_unstated:<n>``). A count is an integer of 0 or more, not a boolean; a text is a string that is not

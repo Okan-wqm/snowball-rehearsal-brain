@@ -756,6 +756,19 @@ class Brain(unittest.TestCase):
         self.assertIn("`improves` refutes in two cases the owner's third condition (tohum/00e E697) does not ask it "
                       "to", text)
 
+    def test_the_skill_and_the_tool_say_carried_is_for_what_stood_before_the_push_and_where_it_is_refused(self):
+        with open(os.path.join(ROOT, "skills", "agents", "SKILL.md"), encoding="utf-8") as f:
+            step = " ".join(f.read().split()).partition("7. Read each finding")[2].partition("8. `python3")[0]
+        tool = " ".join(A.__doc__.split())
+        for text in (step, tool):
+            self.assertNotIn("when it is true and this push does not repair it", text)
+            self.assertNotIn("why it is true and not repaired here", text)
+        self.assertIn("`carried` when it is true, stood before this push and this push does not repair it", step)
+        self.assertIn("for ``carried`` why it is true, stood before the push and is not repaired here", tool)
+        # the refusal is the writer's; a row that holds such a finding is read (OwnDiffRepaired judges it)
+        self.assertIn("is refused when ``record`` writes it, in a run's row or an amending one "
+                      "(``carried_in_diff:<n>``; a row that holds one all the same is read by rule 6", tool)
+
     def test_the_skill_names_every_rule_and_the_commands_of_a_run(self):
         with open(os.path.join(ROOT, "skills", "agents", "SKILL.md"), "rb") as f:
             fields, body = A.front_matter(f.read(), A.SKILL_KEYS)

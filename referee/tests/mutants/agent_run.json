@@ -157,7 +157,7 @@
   {
    "id": "run_file_not_checked",
    "file": "tests/agent_run.py",
-   "old": "    check_run2(run)\n    return _append(pack",
+   "old": "    check_run2(run, written=True)\n    return _append(pack",
    "new": "    return _append(pack",
    "tests": [
     "test_agent_run.py"
@@ -589,7 +589,7 @@
   {
    "id": "amend_findings_not_checked",
    "file": "tests/agent_run.py",
-   "old": "    check_findings2(run[\"findings\"])\n    text = FORM2",
+   "old": "    check_findings2(run[\"findings\"], written=True)\n    text = FORM2",
    "new": "    text = FORM2",
    "tests": [
     "test_agent_run.py"
@@ -1509,6 +1509,60 @@
    "file": "tests/agent_run.py",
    "old": "- open.json: what the Founder",
    "new": "open.json: what the Founder",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "carried_in_diff_is_written",
+   "file": "tests/agent_run.py",
+   "old": "        if written and f[IN_DIFF] is True and f[\"verdict\"] == CARRIED:\n            raise Fault(\"carried_in_diff:%d\" % i)\n",
+   "new": "",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "in_diff_unstated_is_written",
+   "file": "tests/agent_run.py",
+   "old": "        if written and IN_DIFF not in f:\n            raise Fault(\"in_diff_unstated:%d\" % i)\n",
+   "new": "",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "in_diff_null_beside_a_verdict",
+   "file": "tests/agent_run.py",
+   "old": "(f[IN_DIFF] is None and f[\"verdict\"] == UNJUDGED)",
+   "new": "f[IN_DIFF] is None",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "in_diff_not_a_bool",
+   "file": "tests/agent_run.py",
+   "old": "type(f[IN_DIFF]) is bool or",
+   "new": "isinstance(f[IN_DIFF], (bool, int, str)) or",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "a_run_s_findings_are_not_held_to_in_diff",
+   "file": "tests/agent_run.py",
+   "old": "    check_run2(run, written=True)\n",
+   "new": "    check_run2(run)\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "an_amending_row_s_findings_are_not_held_to_in_diff",
+   "file": "tests/agent_run.py",
+   "old": "    check_findings2(run[\"findings\"], written=True)\n",
+   "new": "    check_findings2(run[\"findings\"])\n",
    "tests": [
     "test_agent_run.py"
    ]

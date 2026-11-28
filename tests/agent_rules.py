@@ -290,6 +290,12 @@ def improves(ctx: dict) -> tuple[str, dict]:
     return _each(ctx, judge)
 
 
+def _worst(seen: dict) -> tuple[str, dict]:
+    """Rule 3's last sentence for a check that judges each agent itself: one refuting refutes."""
+    states = [o["state"] for o in seen.values()]
+    return (REFUTED if REFUTED in states else HELD if HELD in states else NOT_DUE), seen
+
+
 def open_given(ctx: dict) -> tuple[str, dict]:
     seen = {}
     for name in ctx["agents"]:
@@ -298,8 +304,7 @@ def open_given(ctx: dict) -> tuple[str, dict]:
         without = [row_id for row_id, run in now.items() if run["open_sha256"] is None]
         seen[name] = {"state": NOT_DUE if not now else REFUTED if without else HELD, "runs": len(now),
                       "without": without}
-    states = [o["state"] for o in seen.values()]
-    return (REFUTED if REFUTED in states else HELD if HELD in states else NOT_DUE), seen
+    return _worst(seen)
 
 
 def own_diff_repaired(ctx: dict) -> tuple[str, dict]:
@@ -313,8 +318,7 @@ def own_diff_repaired(ctx: dict) -> tuple[str, dict]:
         runs = sum(A.design_of(run, ctx["closed"]) == len(ctx["closed"]) + 1 for run in ctx["runs"][name].values())
         seen[name] = {"state": NOT_DUE if not runs else REFUTED if unstated or carried else HELD, "runs": runs,
                       "unstated": unstated, "carried": carried}
-    states = [o["state"] for o in seen.values()]
-    return (REFUTED if REFUTED in states else HELD if HELD in states else NOT_DUE), seen
+    return _worst(seen)
 
 
 CHECKS = {"definitions": definitions, "calls_are_rows": calls_are_rows, "no_unjudged_left": no_unjudged_left,

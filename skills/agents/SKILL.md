@@ -48,7 +48,7 @@ One run (rule `recorded`):
    a call has no row of this session and refutes `recorded`.
 7. Read each finding against the code yourself and give it a verdict (rule `judged`): `caught` with the test
    that was red before the repair and green after, or the rival's or the referee's confirmation; `false_alarm`
-   with the reason; `carried` when it is true and this push does not repair it, with `carried_in` naming the
+   with the reason; `carried` when it is true, stood before this push and this push does not repair it, with `carried_in` naming the
    report (`reports/<file>.json`) or the ledger row that keeps it open; a finding that says an earlier one again
    keeps the agent's `repeat_of`. `unjudged` is for a run still being read; no finding leaves the session so.
    Each finding also states `in_diff` (rule `repaired`): true when its defect is in what this push's diff adds
