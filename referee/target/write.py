@@ -15,8 +15,9 @@ no other repository):
   (reads; ``<branch>`` must be a valid branch name, it need not be under ``brain/``; ``<sha>`` is 40 lowercase hex);
 - ``GET pulls?state=closed&head=<owner>:brain/c/<id>&base=brain/integration&per_page=100`` (a read, the one route
   with a query, taken only in this spelling, ``Guard.closed_route``'s, tohum/29u:47-53: ``<owner>`` is the
-  configured repository's, the head is a candidate's branch, ``brain/c/`` and one more component of a valid branch
-  name, the base is ``brain/integration`` and no other; "Closed pull" below);
+  configured repository's, the head is a candidate's branch, ``brain/c/<id>`` with ``<id>`` a candidate id
+  (``runner.kos.CANDIDATE_ID``) that makes a valid branch name, the base is ``brain/integration`` and no other;
+  "Closed pull" below);
 - ``POST git/refs`` ``{ref, sha}``: ``ref`` under ``refs/heads/brain/``;
 - ``PATCH git/refs/heads/<branch>`` ``{sha, force?}``: branch under ``brain/``, ``force`` absent or false;
 - ``POST git/commits`` ``{message, tree, parents}``: zero, one or two parents (creates an object, writes no ref;
@@ -133,9 +134,9 @@ Outside, stated: a pull request closed from a fork's branch of the same name is 
 ``head`` filter (an item's repository is not read here); a pull request the writer's own earlier merge closed is
 merged and is not counted; who closed it and when is not read, so one that GitHub closed because its branch was
 deleted (tohum/25a's deletion before a genesis) counts like a person's, also after that genesis (tohum/29u:57-61:
-no bound of time, the built refusal stands). The guard does not judge ``<id>`` as a candidate id
-(``runner.kos.CANDIDATE_ID``: its first character and its length): it takes any one component that makes
-``brain/c/<id>`` a valid branch name.
+no bound of time, the built refusal stands). The guard judges ``<id>`` by the widest form a candidate id has,
+a ready candidate's (``runner.kos.CANDIDATE_ID``, where a dot may stand), and by the branch name it makes; that
+the id is the cycle's decided candidate is the caller's (``target.land``).
 
 Known limits, stated: the base of a pull request is checked from the response the guard saw; GitHub's merge
 endpoint pins the head (``sha``), not the base, so a base changed between that response and the merge is not
@@ -246,6 +247,7 @@ import urllib.request
 from typing import Any, Callable
 
 from gate import secrets
+from runner import kos
 from target import branches
 import cli
 import httpbody
@@ -388,8 +390,8 @@ class Guard:
         if not m or m.group(1) != self.owner or m.group(3) != branches.INTEGRATION:
             return False
         head = m.group(2)
-        return head.startswith(branches.CANDIDATE_PREFIX) and "/" not in head[len(branches.CANDIDATE_PREFIX):] \
-            and not branch_reasons(head)
+        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \
+            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))
 
     def _rest(self, path: Any) -> str | None:
         if not isinstance(path, str) or not path.startswith(self.prefix):

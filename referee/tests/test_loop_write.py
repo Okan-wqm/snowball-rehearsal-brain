@@ -290,7 +290,9 @@ class StateBase(YazBase):
 
 class Through:
     """A fake GitHub behind ``act(n, method, path)``, asked before each request that is no ``GET`` (``n`` counts them
-    from 0): an answer it returns is the request's and the fake does not receive it; ``None`` sends it on."""
+    from 0): an answer it returns is the request's and the fake does not receive it, but one that begins with
+    ``LANDED`` is given after the fake received the request (it took effect, its answer was lost); ``None`` sends
+    the request on."""
 
     def __init__(self, gh, act):
         self.gh, self.act, self.asked = gh, act, 0

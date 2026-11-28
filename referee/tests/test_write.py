@@ -1155,8 +1155,12 @@ class ClosedPulls(unittest.TestCase):
                      "git/refs?state=closed&%s&%s&per_page=100" % (h, b)):
             self.assertEqual(check("GET", rest), (["route_not_allowed"], []), rest)
         self.assertEqual(check("GET", self.ROUTE, prefix="/repos/acme/other/"), (["route_not_allowed"], []))
-        for cid in ("k0-17", "a.b_c", "-x"):  # one component of a valid branch name; the id's own form is not judged
+        for cid in ("k0-17", "a.b_c", "k" * 128):
             self.assertEqual(check("GET", guard.closed_route("brain/c/" + cid, "brain/integration")), ([], []), cid)
+        # tohum/29u:50: <id> is a candidate id; a valid branch name that is none, and an id that makes no branch name
+        for cid in ("-x", "_x", ".x", "k" * 129, "a..b", "a.", "a.lock", "a~b", "a b"):
+            self.assertEqual(check("GET", guard.closed_route("brain/c/" + cid, "brain/integration")),
+                             (["route_not_allowed"], []), cid)
 
     def test_one_read_and_the_closed_unmerged_pulls_of_the_branch(self):
         gh, wr, root = world()

@@ -186,7 +186,7 @@
   {
    "id": "closed_route_any_head",
    "file": "target/write.py",
-   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and \"/\" not in head[len(branches.CANDIDATE_PREFIX):] \\\n            and not branch_reasons(head)",
+   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))",
    "new": "        return not branch_reasons(head)",
    "tests": [
     "test_write.ClosedPulls.test_the_route_is_taken_in_one_spelling_only",
@@ -194,10 +194,10 @@
    ]
   },
   {
-   "id": "closed_route_head_of_two_components",
+   "id": "closed_route_head_any_id",
    "file": "target/write.py",
-   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and \"/\" not in head[len(branches.CANDIDATE_PREFIX):] \\\n            and not branch_reasons(head)",
-   "new": "        return head.startswith(branches.CANDIDATE_PREFIX) \\\n            and not branch_reasons(head)",
+   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))",
+   "new": "        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head)",
    "tests": [
     "test_write.ClosedPulls.test_the_route_is_taken_in_one_spelling_only",
     "test_write.ClosedPulls.test_another_head_or_base_is_refused_with_nothing_sent"
@@ -206,8 +206,8 @@
   {
    "id": "closed_route_head_no_branch_name",
    "file": "target/write.py",
-   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and \"/\" not in head[len(branches.CANDIDATE_PREFIX):] \\\n            and not branch_reasons(head)",
-   "new": "        return head.startswith(branches.CANDIDATE_PREFIX) and \"/\" not in head[len(branches.CANDIDATE_PREFIX):]",
+   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))",
+   "new": "        return head.startswith(branches.CANDIDATE_PREFIX) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))",
    "tests": [
     "test_write.ClosedPulls.test_the_route_is_taken_in_one_spelling_only"
    ]
@@ -215,8 +215,8 @@
   {
    "id": "closed_route_head_prefix_unanchored",
    "file": "target/write.py",
-   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and \"/\" not in head[len(branches.CANDIDATE_PREFIX):] \\\n            and not branch_reasons(head)",
-   "new": "        return branches.CANDIDATE_PREFIX in head and \"/\" not in head.split(branches.CANDIDATE_PREFIX, 1)[1] \\\n            and not branch_reasons(head)",
+   "old": "        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))",
+   "new": "        return branches.CANDIDATE_PREFIX in head and not branch_reasons(head) \\\n            and bool(kos.CANDIDATE_ID.fullmatch(head.split(branches.CANDIDATE_PREFIX, 1)[1]))",
    "tests": [
     "test_write.ClosedPulls.test_the_route_is_taken_in_one_spelling_only"
    ]
