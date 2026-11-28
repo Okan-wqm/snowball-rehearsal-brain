@@ -3,8 +3,8 @@
   {
    "id": "schema_head_sha_any_text",
    "file": "ledger/schema.py",
-   "old": "\"head_sha\": hex40})",
-   "new": "\"head_sha\": text})",
+   "old": "shape({\"merge_sha\": hex40}, {\"head_sha\": hex40})",
+   "new": "shape({\"merge_sha\": hex40}, {\"head_sha\": text})",
    "tests": [
     "test_schema.py"
    ]
@@ -12,17 +12,17 @@
   {
    "id": "schema_head_sha_refused",
    "file": "ledger/schema.py",
-   "old": "shape({\"merge_sha\": hex40, \"head_sha\": hex40})",
+   "old": "shape({\"merge_sha\": hex40}, {\"head_sha\": hex40})",
    "new": "shape({\"merge_sha\": hex40})",
    "tests": [
     "test_schema.py"
    ]
   },
   {
-   "id": "schema_head_sha_optional",
+   "id": "schema_row_without_head_refused",
    "file": "ledger/schema.py",
-   "old": "shape({\"merge_sha\": hex40, \"head_sha\": hex40})",
-   "new": "shape({\"merge_sha\": hex40}, {\"head_sha\": hex40})",
+   "old": "shape({\"merge_sha\": hex40}, {\"head_sha\": hex40})",
+   "new": "shape({\"merge_sha\": hex40, \"head_sha\": hex40})",
    "tests": [
     "test_schema.py"
    ]
@@ -48,10 +48,46 @@
   {
    "id": "tip_names_the_reverted_merge",
    "file": "ledger/serial.py",
-   "old": "\"kind\": \"revert\", \"sha\": row[\"payload\"][\"head_sha\"]}",
-   "new": "\"kind\": \"revert\", \"sha\": row[\"payload\"][\"merge_sha\"]}",
+   "old": "\"sha\": row[\"payload\"][\"head_sha\" if named else \"merge_sha\"]}",
+   "new": "\"sha\": row[\"payload\"][\"merge_sha\"]}",
    "tests": [
     "test_serial.py"
+   ]
+  },
+  {
+   "id": "tip_row_without_head_reads_as_a_head",
+   "file": "ledger/serial.py",
+   "old": "\"kind\": \"revert\" if named else \"reverted\",",
+   "new": "\"kind\": \"revert\",",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "revert_head_judged_by_shape",
+   "file": "loop/integration.py",
+   "old": "    if tip[\"kind\"] != \"reverted\":\n        return",
+   "new": "    if tip[\"kind\"] not in (\"reverted\", \"revert\"):\n        return",
+   "tests": [
+    "test_loop_integration.py"
+   ]
+  },
+  {
+   "id": "cek_revert_head_fetches_history",
+   "file": "loop/job.py",
+   "old": "    if tip[\"kind\"] != \"reverted\":\n        reasons = IG.reasons(tip, head)",
+   "new": "    if tip[\"kind\"] not in (\"reverted\", \"revert\"):\n        reasons = IG.reasons(tip, head)",
+   "tests": [
+    "test_loop_cek.CekJob.test_a_revert_row_names_the_head_its_revert_left"
+   ]
+  },
+  {
+   "id": "cek_revert_head_unjudged",
+   "file": "loop/job.py",
+   "old": "    if tip[\"kind\"] != \"reverted\":\n        reasons = IG.reasons(tip, head)",
+   "new": "    if tip[\"kind\"] != \"reverted\":\n        reasons = [] if tip[\"kind\"] == \"revert\" else IG.reasons(tip, head)",
+   "tests": [
+    "test_loop_cek.CekJob.test_a_revert_row_names_the_head_its_revert_left"
    ]
   },
   {

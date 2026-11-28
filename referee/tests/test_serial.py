@@ -16,7 +16,8 @@ written by ``ledger.append`` (the cycle's writer) with rows of ``ledger.schema``
   ledger (a row of no known type, an observation without its ``fixable``) answers nothing;
 - ``integration_tip`` (tohum/13:56-58): the last row in file order that records a write on ``brain/integration``
   and the commit it names: the cut row's base, a gate merge's and a planted merge's merge commit, a revert row's
-  ``head_sha`` (the head its revert left, tohum/26f:78-79; a revert row without it answers nothing); none in a ledger without such a row (a decision, a sentinel end, a ratchet base name none); an
+  ``head_sha`` (the head its revert left, tohum/26f:78-79; a row of the earlier shape, without it, answers kind
+  ``reverted`` and the merge it reverted); none in a ledger without such a row (a decision, a sentinel end, a ratchet base name none); an
   unreadable ledger answers nothing;
 - ``used_ids`` (tohum/26p:76-80): the ids with both a ``decision`` merge row and a ``merge`` row since the last
   genesis row; either row alone, a reject and a planted merge name none; a revert or an end frees no id; a genesis
@@ -217,11 +218,9 @@ class IntegrationTip(unittest.TestCase):
         # a revert row names the head its revert left, not the merge it reverted (tohum/26f:78-79, 13:53-54)
         self.assertEqual(self.tip(START, cut("k", M1), merge("c1", M2), reverted("r1", M2, "test_regression", M3)),
                          {"row_id": "r1", "kind": "revert", "sha": M3})
-        # one without ``head_sha`` names no head: the ledger does not conform and answers nothing
-        with self.assertRaises(SE.Unusable) as ctx:
-            self.tip(START, cut("k", M1), merge("c1", M2),
-                     row("r1", "events", "revert", {"merge_sha": M2}, "test_regression"))
-        self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
+        # one of the earlier shape (``merge_sha`` alone) names no head: the merge it reverted, said so by kind
+        self.assertEqual(self.tip(START, cut("k", M1), merge("c1", M2), reverted("r1", M2, "test_regression", None)),
+                         {"row_id": "r1", "kind": "reverted", "sha": M2})
 
     def test_the_last_one_in_file_order(self):
         rows = [START, cut("k", M1), merge("c1", M2), reverted("r1", M2, "test_regression"), merge("c2", M3)]

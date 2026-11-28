@@ -20,9 +20,11 @@ other key), each key's shape, and whether ``cause`` is required (a failed or rev
 tohum/26j). The words are the seed's vector pages' choices, which tohum/26 does not
 list yet (tohum/29m, 29n, 29o: "26'ya girmelidir"): the ``drill`` ``commit`` and ``plant`` payloads and the
 ``events`` ``revert`` row are 29m's (MF14, ``harness.revert_drill``; the revert row's payload is
-``ledger.events.revert_payload``'s ``{merge_sha, head_sha}``, tohum/26f:17-18, written by the loop's D7; both are
-required: a revert row with ``merge_sha`` alone, as the build wrote it before it followed that page, does not
-conform, and a ledger that holds one is refused whole); the ``cost`` payload is ``llm.call``'s (MF15,
+``ledger.events.revert_payload``'s ``{merge_sha, head_sha}``, tohum/26f:17-18, written by the loop's D7; ``head_sha``
+is optional here: the build wrote ``{merge_sha}`` alone until 2026-11-28, the referee transferred before that day
+writes it so into the targets' ledgers (seen on the live toy, reports/seed-108), a ledger only grows and is
+checked whole; no page gives a rule for such a row, and this module does not tell an old row from a new one
+without the field); the ``cost`` payload is ``llm.call``'s (MF15,
 its ``usd_micros`` the field 29n's brake sums); ``status`` and ``status_edited`` are ``status.block``'s (MF16, 29n);
 ``genesis`` is 29o's twelve keys; ``sentinel`` is tohum/26f's ``{merge_sha, verdict: green|flaky, red: [], flaky}``
 (``red`` always empty: a red ends at its ``revert`` row, 26f), D7's (``ledger.events.sentinel``); ``merge`` (tohum/26d:
@@ -333,7 +335,7 @@ ROW_TYPES: dict[tuple[str, str], tuple[Check, Any]] = {
     ("events", "ratchet_base"): (shape({"base_run_sha256": hex64, "counts": map_of(count)}), False),
     ("events", "observation"): (shape({"base_run_sha256": hex64, "fixable": list_of(FIXABLE)}), False),
     ("events", "decision"): (DECISION, _rejected),
-    ("events", "revert"): (shape({"merge_sha": hex40, "head_sha": hex40}), True),
+    ("events", "revert"): (shape({"merge_sha": hex40}, {"head_sha": hex40}), True),
     ("events", "merge"): (lambda p, where: MERGE(p, where) or _hunk_paths(p, where), False),
     ("events", "sentinel"): (shape({"merge_sha": hex40, "verdict": one_of(*SENTINEL_ENDS), "red": empty_list,
                                     "flaky": list_of(text, unique_sorted=True)}), False),

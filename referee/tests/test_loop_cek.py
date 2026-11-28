@@ -33,10 +33,11 @@
   ``loop.integration``; its own rules are ``test_loop_integration.py``'s): the fixture ledger's cut row names the
   listed ``brain/integration`` head; a head other than the commit the last naming row (cut, merge, plant) names is
   ``integration_refused`` (``head_not_named``) with ``integration`` (the row and its commit) before the target is
-  fetched, a ledger naming none is ``integration_unnamed``, a ledger of another shape is refused; after a revert
-  row the head is the commit its ``head_sha`` names, nothing of its ancestry is fetched, and a head still at the
-  merge, a commit after the revert's merge and a second merge of the same revert commit are ``head_not_named``;
-  a ledger whose revert row has no ``head_sha`` is refused as one that does not conform; a genesis cycle
+  fetched, a ledger naming none is ``integration_unnamed``, a ledger of another shape is refused; a revert row
+  with ``head_sha`` names its head as they do, a second commit of a revert's shape is not it; after a revert
+  row without ``head_sha`` the head's ancestry is fetched without trees into ``integration-history.git`` and the gate's revert of the
+  named merge passes, a head still at the merge, a commit after the revert and a head keeping the merge's content
+  are refused, a commit the history lacks is a named reason, a failed history fetch is unusable; a genesis cycle
   has ``integration`` ``None``; ``brain/integration``'s head
   fetched and ``loop.cek.assemble`` run on both repositories' objects, then MF4's judgement of the read-back
   artifact: agreeing hashes and a recipe the check accepts end ``ok`` with ``done`` ``["D1"]``, ``accepted`` and
@@ -1242,36 +1243,71 @@ class CekJob(unittest.TestCase):
         out, _, _ = self.run_cek(target=objects, listing=self.listing(head))
         self.assertTrue(out["ok"], out)
         line = self.one(out)
-        named = {"row_id": "l3", "kind": "revert", "sha": head}
-        self.assertEqual(line["integration"], named)
+        self.assertEqual(line["integration"], {"row_id": "l3", "kind": "revert", "sha": head})
         self.assertEqual((line["heads"]["brain/integration"], line["assembled"]["commit"]), (head, head))
         self.assertEqual([a for a in (c["argv"] for c in S.calls(self.bin)) if "--filter=tree:0" in a], [])
         self.assertFalse(os.path.lexists(os.path.join(self.target_dir(), "integration-history.git")))
-        # a head the row does not name, whatever its shape: refused by the id, before the target is fetched
+        # a head with the revert's shape that the row does not name: refused by the id, nothing read
         before = S.store_tree(self.TARGET, objects)
         twin = S.commit(objects, before, b"another merge of the revert\n",
                         (merged, S.commit(objects, before, b"revert\n", (merged,))))
-        later = S.commit(objects, before, b"later\n", (head,))
-        for name, listed in (("still the merge", merged), ("a commit after the revert's merge", later),
-                             ("another merge of the same revert commit", twin)):
-            with self.subTest(name):
-                line = self.integration_refused(["head_not_named"], named, target=objects,
-                                                listing=self.listing(listed))
-                self.assertEqual(line["heads"]["brain/integration"], listed)
-                self.assertEqual([a[-1] for a in (c["argv"] for c in S.calls(self.bin))
-                                  if "fetch" in a and a[-1] == "%s:refs/pulled" % listed], [])
+        self.integration_refused(["head_not_named"], {"row_id": "l3", "kind": "revert", "sha": head},
+                                 target=objects, listing=self.listing(twin))
 
-    def test_a_revert_row_without_head_sha_is_a_ledger_that_does_not_conform(self):
-        """tohum/26f:17-18 gives the row ``{merge_sha, head_sha}``: one with ``merge_sha`` alone names no head."""
+    def test_a_revert_row_without_head_sha_names_the_head_by_the_reverts_shape(self):
         import test_serial as TS
         objects, merged, head = self.reverted_target()
-        self.renamed(TS.merge("l2", merged), row("l3", "events", "revert", {"merge_sha": merged}, "test_regression"))
+        self.renamed(TS.merge("l2", merged), reverted("l3", merged, "test_regression", None))
         self.clean()
         out, _, _ = self.run_cek(target=objects, listing=self.listing(head))
-        self.assertEqual((out["ok"], out["reason"]), (False, "integration_refused"))
-        self.assertTrue(any("payload.head_sha" in r for r in out["reasons"]), out["reasons"])
-        self.assertNotIn("integration", self.stopped(out))
-        self.assertFalse(self.target_fetched())
+        self.assertTrue(out["ok"], out)
+        line = self.one(out)
+        self.assertEqual(line["integration"], {"row_id": "l3", "kind": "reverted", "sha": merged})
+        self.assertEqual((line["heads"]["brain/integration"], line["assembled"]["commit"]), (head, head))
+        # the head's ancestry without trees, into its own directory, before the head's tree
+        argvs = [c["argv"] for c in S.calls(self.bin) if "fetch" in c["argv"]]
+        self.assertEqual([("--filter=tree:0" in a, a[-1]) for a in argvs[3:]],
+                         [(True, "%s:refs/pulled" % head), (False, "%s:refs/pulled" % head)])
+        self.assertEqual(argvs[3][-2], argvs[4][-2])  # the target's repository
+        dirs = [next(x.split("=", 1)[1] for x in a if x.startswith("--git-dir=")) for a in argvs[3:]]
+        self.assertEqual(dirs[0], os.path.join(self.target_dir(), "integration-history.git"))
+        self.assertNotEqual(dirs[0], dirs[1])
+
+    def test_a_head_that_is_not_the_revert_of_the_named_merge(self):
+        import test_serial as TS
+        objects, merged, head = self.reverted_target()
+        named = {"row_id": "l3", "kind": "reverted", "sha": merged}
+        self.renamed(TS.merge("l2", merged), reverted("l3", merged, "test_regression", None))
+        kept, _, with_content = self.reverted_target(dict(self.TARGET, **{"pkg/new.js": b"1\n"}))
+        objects.update(kept)
+        later = S.commit(objects, S.store_tree(self.TARGET, objects), b"later\n", (head,))
+        for name, listed, reasons in (("still the merge", merged, ["revert_head_parents"]),
+                                      ("a commit after the revert", later, ["revert_head_parents"]),
+                                      ("the merge's content kept", with_content, ["revert_head_tree"])):
+            with self.subTest(name):
+                line = self.integration_refused(reasons, named, target=objects, listing=self.listing(listed))
+                self.assertEqual(line["heads"]["brain/integration"], listed)
+                self.assertEqual([a[-1] for a in (c["argv"] for c in S.calls(self.bin))
+                                  if "fetch" in a and "--depth=1" in a and a[-1] == "%s:refs/pulled" % listed], [])
+        # a commit the history fetch did not bring is a reason of the same refusal, named
+        lacking = {k: v for k, v in objects.items() if k != merged}
+        self.integration_refused(["integration:object_missing:%s" % merged], named, target=lacking,
+                                 listing=self.listing(head))
+
+    def test_an_integration_history_fetch_that_fails_is_no_verdict(self):
+        import test_serial as TS
+        objects, merged, head = self.reverted_target()
+        self.renamed(TS.merge("l2", merged), reverted("l3", merged, "test_regression", None))
+
+        def wrap(git):
+            path = os.path.join(self.bin, "git-failing")
+            with open(path, "w") as fh:
+                fh.write('#!/bin/sh\ncase " $* " in *" fetch "*--filter=tree:0*) exit 128;; esac\nexec "%s" "$@"\n' % git)
+            os.chmod(path, 0o755)
+            return path
+        with self.assertRaisesRegex(J.Unusable, "cek: integration history fetch: fetch_failed:fetch:128"):
+            self.run_cek(target=objects, listing=self.listing(head), wrap=wrap)
+        self.assertFalse(os.path.lexists(os.path.join(self.temp, "out", "pulled")))
 
     def test_a_state_commit_the_fetch_did_not_bring_is_no_verdict(self):
         everything = dict(self.state_objects)
