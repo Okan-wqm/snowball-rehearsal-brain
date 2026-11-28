@@ -88,11 +88,9 @@ def plant(row_id: str, instance_id: str, merge: str) -> dict:
 REVERT_HEAD = "e" * 40
 
 
-def reverted(row_id: str, merge: str, cause: str, head: str | None = REVERT_HEAD) -> dict:
-    """The revert row as the loop writes it (``head``: the head its revert left); ``head=None`` is the row
-    written before tohum/26f gave it ``head_sha``."""
-    payload = {"merge_sha": merge} if head is None else events.revert_payload(merge, head)
-    return row(row_id, "events", "revert", payload, cause)
+def reverted(row_id: str, merge: str, cause: str, head: str = REVERT_HEAD) -> dict:
+    """The revert row as the loop writes it (``head``: the head its revert left)."""
+    return row(row_id, "events", "revert", events.revert_payload(merge, head), cause)
 
 
 def ledger_with(rows: list[dict], ledger: bytes = b"") -> bytes:

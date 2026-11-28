@@ -3,8 +3,8 @@ rows, the root, the ``status.md`` block) conforms to tohum/26, 26b and 26c and t
 (29m, 29n, 29o), as ``ledger.schema`` writes them.
 
 - the artifacts of a real activation on the in-process GitHub (genesis, cycle start, cut, ratchet base, decision,
-  merge (tohum/26d) and status rows, the root, the block), a cost row from ``llm.call``'s own constructor, the drill commit, plant and
-  revert rows from ``harness.revert_drill``'s payloads, a status-edited row from ``status.block``: no reason;
+  merge (tohum/26d) and status rows, the root, the block), a cost row from ``llm.call``'s own constructor, the drill commit and plant
+  rows from ``harness.revert_drill``'s payloads, the revert row from ``ledger.events.revert_payload``, a status-edited row from ``status.block``: no reason;
 - each rule, broken on one of those artifacts at a time, gives its reason: a missing and an extra key, a float, a
   timestamp, a part, an unknown kind, each closed set, a reject without a cause, a revert without a cause, a merge
   decision with a reject's field or a merge row's, a merge row with a decision's field or without its SHA, a genesis payload field missing, extra, or of the wrong form, a bad hash,
@@ -151,13 +151,12 @@ class Artifacts(unittest.TestCase):
         others = {(r["part"], r["kind"]): r for r in self.other_writers_rows()}
         revert = others[("events", "revert")]
         self.assert_reason({k: v for k, v in revert.items() if k != "cause"}, "row.cause: missing")
-        # tohum/26f:17-18 ``{merge_sha, head_sha}``: the head is a commit id when it is there; a row written
-        # before the page had the field (``merge_sha`` alone) stays readable, the merge it reverted does not
+        # tohum/26f:17-18 ``{merge_sha, head_sha}``: both required, each a commit id
         self.assertEqual(revert["payload"], {"merge_sha": "a" * 40, "head_sha": "b" * 40})
         self.assert_reason(dict(revert, payload=dict(revert["payload"], head_sha="b" * 39)), "payload.head_sha")
         self.assert_reason(dict(revert, payload=dict(revert["payload"], head_sha=None)), "payload.head_sha")
         self.assert_reason(dict(revert, payload=dict(revert["payload"], base_sha="b" * 40)), "payload.base_sha")
-        self.assertEqual(schema.row_reasons(stored(dict(revert, payload={"merge_sha": "a" * 40}))), [])
+        self.assert_reason(dict(revert, payload={"merge_sha": "a" * 40}), "payload.head_sha")
         self.assert_reason(dict(revert, payload={"head_sha": "b" * 40}), "payload.merge_sha")
         plant = others[("drill", "plant")]
         self.assert_reason(dict(plant, payload=dict(plant["payload"], drill="lesson")), "payload.drill")
