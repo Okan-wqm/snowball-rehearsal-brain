@@ -84,8 +84,8 @@
   {
    "id": "reverted_need_not_be_merge",
    "file": "loop/integration.py",
-   "old": "        if len(merged) != 2:",
-   "new": "        if len(merged) < 1:",
+   "old": "        if why:\n            return why",
+   "new": "        if why:\n            return []",
    "tests": [
     "test_loop_integration.py"
    ]
@@ -93,7 +93,7 @@
   {
    "id": "revert_commit_parents_free",
    "file": "loop/integration.py",
-   "old": "if G.parents(history, found[1]) != [tip[\"sha\"]]:",
+   "old": "if G.parents(history, found[1]) != revert[\"parents\"]:",
    "new": "if tip[\"sha\"] not in G.parents(history, found[1]) and False:",
    "tests": [
     "test_loop_integration.py"
@@ -102,8 +102,8 @@
   {
    "id": "revert_commit_may_be_a_merge",
    "file": "loop/integration.py",
-   "old": "if G.parents(history, found[1]) != [tip[\"sha\"]]:",
-   "new": "if G.parents(history, found[1])[:1] != [tip[\"sha\"]]:",
+   "old": "if G.parents(history, found[1]) != revert[\"parents\"]:",
+   "new": "if G.parents(history, found[1])[:1] != revert[\"parents\"]:",
    "tests": [
     "test_loop_integration.py"
    ]
@@ -111,8 +111,8 @@
   {
    "id": "revert_commit_tree_free",
    "file": "loop/integration.py",
-   "old": "both = G.tree_of(history, found[1]) == before and G.tree_of(history, head) == before",
-   "new": "both = G.tree_of(history, head) == before",
+   "old": "both = G.tree_of(history, found[1]) == revert[\"tree\"] and G.tree_of(history, head) == revert[\"tree\"]",
+   "new": "both = G.tree_of(history, head) == revert[\"tree\"]",
    "tests": [
     "test_loop_integration.py"
    ]
@@ -120,8 +120,8 @@
   {
    "id": "head_tree_free",
    "file": "loop/integration.py",
-   "old": "both = G.tree_of(history, found[1]) == before and G.tree_of(history, head) == before",
-   "new": "both = G.tree_of(history, found[1]) == before",
+   "old": "both = G.tree_of(history, found[1]) == revert[\"tree\"] and G.tree_of(history, head) == revert[\"tree\"]",
+   "new": "both = G.tree_of(history, found[1]) == revert[\"tree\"]",
    "tests": [
     "test_loop_integration.py"
    ]
@@ -129,8 +129,8 @@
   {
    "id": "tree_before_is_the_merges",
    "file": "loop/integration.py",
-   "old": "before = G.tree_of(history, merged[0])",
-   "new": "before = G.tree_of(history, merged[1])",
+   "old": "commits[merged[0]] = {\"tree\": G.tree_of(history, merged[0])}",
+   "new": "commits[merged[0]] = {\"tree\": G.tree_of(history, merged[1])}",
    "tests": [
     "test_loop_integration.py"
    ]

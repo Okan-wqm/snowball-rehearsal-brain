@@ -22,8 +22,8 @@ list yet (tohum/29m, 29n, 29o: "26'ya girmelidir"): the ``drill`` ``commit`` and
 ``events`` ``revert`` row are 29m's (MF14, ``harness.revert_drill``; the revert row's payload is
 ``ledger.events.revert_payload``'s ``{merge_sha, head_sha}``, tohum/26f:17-18, written by the loop's D7; ``head_sha``
 is optional here: the build wrote ``{merge_sha}`` alone until 2026-11-28, the referee transferred before that day
-writes it so into the targets' ledgers (seen on the live toy, reports/seed-108), a ledger only grows and is
-checked whole; no page gives a rule for such a row, and this module does not tell an old row from a new one
+writes it so into the targets' ledgers (inferred from that referee's code and its revert on the live toy, the
+row itself not read: reports/seed-108), a ledger only grows and is checked whole; no page gives a rule for such a row, and this module does not tell an old row from a new one
 without the field); the ``cost`` payload is ``llm.call``'s (MF15,
 its ``usd_micros`` the field 29n's brake sums); ``status`` and ``status_edited`` are ``status.block``'s (MF16, 29n);
 ``genesis`` is 29o's twelve keys; ``sentinel`` is tohum/26f's ``{merge_sha, verdict: green|flaky, red: [], flaky}``

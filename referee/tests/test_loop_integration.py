@@ -118,7 +118,7 @@ class Head(unittest.TestCase):
         h = self.h
         revert = h.commit(h.before, h.candidate)
         head = h.commit(h.before, h.candidate, revert)
-        self.assertEqual(self.revert_reasons(head, h.candidate), ["reverted_not_merge"])
+        self.assertEqual(self.revert_reasons(head, h.candidate), ["revert_not_merge"])
 
     def test_the_second_parent_is_a_commit_on_the_merge(self):
         h = self.h
