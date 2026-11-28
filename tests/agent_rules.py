@@ -54,7 +54,11 @@ What it does, each rule bound by ``tests/test_agent_rules.py``:
    - ``open_given``: over each agent's runs of the design in force (``agent_run.design_of``: under the rules
      and of no closed design), ``not_due`` with none, ``refuted`` when one carries no ``open_sha256`` (its
      packet held no open list; the runs are listed), else ``held``.
-   The last four are judged for each agent (a name with runs and no definition is not judged by them: its
+   - ``own_diff_repaired``: over the same runs, ``not_due`` with none, ``refuted`` when a finding, as last read,
+     carries no ``in_diff`` (``unstated``) or is ``carried`` with ``in_diff`` true (``carried``; ``agent_run``
+     refuses to write either, so only a row written past the tool shows one), else ``held``. That ``in_diff`` is
+     said rightly is the session's word and is not judged.
+   The last five are judged for each agent (a name with runs and no definition is not judged by them: its
    definition was removed). A rule over several agents is ``refuted`` when one agent refutes it, ``not_due``
    when every agent is (or there is none), else ``held``.
 4. **The log** (``calls``) is the session's transcript, JSON Lines: each line with ``type`` ``assistant`` whose
@@ -298,9 +302,24 @@ def open_given(ctx: dict) -> tuple[str, dict]:
     return (REFUTED if REFUTED in states else HELD if HELD in states else NOT_DUE), seen
 
 
+def own_diff_repaired(ctx: dict) -> tuple[str, dict]:
+    seen = {}
+    for name in ctx["agents"]:
+        now = [(row_id, f) for row_id, run in ctx["runs"][name].items()
+               if A.design_of(run, ctx["closed"]) == len(ctx["closed"]) + 1 for f in run["findings"]]
+        unstated = ["%s#%d" % (row_id, f["n"]) for row_id, f in now if A.IN_DIFF not in f]
+        carried = ["%s#%d" % (row_id, f["n"]) for row_id, f in now
+                   if f.get(A.IN_DIFF) is True and f["verdict"] == A.CARRIED]
+        runs = sum(A.design_of(run, ctx["closed"]) == len(ctx["closed"]) + 1 for run in ctx["runs"][name].values())
+        seen[name] = {"state": NOT_DUE if not runs else REFUTED if unstated or carried else HELD, "runs": runs,
+                      "unstated": unstated, "carried": carried}
+    states = [o["state"] for o in seen.values()]
+    return (REFUTED if REFUTED in states else HELD if HELD in states else NOT_DUE), seen
+
+
 CHECKS = {"definitions": definitions, "calls_are_rows": calls_are_rows, "no_unjudged_left": no_unjudged_left,
           "outcomes_known": outcomes_known, "repeats_rare": repeats_rare, "earns": earns, "improves": improves,
-          "open_given": open_given}
+          "open_given": open_given, "own_diff_repaired": own_diff_repaired}
 
 
 def judge(root: str, data: bytes, log: str | None) -> list[dict]:

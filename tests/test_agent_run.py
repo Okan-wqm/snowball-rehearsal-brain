@@ -57,8 +57,15 @@ def old_finding(n: int, verdict: str = A.UNJUDGED, evidence=None) -> dict:
             "evidence": evidence}
 
 
-def finding(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None) -> dict:
-    return {**old_finding(n, verdict, evidence), "carried_in": carried_in, "repeat_of": repeat_of}
+def finding(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None,
+            in_diff=False) -> dict:
+    return {**old_finding(n, verdict, evidence), "carried_in": carried_in, "repeat_of": repeat_of,
+            A.IN_DIFF: in_diff}
+
+
+def finding3(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None) -> dict:
+    """A finding as the third design wrote it: no ``in_diff``."""
+    return {k: v for k, v in finding(n, verdict, evidence, carried_in, repeat_of).items() if k != A.IN_DIFF}
 
 
 def run_file(*findings: dict, **over) -> dict:
@@ -574,11 +581,49 @@ class Record(Base):
                 (run_file(finding(1, repeat_of="f1")), "bad_finding:1"),
                 (run_file(finding(1, repeat_of="f1#0")), "bad_finding:1"),
                 (run_file(finding(1, repeat_of=["f1#1"])), "bad_finding:1"),
+                (run_file({**good, A.IN_DIFF: 1}), "bad_finding:1"),
+                (run_file({**good, A.IN_DIFF: "true"}), "bad_finding:1"),
+                (run_file(finding3(1, A.CAUGHT, "t")), "in_diff_unstated:1"),
+                (run_file(good, finding3(2)), "in_diff_unstated:2"),
+                (run_file(finding(1, A.CARRIED, "true", "f1", in_diff=True)), "carried_in_diff:1"),
                 (run_file("a finding"), "bad_finding:1")):
             with self.subTest(reason=reason, run=run), self.faults(reason):
                 self.record(run)
         with open(self.ledger, "rb") as f:
             self.assertEqual(f.read(), before)
+
+    def test_each_finding_states_whether_it_is_in_the_push_s_own_diff_and_one_that_is_is_not_carried(self):
+        kept = self.row("blocked", "kept open")
+        run = self.record(run_file(finding(1, A.CAUGHT, "t", in_diff=True), finding(2, A.CARRIED, "true", kept),
+                                   finding(3, A.FALSE_ALARM, "no", in_diff=True), finding(4, in_diff=None),
+                                   finding(5, in_diff=True)))
+        self.assertEqual([f[A.IN_DIFF] for f in A.runs(self.data, "one")[run]["findings"]],
+                         [True, False, True, None, True])
+        before = self.data
+        first = [finding(1, A.CAUGHT, "t", in_diff=True), finding(2, A.CARRIED, "true", kept),
+                 finding(3, A.FALSE_ALARM, "no", in_diff=True)]
+        for later, reason in ((finding(4, A.CARRIED, "true", kept, in_diff=True), "carried_in_diff:4"),
+                              (finding(4, A.CAUGHT, "t", in_diff=None), "bad_finding:4"),
+                              (finding3(4, A.CAUGHT, "t"), "in_diff_unstated:4")):
+            with self.subTest(later=later), self.faults(reason):
+                self.amend(run, *first, later, finding(5, in_diff=True))
+        self.assertEqual(self.data, before)
+        self.amend(run, *first, finding(4, A.CARRIED, "true", kept), finding(5, A.CAUGHT, "t", in_diff=True))
+        self.assertEqual([(f["verdict"], f[A.IN_DIFF]) for f in A.runs(self.data, "one")[run]["findings"]][3:],
+                         [(A.CARRIED, False), (A.CAUGHT, True)])
+
+    def test_a_run_written_before_findings_stated_it_is_still_read(self):
+        old = self.row("build", A.summary(PACK3, run_file(finding3(1, A.CARRIED, "true", "f1"), finding3(2))),
+                       ["agents/one.md", A.TAG + "one"])
+        got = A.runs(self.data, "one")[old]["findings"]
+        self.assertEqual([(f["verdict"], A.IN_DIFF in f) for f in got], [(A.CARRIED, False), (A.UNJUDGED, False)])
+        self.assertEqual(A.measure(self.data, "one")["runs"], 1)
+        with self.faults("in_diff_unstated:1"):
+            self.amend(old, finding3(1, A.CARRIED, "true", "f1"), finding(2, A.FALSE_ALARM, "no"))
+        self.amend(old, finding(1, A.CARRIED, "true", "f1"), finding(2, A.FALSE_ALARM, "no"))  # a later reading
+        self.assertEqual(A.runs(self.data, "one")[old]["findings"][1][A.IN_DIFF], False)
+        self.packet()
+        self.assertEqual([m["id"] for m in self.given("memory.json")], [old + "#1", old + "#2"])
 
     def test_the_cost_may_be_null_with_its_reason_and_a_ref_may_be_null(self):
         self.record(run_file({**finding(1), "ref": None}, cost_usd_micros=None,

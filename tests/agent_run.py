@@ -63,8 +63,14 @@ The rules, each bound by ``tests/test_agent_run.py``:
    verdict is ``unjudged``: for ``caught`` the test that was red before the repair and green after, or the
    referee's or rival's confirmation; for ``false_alarm`` the reason; for ``carried`` why it is true and not
    repaired here), ``carried_in`` (for ``carried``: ``reports/<file>.json`` or a row id ``f<n>``, the place that
-   keeps it open; null for any other verdict) and ``repeat_of`` (null, or ``f<n>#<m>``: the earlier finding
-   this one says again). A count is an integer of 0 or more, not a boolean; a text is a string that is not
+   keeps it open; null for any other verdict), ``repeat_of`` (null, or ``f<n>#<m>``: the earlier finding
+   this one says again) and ``in_diff`` (true when the defect the finding names is in what the push's diff adds
+   or changes, false when it stood before the push; null only while the verdict is ``unjudged``). It is the
+   session's word, as the verdict is. A finding with ``in_diff`` true and the verdict ``carried`` is refused
+   (``carried_in_diff:<n>``): what a push itself adds is repaired in that push or the finding is refused with
+   its reason; ``carried`` is for what stood before (the third design of the rules was closed on a finding
+   carried so, founder row f2312). The rows written before this key carry none and are still read (rule 6); a
+   row written now states it for every finding (``in_diff_unstated:<n>``). A count is an integer of 0 or more, not a boolean; a text is a string that is not
    empty. An **amending file** has exactly ``amends`` (``f<n>``) and ``findings``.
 5. **record** with ``--packet`` reads ``packet.json`` (exactly rule 3's keys) and the run file, refuses when
    the sha256 of ``diff.patch``, ``lessons.json``, ``memory.json``, ``open.json`` or ``message.txt`` is no
@@ -267,6 +273,7 @@ OPEN_FOLD = ("unclosed", "--kinds", "blocked", "--tag", "closes", "--order", "ol
 PINNED = (("diff.patch", "diff_sha256"), ("lessons.json", "lessons_sha256"), ("memory.json", "memory_sha256"),
           ("open.json", "open_sha256"), ("message.txt", "message_sha256"))
 FINDING_KEYS2 = (*FINDING_KEYS, "carried_in", "repeat_of")
+IN_DIFF = "in_diff"
 AMEND_KEYS = ("agent", "amends", "findings")
 REPORT = re.compile(r"reports/[^/]+\.json")
 FINDING_ID = re.compile(r"(f[1-9][0-9]*)#([1-9][0-9]*)")
@@ -498,13 +505,21 @@ def check_findings(findings) -> None:
             raise Fault("bad_finding:%d" % i)
 
 
-def check_findings2(findings) -> None:
-    """Rule 4's findings in the form of ``agent_run/2``; a fault names the first finding that breaks it."""
+def check_findings2(findings, written: bool = False) -> None:
+    """Rule 4's findings in the form of ``agent_run/2``; a fault names the first finding that breaks it.
+    ``written``: the findings of a row that is being written, which state ``in_diff``; a row read from the
+    ledger may be of before that key."""
     if not isinstance(findings, list):
         raise Fault("findings_not_a_list")
     for i, f in enumerate(findings, 1):
-        if not (isinstance(f, dict) and sorted(f) == sorted(FINDING_KEYS2)):
+        if not (isinstance(f, dict) and sorted(k for k in f if k != IN_DIFF) == sorted(FINDING_KEYS2)):
             raise Fault("bad_finding:%d" % i)
+        if IN_DIFF in f and not (type(f[IN_DIFF]) is bool or (f[IN_DIFF] is None and f["verdict"] == UNJUDGED)):
+            raise Fault("bad_finding:%d" % i)
+        if written and IN_DIFF not in f:
+            raise Fault("in_diff_unstated:%d" % i)
+        if written and f[IN_DIFF] is True and f["verdict"] == CARRIED:
+            raise Fault("carried_in_diff:%d" % i)
         place, again = f["carried_in"], f["repeat_of"]
         ok = ((isinstance(place, str) and bool(REPORT.fullmatch(place) or ROW_ID.fullmatch(place)))
               if f["verdict"] == CARRIED else place is None)
@@ -534,14 +549,14 @@ def check_places(findings: list[dict], root: str, data: bytes, name: str, amends
                 raise Fault("repeat_of_no_finding:%d" % f["n"])
 
 
-def check_run2(run: dict) -> None:
-    """Rule 4 in the form of ``agent_run/2``."""
+def check_run2(run: dict, written: bool = False) -> None:
+    """Rule 4 in the form of ``agent_run/2`` (``written``: ``check_findings2``'s)."""
     check_run({**run, "findings": []})
     if run["effort"] is None or run["tokens"] is None or "amends" in run:
         raise Fault("bad_run_field")
     if run["cost_usd_micros"] is not None:
         raise Fault("cost_not_null")
-    check_findings2(run["findings"])
+    check_findings2(run["findings"], written)
 
 
 def check_run(run: dict) -> None:
@@ -723,7 +738,7 @@ def summary(pack: dict, run: dict) -> str:
 
 def record(pack: dict, run: dict, ledger: str, snapshot: str, ts: str, kinds: frozenset, root: str = ROOT) -> str:
     """Rule 5: append the run's row and return its ``row_id``."""
-    check_run2(run)
+    check_run2(run, written=True)
     return _append(pack["agent"], run["findings"], summary(pack, run), ledger, snapshot, ts, kinds, root)
 
 
@@ -732,7 +747,7 @@ def amend(name: str, run: dict, ledger: str, snapshot: str, ts: str, kinds: froz
     if sorted(run) != sorted(AMEND_KEYS[1:]) or not (isinstance(run["amends"], str)
                                                      and ROW_ID.fullmatch(run["amends"])):
         raise Fault("bad_amends")
-    check_findings2(run["findings"])
+    check_findings2(run["findings"], written=True)
     text = FORM2 + json.dumps({"agent": name, **run}, ensure_ascii=False, sort_keys=True)
     return _append(name, run["findings"], text, ledger, snapshot, ts, kinds, root, run["amends"])
 
