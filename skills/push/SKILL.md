@@ -7,7 +7,9 @@ that changes only `reports/` or the ledger is read by tests too (71f64f0 was rej
 line of a report pushed without a run; founder ledger f1359 onward).
 
 1. Finish every edit that is not a ledger row first: code, tests, `snowball-tests.json`, `reports/`, `docs/`,
-   `exit-request.json`. Rows that describe the run come after the run. While editing,
+   `exit-request.json`. Rows that describe the run come after the run; the outcome rows of step 5 and
+   `python3 tests/agent_rules.py` come before the first edit, for an outcome can refute a rule, and the
+   rule's new design is then part of this push (f2312: a push first held to be records only). While editing,
    `python3 tests/prepush.py quick --since <last accepted SHA> -j 3` runs only the manifest's discover steps whose
    test files reach a changed path by import; it writes no stamp and stands in for no step below, and the paths
    it prints as `unseen` are the ones no step was chosen for.
@@ -44,7 +46,9 @@ line of a report pushed without a run; founder ledger f1359 onward).
    push with no agent run owes it too, and `python3 tests/agent_rules.py`, a lesson's recheck, is red without
    it). Then
    `python3 tests/lesson_recheck.py record --snapshot <HEAD's SHA>`: it runs the `recheck` of every lesson in
-   force and appends one row with each result. Not ok: for each lesson it names, repair the code (step 4 again),
+   force and appends one row with each result. It runs for over twenty minutes: start it in the background
+   with a timeout above that (a call left in the foreground past the harness's limit is stopped and writes no
+   row). Not ok: for each lesson it names, repair the code (step 4 again),
    or close the lesson with a row whose refs carry `closes:<row_id>` and whose summary says why, or replace it
    with a new lesson that closes it (tohum/26g); a lesson is not left failing unseen. Then
    `python -m ledger.founder check`.

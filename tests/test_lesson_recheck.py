@@ -458,7 +458,10 @@ class Record(Base):
 class ThisTree(unittest.TestCase):
     def test_the_push_skill_names_the_record_step(self):
         with open(os.path.join(ROOT, "skills", "push", "SKILL.md"), encoding="utf-8") as f:
-            self.assertIn("python3 tests/lesson_recheck.py record --snapshot", f.read())
+            text = " ".join(f.read().split())
+        self.assertIn("python3 tests/lesson_recheck.py record --snapshot", text)
+        self.assertIn("It runs for over twenty minutes: start it in the background with a timeout above that", text)
+        self.assertIn("the outcome rows of step 5 and `python3 tests/agent_rules.py` come before the first edit", text)
 
 
 if __name__ == "__main__":
