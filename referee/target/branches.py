@@ -20,6 +20,7 @@ check of ``brain/integration``'s ruleset, "adı ``snowball-gate``".
 
 STATE = "brain/state"
 INTEGRATION = "brain/integration"
+CANDIDATE_PREFIX = "brain/c/"  # a candidate's branch is ``brain/c/<id>`` (asama-0/01 D6; ``target.land``, ``target.write``)
 
 STATE_ROOT = ".brain"
 STATE_LEDGER = STATE_ROOT + "/ledger.jsonl"

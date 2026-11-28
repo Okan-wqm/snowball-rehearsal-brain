@@ -1134,6 +1134,20 @@ class ClosedPulls(unittest.TestCase):
                      "pulls?state=closed&head=acme:brain/a..b&%s&per_page=100" % b,
                      "pulls?state=closed&head=acme:brain/c/1&state=open&%s&per_page=100" % b,
                      "pulls?state=closed&%s&base=main&per_page=100" % h,
+                     # tohum/29u:50-52: no other base and no head but a candidate's branch, also under brain/
+                     "pulls?state=closed&%s&base=brain/state&per_page=100" % h,
+                     "pulls?state=closed&%s&base=brain/c/2&per_page=100" % h,
+                     "pulls?state=closed&%s&base=brain/integration/x&per_page=100" % h,
+                     "pulls?state=closed&head=acme:brain/revert/%s&%s&per_page=100" % (A, b),
+                     "pulls?state=closed&head=acme:brain/drill/9-1&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/integration&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/state&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/c/1/2&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/c&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/c/&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/c/1.lock&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/cx/1&%s&per_page=100" % b,
+                     "pulls?state=closed&head=acme:brain/x/brain/c/1&%s&per_page=100" % b,
                      "pulls?state=closed&%s&base=brain/integration&base=main&per_page=100" % h,
                      "pulls?state=closed&%s&base=brain/c/%%31&per_page=100" % h,
                      "pulls/?state=closed&%s&%s&per_page=100" % (h, b), "pulls?", "pulls?state=closed",
@@ -1141,6 +1155,8 @@ class ClosedPulls(unittest.TestCase):
                      "git/refs?state=closed&%s&%s&per_page=100" % (h, b)):
             self.assertEqual(check("GET", rest), (["route_not_allowed"], []), rest)
         self.assertEqual(check("GET", self.ROUTE, prefix="/repos/acme/other/"), (["route_not_allowed"], []))
+        for cid in ("k0-17", "a.b_c", "-x"):  # one component of a valid branch name; the id's own form is not judged
+            self.assertEqual(check("GET", guard.closed_route("brain/c/" + cid, "brain/integration")), ([], []), cid)
 
     def test_one_read_and_the_closed_unmerged_pulls_of_the_branch(self):
         gh, wr, root = world()
@@ -1156,8 +1172,7 @@ class ClosedPulls(unittest.TestCase):
         sent = len(gh.requests)
         self.assertEqual(wr.closed_pulls("brain/c/1", "brain/integration"), [first, second])
         self.assertEqual(wr.closed_pulls("brain/c/2", "brain/integration"), [other])
-        self.assertEqual(wr.closed_pulls("brain/c/1", "brain/state"), [])
-        self.assertEqual([r[0] for r in gh.requests[sent:]], ["GET"] * 3)
+        self.assertEqual([r[0] for r in gh.requests[sent:]], ["GET"] * 2)
         self.assertEqual(wr.written, [r for r in wr.written if "brain/integration" not in r])
 
     def test_a_merged_pull_is_not_counted(self):
@@ -1194,13 +1209,20 @@ class ClosedPulls(unittest.TestCase):
             with self.assertRaises(W.ApiError, msg=repr(answer)[:80]):
                 self.answered(answer).closed_pulls("brain/c/1", "brain/integration")
 
-    def test_a_branch_outside_brain_is_refused_with_nothing_sent(self):
+    def test_another_head_or_base_is_refused_with_nothing_sent(self):
+        """tohum/29u:50-52: only a candidate's branch into ``brain/integration``; a pull request closed from
+        another branch under ``brain/`` (a revert's, a drill's) or into another base is not read at all."""
         for head, base in (("main", "brain/integration"), ("brain/c/1", "main"), ("brain/a..b", "brain/integration"),
-                           ("brain/c/1", "brain/c/1&page=2"), (None, "brain/integration")):
+                           ("brain/c/1", "brain/c/1&page=2"), (None, "brain/integration"),
+                           ("brain/c/1", "brain/state"), ("brain/c/1", "brain/c/2"),
+                           ("brain/revert/" + A, "brain/integration"), ("brain/drill/9-1", "brain/integration"),
+                           ("brain/state", "brain/integration"), ("brain/c/1/2", "brain/integration"),
+                           ("brain/c/", "brain/integration"), ("brain/c", "brain/integration")):
             gh, wr, _ = world()
-            with self.assertRaises(W.Refused, msg=(head, base)):
+            gh.pulls[9] = {"base": base, "head": head, "state": "closed", "merged": False, "sha": A}
+            with self.assertRaises(W.Refused, msg=(head, base)) as ctx:
                 wr.closed_pulls(head, base)
-            self.assertEqual(gh.requests, [])
+            self.assertEqual((ctx.exception.reasons, gh.requests), (["route_not_allowed"], []), (head, base))
 
 
 class Said(unittest.TestCase):

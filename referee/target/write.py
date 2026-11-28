@@ -13,9 +13,10 @@ no other repository):
 
 - ``GET git/ref/heads/<branch>``, ``GET git/commits/<sha>``, ``GET pulls/<n>``, ``GET commits/<sha>/pulls``
   (reads; ``<branch>`` must be a valid branch name, it need not be under ``brain/``; ``<sha>`` is 40 lowercase hex);
-- ``GET pulls?state=closed&head=<owner>:<head>&base=<base>&per_page=100`` (a read, the one route with a query,
-  taken only in this spelling, ``Guard.closed_route``'s: ``<owner>`` is the configured repository's, ``<head>`` and
-  ``<base>`` are branches under ``brain/``; "Closed pull" below);
+- ``GET pulls?state=closed&head=<owner>:brain/c/<id>&base=brain/integration&per_page=100`` (a read, the one route
+  with a query, taken only in this spelling, ``Guard.closed_route``'s, tohum/29u:47-53: ``<owner>`` is the
+  configured repository's, the head is a candidate's branch, ``brain/c/`` and one more component of a valid branch
+  name, the base is ``brain/integration`` and no other; "Closed pull" below);
 - ``POST git/refs`` ``{ref, sha}``: ``ref`` under ``refs/heads/brain/``;
 - ``PATCH git/refs/heads/<branch>`` ``{sha, force?}``: branch under ``brain/``, ``force`` absent or false;
 - ``POST git/commits`` ``{message, tree, parents}``: zero, one or two parents (creates an object, writes no ref;
@@ -117,8 +118,9 @@ GitHub's list of pull requests ("List pull requests": ``state``, ``head`` as ``<
 ``per_page`` at most 100; read as documentation, not observed live; the route asks ``pull_requests: read``, which
 the reads above ask too). Rules, each with a test in ``test_write``:
 
-1. ``closed_pulls(head, base)`` sends that one read for two branches under ``brain/`` (the guard's ``Refused``
-   otherwise, nothing sent) and gives the numbers, ascending, of the answer's items with ``state`` ``closed``, ``head.ref`` ``head``,
+1. ``closed_pulls(head, base)`` sends that one read for a candidate's branch ``brain/c/<id>`` and the base
+   ``brain/integration`` (tohum/29u:50-52; for any other head or base the guard's ``Refused``, nothing sent: a
+   revert's branch, a drill's, ``brain/state``, ``brain/c/`` with two components after it) and gives the numbers, ascending, of the answer's items with ``state`` ``closed``, ``head.ref`` ``head``,
    ``base.ref`` ``base`` and ``merged_at`` ``null``. An item that is merged (``merged_at`` a non-empty string), is
    not closed, or names another head or base is passed over: the filters are GitHub's, and the answer is read
    again here.
@@ -130,7 +132,10 @@ the reads above ask too). Rules, each with a test in ``test_write``:
 Outside, stated: a pull request closed from a fork's branch of the same name is told apart only by GitHub's
 ``head`` filter (an item's repository is not read here); a pull request the writer's own earlier merge closed is
 merged and is not counted; who closed it and when is not read, so one that GitHub closed because its branch was
-deleted (tohum/25a's deletion before a genesis) counts like a person's, also after that genesis.
+deleted (tohum/25a's deletion before a genesis) counts like a person's, also after that genesis (tohum/29u:57-61:
+no bound of time, the built refusal stands). The guard does not judge ``<id>`` as a candidate id
+(``runner.kos.CANDIDATE_ID``: its first character and its length): it takes any one component that makes
+``brain/c/<id>`` a valid branch name.
 
 Known limits, stated: the base of a pull request is checked from the response the guard saw; GitHub's merge
 endpoint pins the head (``sha``), not the base, so a base changed between that response and the merge is not
@@ -241,6 +246,7 @@ import urllib.request
 from typing import Any, Callable
 
 from gate import secrets
+from target import branches
 import cli
 import httpbody
 
@@ -379,8 +385,11 @@ class Guard:
         if not isinstance(path, str) or not path.startswith(self.prefix):
             return False
         m = _CLOSED.fullmatch(path[len(self.prefix):])
-        return bool(m) and m.group(1) == self.owner and not branch_reasons(m.group(2)) \
-            and not branch_reasons(m.group(3))
+        if not m or m.group(1) != self.owner or m.group(3) != branches.INTEGRATION:
+            return False
+        head = m.group(2)
+        return head.startswith(branches.CANDIDATE_PREFIX) and "/" not in head[len(branches.CANDIDATE_PREFIX):] \
+            and not branch_reasons(head)
 
     def _rest(self, path: Any) -> str | None:
         if not isinstance(path, str) or not path.startswith(self.prefix):
@@ -722,9 +731,10 @@ class Writer:
         return found[0] if found else None
 
     def closed_pulls(self, head: str, base: str) -> list[int]:
-        """The numbers, ascending, of the pull requests from ``head`` into ``base`` (branches under ``brain/``)
-        that are closed and were not merged, among those GitHub lists (module docstring, "Closed pull")."""
-        data = self._call("GET", self.guard.closed_route(head, base))  # the guard refuses any other two branches
+        """The numbers, ascending, of the pull requests from ``head`` (a candidate's branch) into ``base``
+        (``brain/integration``) that are closed and were not merged, among those GitHub lists (module docstring,
+        "Closed pull")."""
+        data = self._call("GET", self.guard.closed_route(head, base))  # the guard refuses any other head or base
         if not isinstance(data, list):
             raise ApiError(None, "the closed pulls of a branch are not a list")
         found = []

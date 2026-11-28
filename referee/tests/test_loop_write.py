@@ -161,6 +161,13 @@ def genesis_state(then: tuple = ()) -> dict[str, bytes]:
                    AN.FakeSigner(True, YW.IDENTITY, "rekor-g"), "g:root")["files"]
 
 
+def cut_row() -> dict:
+    """The cut row an activation writes (``activate``): the row that names ``brain/integration``'s head at
+    ``HEADS``, which ``genesis_state`` alone does not hold."""
+    cycle = {"cycle_id": "g", "ts": GENESIS_TS, "snapshot_id": HEADS[B.INTEGRATION]}
+    return EV.row(cycle, "cut", "integration_cut", {"branch": B.INTEGRATION, "base_sha": HEADS[B.INTEGRATION]})
+
+
 def rows_of(data: bytes) -> list[dict]:
     return [json.loads(line) for line in data.splitlines()]
 
@@ -230,6 +237,25 @@ class StateBase(YazBase):
     def writes(self) -> list[tuple]:
         return [(m, p) for m, p, _ in self.gh.requests if m != "GET"]
 
+    def unnamed_head(self, out: dict, base: str, merged: str, **env) -> None:
+        """tohum/28:62-71: ``out`` is the line of a ``yaz`` whose merge landed on ``base`` and whose ``brain/state``
+        commit failed. The head is that merge (first parent ``base``, second ``merged``), ``brain/state`` is where
+        it was and its ledger names ``base``, so ``loop.integration``'s reading, the one ``cek`` makes, is
+        ``head_not_named``; and ``yaz`` run again with ``env`` once the outage is over refuses the moved head
+        with nothing sent that is no ``GET``."""
+        self.assertEqual((out["ok"], out["reason"]), (False, "write_failed"), out)
+        state, head = self.gh.refs[B.STATE], self.gh.refs[B.INTEGRATION]
+        self.assertEqual(self.gh.commits[head]["parents"], [base, merged])
+        ledger = self.state_file(B.STATE_LEDGER)
+        self.assertEqual(ledger, self.state[B.STATE_LEDGER])
+        tip = IG.named(ledger)
+        self.assertEqual((tip["sha"], IG.reasons(tip, base), IG.reasons(tip, head)), (base, [], ["head_not_named"]))
+        sent = self.writes()
+        again = self.run_yaz(**env)
+        self.assertEqual((again["ok"], again["reason"], again["reasons"]),
+                         (False, "write_refused", ["head_moved:" + B.INTEGRATION]), again)
+        self.assertEqual((self.writes(), self.gh.refs[B.STATE], self.gh.refs[B.INTEGRATION]), (sent, state, head))
+
     def state_file(self, path: str) -> bytes:
         return self.gh.read_file(B.STATE, path)
 
@@ -274,13 +300,35 @@ class Through:
             answer = self.act(self.asked, method, path)
             self.asked += 1
             if answer is not None:
+                if answer[0] is LANDED:
+                    self.gh(method, path, body)
+                    return answer[1:]
                 return answer
         return self.gh(method, path, body)
 
 
+LANDED = object()  # first in an ``act``'s answer: the fake receives the request, and the rest is the answer given
+DOWN = (503, {"message": "Service Unavailable"})
+
+
 def outage(at: int):
     """``Through``'s ``act``: every request that is no ``GET`` from the ``at``-th on is answered 503."""
-    return lambda n, method, path: (503, {"message": "Service Unavailable"}) if n >= at else None
+    return lambda n, method, path: DOWN if n >= at else None
+
+
+def outage_after_merge(lost: bool = False):
+    """``Through``'s ``act``: the first ``PUT pulls/<n>/merge`` reaches the fake, and every request that is no
+    ``GET`` after it is answered 503; with ``lost`` the merge's own answer is a 503 too (it landed all the same)."""
+    merged = []
+
+    def act(n, method, path):
+        if merged:
+            return DOWN
+        if method == "PUT" and path.endswith("/merge"):
+            merged.append(n)
+            return (LANDED,) + DOWN if lost else None
+        return None
+    return act
 
 
 class D6(StateBase):
@@ -703,10 +751,15 @@ class D6Standing(StateBase):
 class WriteOutage(StateBase):
     """tohum/28:51-60: a GitHub write to the target that fails in ``yaz``, the first or a later one, is no hard stop.
     The line names it ``write_failed``; nothing is held (no ``brain/state`` commit, so no row and no ``status.md``);
-    the next cycle decides anew and takes up what stands, when the merge did not land. After it the head stands and
-    no row names it: what the failed job leaves is shown here, what a later cycle does with it is not (open)."""
+    the next cycle decides anew and takes up what stands, when the merge did not land. A failure after the merge
+    landed leaves a head no row names, tohum/13:50-52's chain break, which the next ``cek`` refuses and no cycle
+    takes up (tohum/28:62-71; ``unnamed_head``): the candidate's merge here, also when its answer was lost, a
+    revert's in ``D7`` and a planted merge's in ``D8``."""
 
     listed = True
+
+    def genesis(self, then: tuple = ()) -> dict[str, bytes]:
+        return super().genesis((cut_row(),) + tuple(then))
 
     def signs_second(self) -> None:
         """A signer whose first run fails and whose second signs (two runs for one root)."""
@@ -749,6 +802,8 @@ class WriteOutage(StateBase):
                     head = self.gh.refs[B.INTEGRATION]
                     self.assertNotEqual(head, before[B.INTEGRATION])
                     self.assertNotIn(head.encode(), self.state_file(B.STATE_LEDGER))
+                    self.signs_second()
+                    self.unnamed_head(out, HEADS[B.INTEGRATION], self.gh.refs["brain/c/good"])
                 else:
                     self.assertEqual(self.gh.refs[B.INTEGRATION], HEADS[B.INTEGRATION])
                     self.signs_second()
@@ -760,6 +815,17 @@ class WriteOutage(StateBase):
                                      [HEADS[B.INTEGRATION], merge["head_sha"]])
                     self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [merge["merge_sha"]])
                     self.assertEqual(self.gh.commits[self.gh.refs[B.STATE]]["parents"], [HEADS[B.STATE]])
+
+    def test_a_merge_that_landed_and_whose_answer_was_lost_leaves_a_head_no_row_names(self):
+        """tohum/28:62-71 "GitHub'ın cevabı alınamamış ama inmiş bir merge": the merge reaches GitHub and its answer
+        is a 503, so the writer does not know it landed (``written`` names the candidate's branch alone)."""
+        self.kos({"good": candidate(GOOD)})
+        self.control(OPEN)
+        self.github()
+        out = self.run_yaz(outage_after_merge(lost=True))
+        self.assertEqual((out["done"], out["written"], out["sign_calls"]), (["D5"], ["refs/heads/brain/c/good"], []))
+        self.assertEqual([p for m, p in self.writes() if m == "PUT"], ["/repos/%s/pulls/1/merge" % YW.REPO])
+        self.unnamed_head(out, HEADS[B.INTEGRATION], self.gh.refs["brain/c/good"])
 
     def test_the_first_write_of_a_cycle_that_merges_nothing_fails_and_the_next_cycle_writes(self):
         self.kos({"breaks": candidate(BREAKS_TEST)})
@@ -1128,6 +1194,18 @@ class D7(Watching):
         self.assertEqual((self.gh.refs[B.INTEGRATION], self.gh.pulls[closed]["merged"]), (revert["merge_sha"], False))
         self.assertEqual([p for _, p, _ in self.gh.requests[sent:] if "/pulls?" in p], [])
 
+    def test_a_failed_write_after_the_revert_s_merge_leaves_a_head_no_row_names(self):
+        """tohum/28:62-71: the revert's merge landed and the ``brain/state`` commit failed. The red merge is undone
+        on ``brain/integration`` and no revert row says so: the head is the revert's merge, which no row names."""
+        first, heads = self.merged_then_watched(RED_AT_HEAD)
+        merge_sha = first["merge"]["merge_sha"]
+        out = self.run_yaz(outage_after_merge(), GITHUB_RUN_ID="10")
+        branch = "brain/revert/" + merge_sha
+        self.assertEqual(out["written"], ["refs/heads/" + B.INTEGRATION, "refs/heads/" + branch], out)
+        self.assertEqual(self.gh.read_file(B.INTEGRATION, "pkg/a.js"), A_JS.encode())
+        self.assertEqual([r["kind"] for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "revert"], [])
+        self.unnamed_head(out, merge_sha, self.gh.refs[branch], GITHUB_RUN_ID="10")
+
     def test_a_red_merge_is_reverted_with_its_cause(self):
         first, heads = self.merged_then_watched(RED_AT_HEAD)
         merge_sha = first["merge"]["merge_sha"]
@@ -1491,6 +1569,21 @@ class D8(StateBase):
                          else [("12-1:drill", "commit"), ("cagir-12-1", "cost")])
         self.assertEqual(SE.observed(self.state_file(B.STATE_LEDGER)), observed)
         return out, key
+
+    def test_a_failed_write_after_the_planted_merge_leaves_a_head_no_row_names(self):
+        """tohum/28:62-71: the drill's planted merge landed and the ``brain/state`` commit failed. No ``plant`` row
+        names the merge: the head is a commit no row names, like a candidate's merge left so."""
+        self.state = self.genesis((cut_row(),))
+        doc = self.catalog(DRILL_CAUSES)
+        seed = seed_for(doc, RD_TEST, "9")
+        self.commit_cycle(seed)
+        self.assertEqual(self.next_cycle({}, "10", units=SENTINEL_UNITS)["done"], ["D3"])
+        base, env = self.gh.refs[B.INTEGRATION], {"GITHUB_RUN_ID": "10", DR.SEED_ENV: seed["seed"],
+                                                  DR.FIXTURES_ENV: self.fixtures}
+        out = self.run_yaz(outage_after_merge(), **env)
+        self.assertEqual(out["written"], ["refs/heads/brain/drill/10-1", "refs/heads/" + B.INTEGRATION], out)
+        self.assertEqual([r["kind"] for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "plant"], [])
+        self.unnamed_head(out, base, self.gh.refs["brain/drill/10-1"], **env)
 
     def test_each_planted_cause_is_reverted_with_the_keys_cause_and_judged_pass(self):
         for instance_id in (RD_LINT, RD_TEST, RD_BUILD):

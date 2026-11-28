@@ -64,7 +64,7 @@ from ledger import append
 from profile import derive
 from target import branches, write
 
-CANDIDATE_PREFIX = "brain/c/"
+CANDIDATE_PREFIX = branches.CANDIDATE_PREFIX
 DRILL_PREFIX = "brain/drill/"
 REVERT_PREFIX = "brain/revert/"
 
