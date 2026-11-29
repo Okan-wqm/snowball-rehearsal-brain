@@ -570,8 +570,9 @@ class OwnDiffRepaired(Base):
         """A run under the rules written past ``record``: the tool refuses these findings."""
         return self.row("build", A.summary(TA.PACK2, run_file(*findings)), ["agents/one.md", "agent_run:one"])
 
-    def seen(self, state: str, runs: int, unstated=(), carried=()) -> tuple:
-        return state, {"one": {"state": state, "runs": runs, "unstated": list(unstated), "carried": list(carried)}}
+    def seen(self, state: str, runs: int, unstated=(), carried=(), unshown=()) -> tuple:
+        return state, {"one": {"state": state, "runs": runs, "unstated": list(unstated), "carried": list(carried),
+                               "unshown": list(unshown)}}
 
     def test_an_agent_with_no_run_of_the_design_in_force_is_not_due(self):
         self.assertEqual(self.state("own_diff_repaired"), self.seen("not_due", 0))
@@ -582,8 +583,10 @@ class OwnDiffRepaired(Base):
         os.makedirs(os.path.join(self.root, "reports"))
         with open(os.path.join(self.root, "reports", "a.json"), "wb") as f:
             f.write(b"{}")
+        TA.shows(self.root)
         self.run_under(finding(1, A.CAUGHT, "t", in_diff=True), finding(2, A.CARRIED, "true", "reports/a.json"),
-                       finding(3, A.FALSE_ALARM, "no", in_diff=True))
+                       finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=TA.SHOWS),
+                       finding(4, A.FALSE_ALARM, "stood before"))
         self.assertEqual(self.state("own_diff_repaired"), self.seen("held", 1))
         self.run_under()
         self.assertEqual(self.state("own_diff_repaired"), self.seen("held", 2))
@@ -597,6 +600,16 @@ class OwnDiffRepaired(Base):
         bare = self.past_the_tool(finding(1, A.CARRIED, "true", "reports/a.json", in_diff=True),
                                   finding(2, A.CARRIED, "true", "reports/a.json"))
         self.assertEqual(self.state("own_diff_repaired"), self.seen("refuted", 1, carried=[bare + "#1"]))
+
+    def test_a_finding_in_the_push_s_own_diff_refused_with_no_test_refutes_and_is_named(self):
+        bare = self.past_the_tool(finding(1, A.FALSE_ALARM, "no", in_diff=True),
+                                  finding(2, A.FALSE_ALARM, "no"),
+                                  finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=TA.SHOWS))
+        self.assertEqual(self.state("own_diff_repaired"), self.seen("refuted", 1, unshown=[bare + "#1"]))
+        TA.shows(self.root)
+        self.amend(bare, finding(1, A.FALSE_ALARM, "no", in_diff=True, shown_by=TA.SHOWS),
+                   finding(2, A.FALSE_ALARM, "no"), finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=TA.SHOWS))
+        self.assertEqual(self.state("own_diff_repaired"), self.seen("held", 1))
 
     def test_a_later_reading_that_repairs_the_verdict_is_the_one_judged(self):
         bare = self.past_the_tool(finding(1, A.CARRIED, "true", "reports/a.json", in_diff=True))
@@ -686,7 +699,7 @@ class Brain(unittest.TestCase):
         self.assertEqual(sorted(r["check"] for r in rules), sorted(R.CHECKS))
 
     def test_the_second_design_is_closed_with_the_rules_files_of_its_runs_and_the_row_that_refuted_it(self):
-        first, second, _ = A.designs(ROOT)
+        first, second, *_ = A.designs(ROOT)
         self.assertEqual(second["recorded_in"], ["f2210"])
         with open(os.path.join(ROOT, A.LEDGER), "rb") as f:
             data = f.read()
@@ -701,7 +714,7 @@ class Brain(unittest.TestCase):
             self.assertIn("open", text)
 
     def test_the_third_design_is_closed_with_the_rules_files_of_its_runs_and_the_row_that_refuted_it(self):
-        _, _, third = A.designs(ROOT)
+        _, _, third, *_ = A.designs(ROOT)
         self.assertEqual(third["recorded_in"], ["f2312"])
         with open(os.path.join(ROOT, A.LEDGER), "rb") as f:
             data = f.read()
@@ -719,8 +732,34 @@ class Brain(unittest.TestCase):
         for text in (repaired["says"], repaired["expects"]):
             self.assertIn("in_diff", text)
 
+    def test_the_fourth_design_is_closed_with_the_rules_files_of_its_runs_and_the_row_that_refuted_it(self):
+        *_, third, fourth = A.designs(ROOT)
+        self.assertEqual((fourth["design"], fourth["recorded_in"]), (4, ["f2429"]))
+        with open(os.path.join(ROOT, A.LEDGER), "rb") as f:
+            data = f.read()
+        (name,) = R.tagged(data)[1]
+        rows = {row["row_id"]: row for row in map(json.loads, data.splitlines())}
+        found = {row_id: r for row_id, r in A.runs(data, name).items()
+                 if rows["f2312"]["ts"] <= r["ts"] < rows["f2429"]["ts"]}
+        self.assertEqual(sorted({r["rules_sha256"] for r in found.values()}), sorted(fourth["rules_sha256"]))
+        # what closed it: a finding of one run, about the push's own diff and refused in words, was the
+        # rejection's reason
+        # (its row was amended to caught a session later, when the rival had reproduced it)
+        self.assertTrue(any(f[A.IN_DIFF] is True and "the finding was true and the refusal wrong" in f["evidence"]
+                            for f in found["f2369"]["findings"]))
+        self.assertEqual([m["in_diff"] for m in found["f2369"]["outcome"]["missed"]], [True])
+        folds = {d["design"]: d for d in A.measure(data, name, A.designs(ROOT))["designs"]}
+        self.assertEqual([(folds[n]["missed"], folds[n]["caught_judged"]) for n in (3, 4)], [(1, 21), (1, 19)])
+        repaired = {r["id"]: r for r in R.load(ROOT)}["repaired"]
+        for text in (repaired["says"], repaired["expects"]):
+            self.assertIn("shown_by", text)
+        with open(os.path.join(ROOT, "skills", "agents", "SKILL.md"), encoding="utf-8") as f:
+            step = " ".join(f.read().split()).partition("7. Read each finding")[2].partition("8. `python3")[0]
+        for said in ("`shown_by`", "`false_alarm_in_diff_unshown`", "`shown_by_no_test`"):
+            self.assertIn(said, step)
+
     def test_the_first_design_is_closed_with_the_rules_files_of_its_runs_and_the_rows_that_refuted_it(self):
-        first, _, _ = A.designs(ROOT)
+        first, *_ = A.designs(ROOT)
         self.assertEqual(first["recorded_in"], ["f2081", "f2083", "f2094", "f2108"])
         with open(os.path.join(ROOT, A.LEDGER), "rb") as f:
             data = f.read()

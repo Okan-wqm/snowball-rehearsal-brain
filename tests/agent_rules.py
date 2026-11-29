@@ -56,8 +56,10 @@ What it does, each rule bound by ``tests/test_agent_rules.py``:
      packet held no open list; the runs are listed), else ``held``.
    - ``own_diff_repaired``: over the same runs, ``not_due`` with none, ``refuted`` when a finding, as last read,
      carries no ``in_diff`` (``unstated``) or is ``carried`` with ``in_diff`` true (``carried``; ``agent_run``
-     refuses to write either, so only a row written past the tool shows one), else ``held``. That ``in_diff`` is
-     said rightly is the session's word and is not judged.
+     refuses to write either, so only a row written past the tool shows one) or is ``false_alarm`` with
+     ``in_diff`` true and no ``shown_by`` (``unshown``; the same), else ``held``. That ``in_diff`` is said
+     rightly, and that the test ``shown_by`` names shows the finding wrong, is the session's word and is not
+     judged.
    The last five are judged for each agent (a name with runs and no definition is not judged by them: its
    definition was removed). A rule over several agents is ``refuted`` when one agent refutes it, ``not_due``
    when every agent is (or there is none), else ``held``.
@@ -315,9 +317,11 @@ def own_diff_repaired(ctx: dict) -> tuple[str, dict]:
         unstated = ["%s#%d" % (row_id, f["n"]) for row_id, f in now if A.IN_DIFF not in f]
         carried = ["%s#%d" % (row_id, f["n"]) for row_id, f in now
                    if f.get(A.IN_DIFF) is True and f["verdict"] == A.CARRIED]
+        unshown = ["%s#%d" % (row_id, f["n"]) for row_id, f in now
+                   if f.get(A.IN_DIFF) is True and f["verdict"] == A.FALSE_ALARM and A.SHOWN_BY not in f]
         runs = sum(A.design_of(run, ctx["closed"]) == len(ctx["closed"]) + 1 for run in ctx["runs"][name].values())
-        seen[name] = {"state": NOT_DUE if not runs else REFUTED if unstated or carried else HELD, "runs": runs,
-                      "unstated": unstated, "carried": carried}
+        seen[name] = {"state": NOT_DUE if not runs else REFUTED if unstated or carried or unshown else HELD,
+                      "runs": runs, "unstated": unstated, "carried": carried, "unshown": unshown}
     return _worst(seen)
 
 

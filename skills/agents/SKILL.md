@@ -55,7 +55,11 @@ One run (rule `recorded`):
    or changes, false when it stood before the push. A finding with `in_diff` true is never `carried`: the push
    is changed until the finding is no longer true, or it is refused with its reason; a report written about
    the push's own deviation asks the operator, it does not carry the deviation (the tool refuses the row,
-   `carried_in_diff`).
+   `carried_in_diff`). Refusing one takes a test: a `false_alarm` with `in_diff` true carries `shown_by`,
+   `<test file>::<test name>`, a test in the tree that shows the claimed defect is not there; when no test
+   shows it, write the test first, and when the test is red the finding was true (the tool refuses the row
+   without the key, `false_alarm_in_diff_unshown`, and one that names no test of the tree,
+   `shown_by_no_test`; it does not see whether the test shows what you say).
 8. `python3 tests/agent_run.py record --packet <directory> --run <the run's file> --snapshot <HEAD's SHA>`
    writes the run's row: agent, model, effort, the definition's sha256, the sha256 of the diff, of the lessons,
    of the memory, of the open list and of the message as the packet wrote them (`diff_sha256`,
@@ -93,7 +97,10 @@ row carries no `open_sha256`; such a run is made again from a packet of the tool
 higher missed share too (row f2312): its one miss was a finding the agent made, against a page, about the
 push's own change, which the Founder judged `carried`; the fourth design makes each finding state `in_diff`
 and refuses `carried` beside `in_diff` true (`repaired`, refuted by a finding of a run of the design in force
-that states none or is carried so).
+that states none or is carried so). The fourth was closed on a higher missed share again (row f2429): its one
+miss was a finding the agent made about the push's own change, which the Founder refused with a reason in
+words; the fifth design takes such a refusal only with `shown_by`, a test of the tree (`repaired`, refuted
+also by a `false_alarm` with `in_diff` true that names none).
 
 What these rules do not reach, stated: an agent whose task is no diff has no packet form yet; a run's cost is
 the launcher's derived figure, known a session later and only for a run the mirror can cost (of two runs of

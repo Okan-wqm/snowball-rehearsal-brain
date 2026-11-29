@@ -30,7 +30,8 @@ line of a report pushed without a run; founder ledger f1359 onward).
    effort, so the run's row names the commit that was read and the effort it was read at; the message as
    written, so the row names what the agent was given). Read each finding against the code. A true one is
    repaired with a test that is red before the repair and green after (verdict `caught`); a wrong one is refused
-   with its reason (`false_alarm`); a true one that stood before this push and that this push does not repair is `carried`
+   with its reason (`false_alarm`; one about what this push's own diff adds only with the test that shows it
+   wrong, `shown_by`, `brain:agents` step 7); a true one that stood before this push and that this push does not repair is `carried`
    and names the report or the ledger row that keeps it open (never one about what this push's own diff adds:
    `in_diff`, `brain:agents` step 7); one not yet judged is `unjudged`, and no finding leaves the session so.
    The agent adds a check and stands in for none: the steps below run whole whatever it found. Its row is

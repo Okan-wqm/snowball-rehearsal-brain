@@ -58,9 +58,19 @@ def old_finding(n: int, verdict: str = A.UNJUDGED, evidence=None) -> dict:
 
 
 def finding(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None,
-            in_diff=False) -> dict:
+            in_diff=False, shown_by=None) -> dict:
     return {**old_finding(n, verdict, evidence), "carried_in": carried_in, "repeat_of": repeat_of,
-            A.IN_DIFF: in_diff}
+            A.IN_DIFF: in_diff, **({} if shown_by is None else {A.SHOWN_BY: shown_by})}
+
+
+SHOWS = "tests/test_shows.py::test_it_is_not_there"
+
+
+def shows(root: str) -> None:
+    """Put the test ``SHOWS`` names into ``root``."""
+    os.makedirs(os.path.join(root, "tests"), exist_ok=True)
+    with open(os.path.join(root, "tests", "test_shows.py"), "w", encoding="utf-8") as f:
+        f.write("class T:\n    def test_it_is_not_there(self):\n        pass\n\n    def helper(self):\n        pass\n")
 
 
 def finding3(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None) -> dict:
@@ -586,6 +596,7 @@ class Record(Base):
                 (run_file(finding3(1, A.CAUGHT, "t")), "in_diff_unstated:1"),
                 (run_file(good, finding3(2)), "in_diff_unstated:2"),
                 (run_file(finding(1, A.CARRIED, "true", "f1", in_diff=True)), "carried_in_diff:1"),
+                (run_file(good, finding(2, A.FALSE_ALARM, "no", in_diff=True)), "false_alarm_in_diff_unshown:2"),
                 (run_file("a finding"), "bad_finding:1")):
             with self.subTest(reason=reason, run=run), self.faults(reason):
                 self.record(run)
@@ -594,14 +605,16 @@ class Record(Base):
 
     def test_each_finding_states_whether_it_is_in_the_push_s_own_diff_and_one_that_is_is_not_carried(self):
         kept = self.row("blocked", "kept open")
+        shows(self.root)
         run = self.record(run_file(finding(1, A.CAUGHT, "t", in_diff=True), finding(2, A.CARRIED, "true", kept),
-                                   finding(3, A.FALSE_ALARM, "no", in_diff=True), finding(4, in_diff=None),
+                                   finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=SHOWS),
+                                   finding(4, in_diff=None),
                                    finding(5, in_diff=True)))
         self.assertEqual([f[A.IN_DIFF] for f in A.runs(self.data, "one")[run]["findings"]],
                          [True, False, True, None, True])
         before = self.data
         first = [finding(1, A.CAUGHT, "t", in_diff=True), finding(2, A.CARRIED, "true", kept),
-                 finding(3, A.FALSE_ALARM, "no", in_diff=True)]
+                 finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=SHOWS)]
         for later, reason in ((finding(4, A.CARRIED, "true", kept, in_diff=True), "carried_in_diff:4"),
                               (finding(4, A.CAUGHT, "t", in_diff=None), "bad_finding:4"),
                               (finding3(4, A.CAUGHT, "t"), "in_diff_unstated:4")):
@@ -611,6 +624,45 @@ class Record(Base):
         self.amend(run, *first, finding(4, A.CARRIED, "true", kept), finding(5, A.CAUGHT, "t", in_diff=True))
         self.assertEqual([(f["verdict"], f[A.IN_DIFF]) for f in A.runs(self.data, "one")[run]["findings"]][3:],
                          [(A.CARRIED, False), (A.CAUGHT, True)])
+
+    def test_a_finding_in_the_push_s_own_diff_is_refused_only_with_a_test_of_the_tree(self):
+        shows(self.root)
+        own = lambda **over: finding(1, A.FALSE_ALARM, "no", in_diff=True, **over)  # noqa: E731
+        before = self.data
+        for f, reason in (
+                (own(), "false_alarm_in_diff_unshown:1"),
+                (own(shown_by="tests/test_shows.py::test_absent"), "shown_by_no_test:1"),
+                (own(shown_by="tests/test_shows.py::test_it_is_not"), "shown_by_no_test:1"),   # a prefix of a name
+                (own(shown_by="tests/test_gone.py::test_it_is_not_there"), "shown_by_no_test:1"),
+                (own(shown_by="tests/test_shows.py::helper"), "bad_finding:1"),               # not a test
+                (own(shown_by="tests/shows.py::test_it_is_not_there"), "bad_finding:1"),      # not a test file
+                (own(shown_by="tests/../tests/test_shows.py::test_it_is_not_there"), "bad_finding:1"),
+                (own(shown_by="/tests/test_shows.py::test_it_is_not_there"), "bad_finding:1"),
+                (own(shown_by="tests/test_shows.py"), "bad_finding:1"),
+                (own(shown_by=""), "bad_finding:1"),
+                (own(shown_by=[SHOWS]), "bad_finding:1"),
+                # the key is the refusal's of a finding about the push's own diff, and no other finding's
+                (finding(1, A.FALSE_ALARM, "no", shown_by=SHOWS), "bad_finding:1"),
+                (finding(1, A.CAUGHT, "t", in_diff=True, shown_by=SHOWS), "bad_finding:1"),
+                (finding(1, in_diff=True, shown_by=SHOWS), "bad_finding:1")):
+            with self.subTest(f=f), self.faults(reason):
+                self.record(run_file(f))
+        self.assertEqual(self.data, before)
+        run = self.record(run_file(own(shown_by=SHOWS), finding(2, A.FALSE_ALARM, "stood before"), finding(3)))
+        got = A.runs(self.data, "one")[run]["findings"]
+        self.assertEqual([f.get(A.SHOWN_BY) for f in got], [SHOWS, None, None])
+        before = self.data
+        for later, reason in ((finding(3, A.FALSE_ALARM, "no", in_diff=True), "false_alarm_in_diff_unshown:3"),
+                              (finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=SHOWS + "x"),
+                               "shown_by_no_test:3")):
+            with self.subTest(later=later), self.faults(reason):
+                self.amend(run, *got[:2], later)
+        self.assertEqual(self.data, before)
+        self.amend(run, *got[:2], finding(3, A.FALSE_ALARM, "no", in_diff=True, shown_by=SHOWS))
+        self.assertEqual(A.runs(self.data, "one")[run]["findings"][2][A.SHOWN_BY], SHOWS)
+        # a row of the fourth design, a refusal in words, is still read
+        old = self.row("build", A.summary(PACK3, run_file(own())), ["agents/one.md", A.TAG + "one"])
+        self.assertEqual(A.runs(self.data, "one")[old]["findings"][0]["verdict"], A.FALSE_ALARM)
 
     def test_a_run_written_before_findings_stated_it_is_still_read(self):
         old = self.row("build", A.summary(PACK3, run_file(finding3(1, A.CARRIED, "true", "f1"), finding3(2))),

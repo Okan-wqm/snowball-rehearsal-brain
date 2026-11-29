@@ -35,6 +35,15 @@
    "recorded_in": [
     "f2312"
    ]
+  },
+  {
+   "design": 4,
+   "rules_sha256": [
+    "a7e9c764bba7d542ac9b1b59aeb203345abf83396f32624b6796e4e8bfb26b78"
+   ],
+   "recorded_in": [
+    "f2429"
+   ]
   }
  ],
  "rules": [
@@ -53,7 +62,7 @@
   {
    "id": "judged",
    "check": "no_unjudged_left",
-   "says": "Each finding is read against the code by the Founder in the session of its run and takes a verdict: caught (a test red before the repair and green after, or the rival's or the referee's confirmation), false_alarm (refused, with the reason), or carried (true as read, a defect that stood before this push and that this push does not repair; it names the report or the ledger row that keeps it open; never a defect of the push's own diff, rule repaired). unjudged is a state of the session that ran the agent only.",
+   "says": "Each finding is read against the code by the Founder in the session of its run and takes a verdict: caught (a test red before the repair and green after, or the rival's or the referee's confirmation), false_alarm (refused, with the reason, and for a finding about the push's own diff with the test that shows it wrong, rule repaired), or carried (true as read, a defect that stood before this push and that this push does not repair; it names the report or the ledger row that keeps it open; never a defect of the push's own diff, rule repaired). unjudged is a state of the session that ran the agent only.",
    "expects": "No finding of a run of an earlier session is unjudged, whether the agent's definition is still under agents/ or was removed. One that is refutes it; it is closed by an amending row."
   },
   {
@@ -78,7 +87,7 @@
    "id": "improves",
    "check": "improves",
    "says": "The rules are a design, and a design is kept only while the runs under it are better than the runs under the design before it (tohum/00e E697, condition 3). A design the runs refuted is closed in this file's designs with the rows that recorded it, and its runs become the next design's comparison. Better is read from what does not follow the size of a push: the share of defects the later judge found in a run's diff among those and the ones the run caught, and the share of findings that were caught.",
-   "expects": "After five sessions whose runs under the design in force have an accepted or rejected outcome, against the design before it the missed share (missed over caught plus missed, in the runs with such an outcome) is not higher, and either it is lower or the caught share of all findings is higher. Anything else refutes it: that is recorded, the design is closed in designs, and the rules are designed again. Caught findings a run and tokens per caught finding follow what a push holds and decide nothing (the first design was closed on them: rows f2081, f2083, f2094, f2108; the second on a higher missed share, one miss among 25 against one among 29: row f2210; the third on a higher missed share, one miss among 22 against one among 25, the miss a finding the agent made and the Founder carried: row f2312); the cost is the rule earns' and the repeats are the rule remembers'."
+   "expects": "After five sessions whose runs under the design in force have an accepted or rejected outcome, against the design before it the missed share (missed over caught plus missed, in the runs with such an outcome) is not higher, and either it is lower or the caught share of all findings is higher. Anything else refutes it: that is recorded, the design is closed in designs, and the rules are designed again. Caught findings a run and tokens per caught finding follow what a push holds and decide nothing (the first design was closed on them: rows f2081, f2083, f2094, f2108; the second on a higher missed share, one miss among 25 against one among 29: row f2210; the third on a higher missed share, one miss among 22 against one among 25, the miss a finding the agent made and the Founder carried: row f2312; the fourth on a higher missed share, one miss among 20 against one among 22, the miss a finding the agent made about the push's own diff and the Founder refused with a reason in words: row f2429); the cost is the rule earns' and the repeats are the rule remembers'."
   },
   {
    "id": "informed",
@@ -89,8 +98,8 @@
   {
    "id": "repaired",
    "check": "own_diff_repaired",
-   "says": "What a push itself adds is repaired in that push. Each finding states in_diff: whether the defect it names is in what the push's diff adds or changes, or stood before the push. A finding with in_diff true is caught (the push is changed until it is no longer true) or refused with its reason (false_alarm); carried is only for what stood before, and writing a report about the push's own deviation does not make it carried. The third design was closed on one such finding: the agent named the page the push broke, the Founder carried it in a report of the same push, and the referee rejected the push for it (row f2312).",
-   "expects": "In every run of the design in force each finding, as last read, states in_diff, and none with in_diff true is carried. tests/agent_run.py refuses to write a run row or an amending row that breaks either (in_diff_unstated, carried_in_diff), so a row that refutes this was written past the tool. Whether in_diff was said rightly is the Founder's word and is not checked; a rejection whose reason a carried finding with in_diff false had named refutes the word, and is read by hand at the outcome row."
+   "says": "What a push itself adds is repaired in that push. Each finding states in_diff: whether the defect it names is in what the push's diff adds or changes, or stood before the push. A finding with in_diff true is caught (the push is changed until it is no longer true) or refused (false_alarm) with its reason and with shown_by, a test of the tree that the Founder names as showing the claimed defect is not there: a refusal in words alone is not taken; carried is only for what stood before, and writing a report about the push's own deviation does not make it carried. The third design was closed on one such finding: the agent named the page the push broke, the Founder carried it in a report of the same push, and the referee rejected the push for it (row f2312). The fourth was closed on the other verdict of the same step: the agent named the defect, the Founder refused it with a reason and no test, and the referee rejected the push for it (rows f2369, f2379, f2429).",
+   "expects": "In every run of the design in force each finding, as last read, states in_diff, none with in_diff true is carried, and none with in_diff true is false_alarm without shown_by. tests/agent_run.py refuses to write a run row or an amending row that breaks any of the three (in_diff_unstated, carried_in_diff, false_alarm_in_diff_unshown; shown_by_no_test when the named file is not in the tree or defines no such test), so a row that refutes this was written past the tool. Whether in_diff was said rightly, and whether the named test shows the finding wrong, is the Founder's word and is not checked; a rejection whose reason a carried finding with in_diff false had named refutes the word, and is read by hand at the outcome row."
   }
  ]
 }

@@ -78,7 +78,15 @@ The rules, each bound by ``tests/test_agent_run.py``:
    all the same is read by rule 6, and the rule ``repaired`` of ``tests/agent_rules.py`` is refuted by it): what a push itself adds is repaired in that push or the finding is refused with
    its reason; ``carried`` is for what stood before (the third design of the rules was closed on a finding
    carried so, founder row f2312). The rows written before this key carry none and are still read (rule 6); a
-   row written now states it for every finding (``in_diff_unstated:<n>``). A count is an integer of 0 or more, not a boolean; a text is a string that is not
+   row written now states it for every finding (``in_diff_unstated:<n>``). A finding with ``in_diff`` true and
+   the verdict ``false_alarm`` also carries ``shown_by``, ``<file>::<test name>``: a test file of the tree
+   (``test_<x>.py``, by its path from the root) and a test it defines, the one the session names as showing
+   that the claimed defect is not there. No other finding carries the key (``bad_finding:<n>``); ``record``
+   refuses such a finding without it (``false_alarm_in_diff_unshown:<n>``) and one whose file is not in the
+   tree or defines no such test (``shown_by_no_test:<n>``), in a run's row or an amending one. That the test
+   shows what the session says is the session's word; the tool sees only that it was named and is there (the
+   fourth design was closed on a finding about the push's own diff that was refused with a reason in words,
+   founder row f2429). A count is an integer of 0 or more, not a boolean; a text is a string that is not
    empty. An **amending file** has exactly ``amends`` (``f<n>``) and ``findings``.
 5. **record** with ``--packet`` reads ``packet.json`` (exactly rule 3's keys) and the run file, refuses when
    the sha256 of ``diff.patch``, ``lessons.json``, ``memory.json``, ``open.json`` or ``message.txt`` is no
@@ -282,6 +290,8 @@ PINNED = (("diff.patch", "diff_sha256"), ("lessons.json", "lessons_sha256"), ("m
           ("open.json", "open_sha256"), ("message.txt", "message_sha256"))
 FINDING_KEYS2 = (*FINDING_KEYS, "carried_in", "repeat_of")
 IN_DIFF = "in_diff"
+SHOWN_BY = "shown_by"
+SHOWN = re.compile(r"((?:[A-Za-z0-9_-]+/)*test_[A-Za-z0-9_]+\.py)::(test_[A-Za-z0-9_]+)")
 AMEND_KEYS = ("agent", "amends", "findings")
 REPORT = re.compile(r"reports/[^/]+\.json")
 FINDING_ID = re.compile(r"(f[1-9][0-9]*)#([1-9][0-9]*)")
@@ -520,7 +530,10 @@ def check_findings2(findings, written: bool = False) -> None:
     if not isinstance(findings, list):
         raise Fault("findings_not_a_list")
     for i, f in enumerate(findings, 1):
-        if not (isinstance(f, dict) and sorted(k for k in f if k != IN_DIFF) == sorted(FINDING_KEYS2)):
+        if not (isinstance(f, dict) and sorted(k for k in f if k not in (IN_DIFF, SHOWN_BY)) == sorted(FINDING_KEYS2)):
+            raise Fault("bad_finding:%d" % i)
+        refused_own = f.get(IN_DIFF) is True and f["verdict"] == FALSE_ALARM
+        if SHOWN_BY in f and not (refused_own and isinstance(f[SHOWN_BY], str) and SHOWN.fullmatch(f[SHOWN_BY])):
             raise Fault("bad_finding:%d" % i)
         if IN_DIFF in f and not (type(f[IN_DIFF]) is bool or (f[IN_DIFF] is None and f["verdict"] == UNJUDGED)):
             raise Fault("bad_finding:%d" % i)
@@ -528,6 +541,8 @@ def check_findings2(findings, written: bool = False) -> None:
             raise Fault("in_diff_unstated:%d" % i)
         if written and f[IN_DIFF] is True and f["verdict"] == CARRIED:
             raise Fault("carried_in_diff:%d" % i)
+        if written and refused_own and SHOWN_BY not in f:
+            raise Fault("false_alarm_in_diff_unshown:%d" % i)
         place, again = f["carried_in"], f["repeat_of"]
         ok = ((isinstance(place, str) and bool(REPORT.fullmatch(place) or ROW_ID.fullmatch(place)))
               if f["verdict"] == CARRIED else place is None)
@@ -555,6 +570,20 @@ def check_places(findings: list[dict], root: str, data: bytes, name: str, amends
             row_id, n = FINDING_ID.fullmatch(again).groups()
             if row_id not in found or int(n) > len(found[row_id]["findings"]):
                 raise Fault("repeat_of_no_finding:%d" % f["n"])
+
+
+def check_shown(findings: list[dict], root: str) -> None:
+    """Rule 4: each ``shown_by`` of findings being written names a test file of ``root`` that defines the test."""
+    for f in findings:
+        if SHOWN_BY in f:
+            path, test = SHOWN.fullmatch(f[SHOWN_BY]).groups()
+            try:
+                with open(os.path.join(root, path), encoding="utf-8") as fh:
+                    text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                text = ""
+            if not re.search(r"^\s*def %s\(" % test, text, re.M):
+                raise Fault("shown_by_no_test:%d" % f["n"])
 
 
 def check_run2(run: dict, written: bool = False) -> None:
@@ -759,6 +788,7 @@ def summary(pack: dict, run: dict) -> str:
 def record(pack: dict, run: dict, ledger: str, snapshot: str, ts: str, kinds: frozenset, root: str = ROOT) -> str:
     """Rule 5: append the run's row and return its ``row_id``."""
     check_run2(run, written=True)
+    check_shown(run["findings"], root)
     return _append(pack["agent"], run["findings"], summary(pack, run), ledger, snapshot, ts, kinds, root)
 
 
@@ -768,6 +798,7 @@ def amend(name: str, run: dict, ledger: str, snapshot: str, ts: str, kinds: froz
                                                      and ROW_ID.fullmatch(run["amends"])):
         raise Fault("bad_amends")
     check_findings2(run["findings"], written=True)
+    check_shown(run["findings"], root)
     text = FORM2 + json.dumps({"agent": name, **run}, ensure_ascii=False, sort_keys=True)
     return _append(name, run["findings"], text, ledger, snapshot, ts, kinds, root, run["amends"])
 
