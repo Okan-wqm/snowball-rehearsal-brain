@@ -2048,6 +2048,41 @@ class Pass(StateBase):
         """``loop.job.yaz_pass`` on t1's ``pulled`` as served."""
         return J.yaz_pass(YW.env(self.temp, self.workspace, **env), "t1", P.read(self.pulled))
 
+    def old_row_art(self, row=None):
+        """t1's ``pulled`` as served, its ledger then given (``row``'s cycle and) an old revert row
+        (``test_pass_row.old_reverted``), in a new world of the first counter (no transfer after its import)."""
+        self.counted(self.TP.COUNTER)
+        self.served()
+        art = P.read(self.pulled)
+        if row is not None:
+            self.toy.cycle(row, self.TP.cost)
+        self.TP.old_reverted(self.toy)
+        art.state[B.STATE_LEDGER] = self.toy.ledger
+        return art
+
+    def test_the_held_rows_of_a_ledger_with_an_old_revert_row_are_read_by_the_checkout_s_counter(self):
+        """tohum/25a:65-80: ``yaz_gate`` and ``yaz_pass`` read the gate's row and the PASS row in a ledger whose
+        old revert row conforms by the checkout's ``setup/imports.jsonl``; with a counter that has no transfer
+        after the genesis' import (or no checkout) the ledger holds neither row for them, as before the reading."""
+        TP = self.TP
+        env = YW.env(self.temp, self.workspace)
+        no_checkout = {k: v for k, v in env.items() if k != "GITHUB_WORKSPACE"}
+        art = self.old_row_art()
+        # no transfer: the gate's row is not held, so the gate is judged again (closed: the state does not conform)
+        gate = J.yaz_gate(env, art)
+        self.assertEqual((gate["verdict"], set(map(tuple, gate["conditions"].values()))),
+                         ("closed", {("toy:state_invalid",)}))
+        self.assertEqual(J.yaz_pass(env, "t1", art), (None, None))
+        self.assertEqual(J.yaz_pass(no_checkout, "t1", art), (None, None))
+        write_tree(os.path.join(self.workspace, "setup"), {"imports.jsonl": TP.transferred()})
+        self.assertIsNone(J.yaz_gate(env, art))  # held: not judged again
+        line, _ = J.yaz_pass(env, "t1", art)  # the gate is open and no PASS row is held: judged
+        self.assertIn("verdict", line)
+        self.assertEqual(J.yaz_pass(no_checkout, "t1", art), (None, None))
+        passed = self.old_row_art(TP.pass_row)
+        write_tree(os.path.join(self.workspace, "setup"), {"imports.jsonl": TP.transferred()})
+        self.assertEqual(J.yaz_pass(env, "t1", passed), (None, None))  # the PASS row is held: not judged again
+
     def test_the_toy_is_judged_with_the_registers_of_its_state(self):
         """tohum/26j: the root of a state with a register is over it, and ``#kok`` is judged on the state as pulled."""
         self.toy.registers = {B.STATE_FINDINGS: TFW.observe(b"", [TFW.lint()]).content}

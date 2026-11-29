@@ -40,6 +40,7 @@ from loop import watch as WT  # noqa: E402
 from runner import kos as K  # noqa: E402
 from test_revert_drill import ledger_with, plant, row  # noqa: E402
 from test_serial import merge  # noqa: E402
+import old_rows as OR  # noqa: E402
 
 M = "1" * 40
 FAIL = {"results": [{"id": "a", "status": "fail"}, {"id": "b", "status": "pass"}]}
@@ -277,6 +278,19 @@ class Facts(unittest.TestCase):
                 self.assertEqual(R.assess([FAIL] * 4, got)["cause"], cause)
         # a head that does not parse has no base run (kos writes none), so no lint after: still a build break
         self.assertEqual(R.assess([FAIL] * 4, WT.facts(self.red(), ledger, None, False))["cause"], "build_break")
+
+    def test_a_ledger_with_an_old_revert_row_is_read_with_the_counter(self):
+        # tohum/25a:65-80: the ratchet base of the watched merge's cycle is read past an old row of an earlier merge
+        imports = OR.counter()
+        rows = [OR.genesis("g1", OR.line_sha256(imports)), row("s0", "events", "cycle_start", {"cycle_id": "7"}),
+                merge("c0", "2" * 40), OR.old_revert("r0", "2" * 40)] + cycle(M, {"eslint": 3})
+        after = {"base_run_sha256": "e" * 64, "counts": {"eslint": 4}}
+        got = WT.facts(self.red(), ledger_with(rows), after, True, imports)
+        self.assertEqual(got["lint"], {"eslint": {"before": 3, "after": 4}})
+        for given in ((), (None,)):
+            with self.assertRaises(WT.serial.Unusable) as ctx:
+                WT.facts(self.red(), ledger_with(rows), after, True, *given)
+            self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
 
     def test_an_empty_ratchet_base_counts_every_tool_from_zero(self):
         got = WT.facts(self.red(), ledger_with(cycle(M, {})), {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}},

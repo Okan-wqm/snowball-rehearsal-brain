@@ -1617,6 +1617,32 @@ class Main(Base):
         code, out = self.main("measure", "--agent", "one", "--ledger", self.ledger)
         self.assertEqual((code, out["runs"], out["unjudged"], out["caught"]), (0, 1, 0, 1))
 
+    def test_prompt_prints_the_message_as_one_json_string(self):
+        self.pack()
+        with open(os.path.join(self.out, "message.txt"), "rb") as f:
+            message = f.read()
+        self.assertFalse(message.endswith(b"\n"))  # the text ends at its last word
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = A.main(["prompt", "--packet", self.out], root=self.root, git=self.git)
+        self.assertEqual(code, 0)
+        self.assertEqual(buf.getvalue().count("\n"), 1)  # one line: every newline of the text is inside the string
+        out = json.loads(buf.getvalue())
+        self.assertEqual(out, {"ok": True, "prompt": message.decode(), "bytes": len(message),
+                               "sha256": hashlib.sha256(message).hexdigest()})
+        self.assertEqual(out["sha256"], A.read_packet(self.out)["message_sha256"])
+        # a message that is no longer the packet's has no prompt (rule 5's fault), nor one that is not text
+        with open(os.path.join(self.out, "message.txt"), "ab") as f:
+            f.write(b"\n")
+        self.assertEqual(self.main("prompt", "--packet", self.out), (2, {"ok": False, "reason": "message_changed"}))
+        doc = json.loads(open(os.path.join(self.out, "packet.json")).read())
+        with open(os.path.join(self.out, "message.txt"), "wb") as f:
+            f.write(b"\xff")
+        doc["message_sha256"] = hashlib.sha256(b"\xff").hexdigest()
+        with open(os.path.join(self.out, "packet.json"), "w") as f:
+            json.dump(doc, f)
+        self.assertEqual(self.main("prompt", "--packet", self.out), (2, {"ok": False, "reason": "message_not_text"}))
+
     def test_cost_writes_the_rows_and_its_default_mirror_is_the_capsules(self):
         self.packet()
         A.record(A.read_packet(self.out), run_file(), self.ledger, SNAPSHOT, "2026-11-22T12:30:00Z", F.spec_kinds(),

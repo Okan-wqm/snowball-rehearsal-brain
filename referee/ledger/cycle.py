@@ -22,8 +22,9 @@ covers (a path -> its new bytes: the dev case set from D6, ``cases.store``, tohu
 2. ``status.block.plan`` (the ledger an append-only extension of its previous version, else ``HardStop``; the facts;
    the block; the ``status`` row and, when the block was edited by hand, the ``status_edited`` row after the cycle's);
 3. ``ledger.append.plan_cycle`` chains those rows (unique row ids, the secret scan: ``SecretRow``);
-4. the whole new ledger conforms to ``ledger.schema`` (``ledger_reasons``: every row of a known type with its
-   payload's shape, the old rows included: a loop ledger holds only rows the loop writes), else ``Unusable``;
+4. the whole new ledger conforms (``ledger.serial.ledger_reasons`` with ``imports``: ``ledger.schema``'s
+   judgement, every row of a known type with its payload's shape, the old rows included, a loop ledger holding
+   only rows the loop writes; tohum/25a:65-80's old revert row read by the counter), else ``Unusable``;
 5. the root row's id is new in the roots file and ``ts`` is a timestamp (``ledger.anchor.root_row_reasons``), else
    ``Unusable``, before the signer is asked;
 6. the root of the new ledger and of ``registers`` (``ledger.anchor.tips``: each register that holds a row adds
@@ -58,7 +59,7 @@ import json
 import posixpath
 from typing import Any
 
-from ledger import anchor, append, chain, schema
+from ledger import anchor, append, chain, serial
 from status import block
 from target import branches
 
@@ -82,7 +83,7 @@ def plan(ledger: bytes, previous: bytes, roots: bytes, previous_roots: bytes, st
     planned = block.plan(ledger, previous, rows, status, imports, facts)
     request = json.dumps({"rows": planned["rows"]}, sort_keys=True).encode("utf-8")
     cycle = append.plan_cycle(ledger, previous, lambda: request)
-    reasons = schema.ledger_reasons(cycle.content)
+    reasons = serial.ledger_reasons(cycle.content, imports)
     if reasons:
         raise Unusable("ledger: %s" % "; ".join(reasons))
     ts = facts["ts"]  # status.block.plan checked the facts

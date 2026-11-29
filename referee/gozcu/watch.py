@@ -120,7 +120,8 @@ def rows(cycle: dict, judged: dict) -> list[dict]:
                   for f in judged["lifts"]]
 
 
-def closed(ledger: bytes) -> list[str]:
-    """``frozen:<trigger>`` of every freeze in force that closes this loop's merges (the gate's reading)."""
-    return sorted({FROZEN % f["trigger"] for f in _freezes(serial.rows(ledger))
+def closed(ledger: bytes, imports: bytes | None = None) -> list[str]:
+    """``frozen:<trigger>`` of every freeze in force that closes this loop's merges (the gate's reading); the
+    ledger is read with the counter ``imports`` (``ledger.serial`` "The old revert row")."""
+    return sorted({FROZEN % f["trigger"] for f in _freezes(serial.rows(ledger, imports))
                    if f["lifted"] is None and {CLASS, GE.LOOP} & set(f["scope"])})

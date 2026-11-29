@@ -81,6 +81,24 @@ def roots_file(*pairs):
 
 
 class Plan(unittest.TestCase):
+    def test_a_ledger_with_an_old_revert_row_is_written_on_with_the_counter(self):
+        """tohum/25a:65-80 in rule 4: the old row is read as written, and no new row is written in its form."""
+        import old_rows as OR
+        imports = OR.counter()
+        old = ledger_with([OR.genesis("g1", OR.line_sha256(imports))], LEDGER)
+        old = ledger_with([OR.old_revert("r1", MERGE)], old)
+        args = (old, old, b"", b"", None, [start()])
+        out = CY.plan(*args, imports, facts(), signer(), "r1")
+        self.assertEqual(out["files"][".brain/ledger.jsonl"][:len(old)], old)
+        with self.assertRaisesRegex(CY.Unusable, "ledger: .*line 5.payload.head_sha"):
+            CY.plan(*args, IMPORTS, facts(), signer(), "r1")  # a counter with no transfer: no row is old
+        # a row of this cycle carries the cycle's ts, not before the transfer: ``{merge_sha}`` alone does not conform
+        again = [start(), row("m2", "events", "merge", {"candidate": "c2", "path": "src/a.js", "pull": 2,
+                                                        "head_sha": "b" * 40, "merge_sha": "c" * 40, "hunk_covered": []}),
+                 OR.old_revert("r2", "c" * 40, TS)]
+        with self.assertRaisesRegex(CY.Unusable, "ledger: .*line 8.payload.head_sha"):
+            CY.plan(old, old, b"", b"", None, again, imports, facts(), signer(), "r1")
+
     def test_the_files_hold_the_rows_the_block_and_the_signed_root(self):
         sign = signer()
         out = plan(rows=[start(), reject()], status=b"docs\n", sign=sign)

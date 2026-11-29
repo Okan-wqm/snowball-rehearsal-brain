@@ -1386,10 +1386,28 @@ class YazActivity(TLW.StateBase):
 
     def test_a_ledger_that_does_not_conform_gives_the_widest_window(self):
         art = unittest.mock.Mock(state={B.STATE_LEDGER: b"not a ledger\n"})
-        self.assertIsNone(J._previous_start(art))
-        self.assertIsNone(J._previous_start(unittest.mock.Mock(state={B.STATE_LEDGER: b""})))
-        self.assertEqual(J._previous_start(unittest.mock.Mock(state={B.STATE_LEDGER: self.state[B.STATE_LEDGER]})),
+        self.assertIsNone(J._previous_start(art, {}))
+        self.assertIsNone(J._previous_start(unittest.mock.Mock(state={B.STATE_LEDGER: b""}), {}))
+        self.assertEqual(J._previous_start(unittest.mock.Mock(state={B.STATE_LEDGER: self.state[B.STATE_LEDGER]}), {}),
                          self.started())
+
+    def test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter(self):
+        """tohum/25a:65-80: the previous start of a ledger whose revert row has ``merge_sha`` alone is read when
+        the checkout's counter makes the row an old one; else the ledger does not conform (the widest window)."""
+        import old_rows as OR
+        import test_serial as TS
+        imports = OR.counter()
+        art = unittest.mock.Mock(state={B.STATE_LEDGER: TS.ledger_with([
+            OR.genesis("g1", OR.line_sha256(imports)), TS.start("s1"), TS.merge("c1", TS.M1),
+            OR.old_revert("r1", TS.M1)])})
+        env = {"GITHUB_WORKSPACE": self.workspace}
+        TLW.write_tree(self.workspace, {J.IMPORTS: imports.decode()})
+        self.assertEqual(J._previous_start(art, env), TS.TS)
+        self.assertIsNone(J._previous_start(art, {}))  # no checkout
+        TLW.write_tree(self.workspace, {J.IMPORTS: OR.counter(OR.transfer(tree=OR.TREE)).decode()})
+        self.assertIsNone(J._previous_start(art, env))  # no transfer of another tree
+        os.remove(os.path.join(self.workspace, J.IMPORTS))
+        self.assertIsNone(J._previous_start(art, env))  # no counter in the checkout
 
 
 class YazCheckout(TLW.StateBase):

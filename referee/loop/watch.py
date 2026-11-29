@@ -171,11 +171,13 @@ def base_build(results: str) -> bool | None:
     return None
 
 
-def facts(sentinel: dict, ledger: bytes, after: dict | None, build_ok: bool | None) -> dict[str, Any]:
+def facts(sentinel: dict, ledger: bytes, after: dict | None, build_ok: bool | None,
+          imports: bytes | None = None) -> dict[str, Any]:
     """``{impact, build_ok, lint}`` of ``sentinel`` (``read``'s answer with its runs); see the module docstring.
-    ``ledger.serial.Unusable`` for a ledger it cannot read."""
+    ``ledger.serial.Unusable`` for a ledger it cannot read; ``imports`` is the counter ``ledger.serial`` reads
+    the ledger with ("The old revert row")."""
     impact = sorted({r["id"] for run in sentinel["runs"] for r in run["results"]})
-    before = serial.lint_before(ledger, sentinel["merge_sha"])
+    before = serial.lint_before(ledger, sentinel["merge_sha"], imports)
     lint = None
     if before is not None and after is not None:
         lint = {tool: {"before": before.get(tool, 0), "after": after["counts"].get(tool, 0)}

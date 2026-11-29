@@ -1566,6 +1566,33 @@
    "tests": [
     "test_agent_run.py"
    ]
+  },
+  {
+   "id": "prompt_of_a_changed_packet",
+   "file": "tests/agent_run.py",
+   "old": "    doc = read_packet(directory)\n    with open(os.path.join(directory, \"message.txt\"), \"rb\") as f:",
+   "new": "    doc = _load(os.path.join(directory, \"packet.json\"), \"packet_unreadable\")\n    with open(os.path.join(directory, \"message.txt\"), \"rb\") as f:",
+   "tests": [
+    "test_agent_run.Main.test_prompt_prints_the_message_as_one_json_string"
+   ]
+  },
+  {
+   "id": "prompt_with_a_newline_added",
+   "file": "tests/agent_run.py",
+   "old": "    return {\"prompt\": text, \"bytes\": len(data),",
+   "new": "    return {\"prompt\": text + \"\\n\", \"bytes\": len(data),",
+   "tests": [
+    "test_agent_run.Main.test_prompt_prints_the_message_as_one_json_string"
+   ]
+  },
+  {
+   "id": "prompt_not_text_passes",
+   "file": "tests/agent_run.py",
+   "old": "        text = data.decode(\"utf-8\")\n    except UnicodeDecodeError:",
+   "new": "        text = data.decode(\"utf-8\", \"replace\")\n    except UnicodeDecodeError:",
+   "tests": [
+    "test_agent_run.Main.test_prompt_prints_the_message_as_one_json_string"
+   ]
   }
  ]
 }

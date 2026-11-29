@@ -259,6 +259,21 @@ class Closed(unittest.TestCase):
         both = dict(k0, trigger="containment", scope=["K0", "K3"], measurement={"violations": 2, "window_days": 14})
         self.assertEqual(self.closed(*freeze_rows(GENESIS_TS, [both])), ["frozen:containment"])
 
+    def test_a_ledger_with_an_old_revert_row_is_read_with_the_counter(self):
+        # tohum/25a:65-80: a freeze in force is read past an old row; without the counter the ledger is refused
+        import old_rows as OR
+        from test_revert_drill import ledger_with
+        from test_serial import START, merge
+        imports = OR.counter()
+        budget = frozen("budget_usd", ("loop",), GENESIS_TS, spent=5, cap=5)
+        ledger = ledger_with([OR.genesis("g1", OR.line_sha256(imports)), START, merge("c1", "1" * 40),
+                              OR.old_revert("r1", "1" * 40), *freeze_rows(GENESIS_TS, [budget])])
+        self.assertEqual(GW.closed(ledger, imports), ["frozen:budget_usd"])
+        for given in ((), (None,)):
+            with self.assertRaises(SE.Unusable) as ctx:
+                GW.closed(ledger, *given)
+            self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
+
     def test_another_class_or_a_lifted_freeze_does_not(self):
         other = frozen(scope=("K1", "K3"), merges=1, reverts=1, window_days=30)
         self.assertEqual(self.closed(*freeze_rows(GENESIS_TS, [other])), [])

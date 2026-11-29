@@ -24,7 +24,9 @@ line of a report pushed without a run; founder ledger f1359 onward).
    outside the brain, the branch `kayit/mutant-rows`, and refuses one inside). Then
    `python3 tests/agent_run.py packet --agent push-reviewer --base <last accepted SHA> --head
    <that commit's SHA> --out <a new directory outside the brain>` and start the agent `brain:push-reviewer` with
-   effort `high` and the bytes of that directory's `message.txt` as its whole message (a SHA and a stated
+   effort `high` and the bytes of that directory's `message.txt` as its whole message: `python3 tests/agent_run.py
+   prompt --packet <that directory>` prints them as one JSON string, `prompt`, whose closing quote is the
+   message's end (f2144 and f2336: a newline added at the end refuted the rule `recorded`); (a SHA and a stated
    effort, so the run's row names the commit that was read and the effort it was read at; the message as
    written, so the row names what the agent was given). Read each finding against the code. A true one is
    repaired with a test that is red before the repair and green after (verdict `caught`); a wrong one is refused

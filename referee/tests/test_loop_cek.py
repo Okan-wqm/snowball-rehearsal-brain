@@ -563,8 +563,8 @@ class CekJob(unittest.TestCase):
 
     def run_cek(self, brain=None, imported=None, verifier=None, exits=None, env=None, http=None, listing=None,
                 target=None, summary=None, rekor=None, bootstrap=None, sigstore=True, listings=None,
-                transfer=None, related=True, row_sha=None, wrap=None):
-        """``transfer``: the files of an earlier transfer commit (the row names it and, unless ``imported``, its
+                transfer=None, related=True, row_sha=None, wrap=None, earlier=()):
+        """``earlier``: rows of the counter before the import row of the running tree; ``transfer``: the files of an earlier transfer commit (the row names it and, unless ``imported``, its
         ``referee/`` hash; the accepted commit is its child, or with ``related`` false a commit without parent);
         ``row_sha``: the row's ``brain_sha`` as given; ``wrap``: makes the ``git`` the job runs from the fake's path;
         ``bootstrap``: the checkout's ``bootstrap.json`` (a dict, raw bytes, or ``ABSENT``); ``sigstore``: whether
@@ -587,7 +587,7 @@ class CekJob(unittest.TestCase):
             [(p, "file", d) for p, d in (self.BRAIN if transfer is None else transfer).items()])
         named = row_sha if row_sha is not None else self.transfer_commit or commit
         with open(os.path.join(self.work, "setup", "imports.jsonl"), "wb") as fh:
-            fh.write(self.TA.chained([self.TA.import_row(tree, named)])
+            fh.write(self.TA.chained([*earlier, self.TA.import_row(tree, named)])
                      if imported != "" else b"")
         if wrap is not None:
             git = wrap(git)
@@ -1261,6 +1261,38 @@ class CekJob(unittest.TestCase):
                 self.assertEqual([a[-1] for a in (c["argv"] for c in S.calls(self.bin))
                                   if "fetch" in a and a[-1] == "%s:refs/pulled" % listed], [])
 
+    def test_an_old_revert_row_names_no_head(self):
+        """tohum/25a:65-80 by the checkout's counter: a revert row with ``merge_sha`` alone, written before the
+        transfer of another referee tree, conforms and names no head (13:50-58's chain break, whatever the head);
+        a later row that names the head is the one compared. Without the earlier import in the counter the same
+        ledger does not conform (the test below)."""
+        import old_rows as OR
+        import test_serial as TS
+        head = S.store(self.TARGET)[1]
+        old = [TS.merge("l2", "6" * 40), OR.old_revert("l3", "6" * 40)]
+        for name, rows, earlier, want in (
+                ("the old row last", old, [OR.IMPORT], ["head_not_named"]),
+                ("a merge after it", old + [TS.merge("l4", head)], [OR.IMPORT], None),
+                ("no transfer after the genesis' import", old + [TS.merge("l4", head)], [], "payload.head_sha")):
+            with self.subTest(name):
+                ledger = self.rows()
+                ledger[0] = OR.genesis("l0", OR.line_sha256(self.TA.chained([OR.IMPORT]), 0))
+                ledger[2:2 + len(rows)] = rows
+                self.ledger_rows = ledger
+                self.setUp_state()
+                if want == ["head_not_named"]:
+                    self.integration_refused(want, {"row_id": "l3", "kind": "revert", "sha": None}, earlier=earlier)
+                    self.assertFalse(self.target_fetched())
+                    continue
+                self.clean()
+                out, _, _ = self.run_cek(earlier=earlier)
+                if want is None:
+                    self.assertTrue(out["ok"], out)
+                    self.assertEqual(self.one(out)["integration"], {"row_id": "l4", "kind": "merge", "sha": head})
+                else:
+                    self.assertEqual((out["ok"], out["reason"]), (False, "integration_refused"), out)
+                    self.assertTrue(any(want in r for r in out["reasons"]), out["reasons"])
+
     def test_a_revert_row_without_head_sha_is_a_ledger_that_does_not_conform(self):
         """tohum/26f:17-18 gives the row ``{merge_sha, head_sha}``: one with ``merge_sha`` alone names no head."""
         import test_serial as TS
@@ -1508,6 +1540,25 @@ class CekJob(unittest.TestCase):
                 self.assertEqual(lines["t2"], {"target": "t2", "waiting": "copy_genesis", "heads": heads})
                 self.assertEqual(self.served(), ["t1"])
                 self.assertEqual([f for f in self.fetched() if f[0] == self.URL["t2"]], [])
+
+    def test_a_toy_ledger_with_an_old_revert_row_opens_the_gate_by_the_checkouts_counter(self):
+        """tohum/25a:65-80: the gate's row is read in a ledger whose old revert row conforms by the counter cek
+        holds (the checkout's ``setup/imports.jsonl``): the copy's genesis is served as with no such row."""
+        import old_rows as OR
+        import test_pass_row as TP
+        import test_serial as TS
+        rows = self.rows()
+        named = {"result": b"", "line_sha256": OR.line_sha256(self.TA.chained([OR.IMPORT]), 0)}
+        rows[0] = row("l0", "events", "genesis", TP.genesis_payload("t1", named))
+        rows[2:5] = [OR.old_revert("l2", "6" * 40), TS.merge("l3", S.store(self.TARGET)[1]),
+                     row("l4", "events", "copy_gate", PR.gate_payload())]  # the head's last rows
+        self.ledger_rows = rows
+        self.setUp_state()
+        _, base = S.store(self.TARGET)
+        out, _, _ = self.run_cek(summary=self.copy_at(base), listings=self.listings(t2=b""), earlier=[OR.IMPORT])
+        self.assertEqual((out["ok"], out["done"]), (True, ["D1"]), out)
+        self.assertEqual(self.served(), ["t1", "t2"])
+        self.assertEqual({t["target"]: t.get("genesis") for t in out["targets"]}, {"t1": None, "t2": True})
 
     def test_an_open_gate_and_a_copy_base_that_is_no_commit_id(self):
         self.gated(row("l3", "events", "copy_gate", PR.gate_payload()))

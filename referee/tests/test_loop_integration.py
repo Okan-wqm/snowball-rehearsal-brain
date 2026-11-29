@@ -5,7 +5,10 @@ ledger names, on ledgers written by ``ledger.append``.
   unreadable one is refused with ``ledger.serial``'s reasons;
 - a ``cut``, ``merge`` or ``revert`` row: the head is the named commit or ``head_not_named``; no object is read
   (``reasons`` takes none); a second commit of a revert's shape (the same parents and tree) is not the one a
-  revert row's ``head_sha`` names.
+  revert row's ``head_sha`` names;
+- tohum/25a:65-80's old revert row (``named`` with the counter): the row is the one named, with no commit, and
+  every head after it is ``head_not_named``; without the counter the ledger is refused as one that does not
+  conform; a later row that names a commit by id is judged as ever.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from loop import integration as IG  # noqa: E402
 from loop.pulled import PulledError  # noqa: E402
 from test_revert_drill import ledger_with, row  # noqa: E402
 from test_serial import START, cut, merge  # noqa: E402
+import old_rows as OR  # noqa: E402
 
 
 class History:
@@ -62,6 +66,31 @@ class Named(unittest.TestCase):
             IG.named(ledger_with([cut("k", "1" * 40), row("x", "events", "nope", {})]))
         self.assertTrue(ctx.exception.reasons)
         self.assertNotEqual(ctx.exception.reasons, ["integration_unnamed"])
+
+
+class OldRow(unittest.TestCase):
+    def setUp(self):
+        self.imports = OR.counter()
+        self.rows = [OR.genesis("g1", OR.line_sha256(self.imports)), START, cut("k", "1" * 40), merge("c1", "2" * 40),
+                     OR.old_revert("r1", "2" * 40)]
+
+    def test_the_old_row_is_named_with_no_commit_and_no_head_is_the_one_named(self):
+        tip = IG.named(ledger_with(self.rows), self.imports)
+        self.assertEqual(tip, {"row_id": "r1", "kind": "revert", "sha": None})
+        # tohum/25a:73: the head after the row is not judged by its shape; no id names it, so none is the named one
+        for head in ("2" * 40, "3" * 40, "1" * 40, None, ""):
+            self.assertEqual(IG.reasons(tip, head), ["head_not_named"], head)
+
+    def test_without_the_counter_the_ledger_does_not_conform(self):
+        for given in ((), (None,), (OR.counter(OR.transfer(tree=OR.TREE)),)):
+            with self.subTest(given=given), self.assertRaises(PulledError) as ctx:
+                IG.named(ledger_with(self.rows), *given)
+            self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
+
+    def test_a_later_row_that_names_a_commit_is_judged_as_ever(self):
+        tip = IG.named(ledger_with(self.rows + [merge("c2", "3" * 40)]), self.imports)
+        self.assertEqual(tip, {"row_id": "c2", "kind": "merge", "sha": "3" * 40})
+        self.assertEqual((IG.reasons(tip, "3" * 40), IG.reasons(tip, "2" * 40)), ([], ["head_not_named"]))
 
 
 class Head(unittest.TestCase):

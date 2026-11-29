@@ -57,7 +57,9 @@ from profile_tree import write_tree  # noqa: E402
 from test_kos import BREAKS_TEST, GOOD, RAISES, diff, recipe  # noqa: E402
 from test_loop_kos import HEADS, TARGET, Base, RedAs, candidate, state_files  # noqa: E402
 from test_revert_drill import plant, reverted  # noqa: E402
-from test_serial import M1, START, merge, merged_rows  # noqa: E402
+from test_serial import M1, START, merge, merged_rows, start  # noqa: E402
+import old_rows as OR  # noqa: E402
+from ledger import serial as SE  # noqa: E402
 from test_loop_cagir import policy  # noqa: E402
 import yaz_world as YW  # noqa: E402
 import listed_world as LW  # noqa: E402
@@ -80,7 +82,7 @@ class Cycle(Base):
         handed over to ``in/results`` as the download does (``out/results/t1`` to ``in/results/t1``). Returns the
         target's line of ``kos``'s line (``line``)."""
         self.write_pulled(cands, target=target, units=units, **kw)
-        out = J.run("kos", {"RUNNER_TEMP": self.temp}, runner=RedAs())
+        out = J.run("kos", dict({"RUNNER_TEMP": self.temp}, **self.kos_env()), runner=RedAs())
         self.assertTrue(out["ok"], out)
         self.assertNotIn("reason", out)
         # the download of kos's out/results: its one directory per served target
@@ -88,6 +90,10 @@ class Cycle(Base):
         shutil.move(os.path.join(self.temp, "out", "results", TARGET["id"]), self.results())
         os.rmdir(os.path.join(self.temp, "out", "results"))
         return self.line(out)
+
+    def kos_env(self) -> dict[str, str]:
+        """What ``kos`` has besides ``$RUNNER_TEMP``: nothing here (no checkout)."""
+        return {}
 
     def results(self, *parts) -> str:
         return os.path.join(self.temp, "in", "results", TARGET["id"], *parts)
@@ -370,6 +376,10 @@ class YazBase(Cycle):
         self.workspace = YW.write_workspace(self.base)
         self.signer = YW.signer()
 
+    def kos_env(self) -> dict[str, str]:
+        """``kos`` has the referee's checkout as ``yaz`` has (``loop.yml``: every job checks it out)."""
+        return {"GITHUB_WORKSPACE": self.workspace}
+
     def github(self) -> None:
         """The target at ``pulled``'s heads, ``brain/integration`` holding the tree, and the response of the cycle."""
         art = P.read(self.pulled)
@@ -423,6 +433,48 @@ class YazJob(YazBase):
                                      (None, {"good": [want], "breaks": [want, "tests_red"]}))
                 else:
                     self.assertEqual((out["merge"], self.reasons(out)), ("good", {"good": [], "breaks": ["tests_red"]}))
+
+    def counter(self, imports: bytes) -> None:
+        with open(os.path.join(self.workspace, "setup", "imports.jsonl"), "wb") as fh:
+            fh.write(imports)
+
+    def test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter(self):
+        """tohum/25a:65-80 in ``kos`` and ``yaz``: with the transfer in the checkout's counter a ledger that holds
+        an old revert row is read as any other; with a counter that has no transfer, or no checkout, it is the
+        ledger that does not conform."""
+        imports = OR.counter()
+        head = HEADS["brain/integration"]
+        old = [OR.genesis("g1", OR.line_sha256(imports)), START, merge("c0", M1), OR.old_revert("r0", M1)]
+        cands = {"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)}
+        self.control(OPEN)
+        self.counter(imports)
+        # no merge unfinished: D5 decides and D6 writes; then the head's merge unfinished: D7 reads its facts
+        for rows, done, merged in ((old, ["D5", "D6"], "good"),
+                                   (old + [start("s2"), merge("c1", head)], ["D5", "D6", "D7"], None)):
+            with self.subTest(done=done):
+                self.kos(cands, state=state_files(rows))
+                self.github()
+                out = self.line(self.run_yaz())
+                self.assertEqual((out["ok"], "reason" in out, out["done"], out["merge"]), (True, False, done, merged))
+                self.assertEqual(out["sentinel"] and (out["sentinel"]["merge_sha"], out["sentinel"]["verdict"]),
+                                 None if merged else (head, "green"))
+                written = self.gh.read_file("brain/state", ".brain/ledger.jsonl")
+                self.assertEqual(SE.ledger_reasons(written, imports), [])
+                self.assertIn("r0", [json.loads(line)["row_id"] for line in written.splitlines()])
+                shutil.rmtree(self.pulled)
+                shutil.rmtree(self.results())
+        # the same ledger and a counter with no transfer after the import the genesis row names
+        self.counter(YW.chained([OR.START_ROW, OR.IMPORT]))
+        self.write_pulled(cands, state=state_files(old))
+        for job, environ in (("kos", self.kos_env()), ("kos", {})):
+            out = self.refused(J.run(job, dict({"RUNNER_TEMP": self.temp}, **environ), runner=RedAs()))
+            self.assertEqual(out["reason"], "state_refused")
+            self.assertTrue(any("payload.head_sha" in r for r in out["reasons"]), out)
+        self.github()
+        out = self.refused(self.run_yaz())
+        self.assertEqual(out["reason"], "state_refused")
+        self.assertTrue(any("payload.head_sha" in r for r in out["reasons"]), out)
+        self.assertEqual([m for m, _, _ in self.gh.requests if m != "GET"], [])
 
     def test_the_root_signer_is_the_sigstore_step_s(self):
         # tohum/29s: yaz signs with the program the sigstore step installs, pinned to loop.yml on the referee's main

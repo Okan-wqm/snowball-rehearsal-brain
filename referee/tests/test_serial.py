@@ -22,11 +22,18 @@ written by ``ledger.append`` (the cycle's writer) with rows of ``ledger.schema``
   genesis row; either row alone, a reject and a planted merge name none; a revert or an end frees no id; a genesis
   row frees every id before it (``last_genesis``, the one function the harness's readers of a run's start read
   too); a genesis, decision or merge row with ``proposed_by`` counts for nothing (a proposed genesis row starts no
-  run for any of those readers).
+  run for any of those readers);
+- the old revert row (tohum/25a:65-80), ``OldBefore``: each of ``old_before``'s rules a-d (the counter given and a
+  chain; the last genesis row's import line by the sha256 of its bytes without the LF, its tree 64 hex; the first
+  later row with another tree, rows without the key and of the same tree passed over, a transfer row that cannot
+  be read making no row old; its ``ts``, strictly after the row's); ``OldRows``: every reader that takes a
+  ledger's bytes reads such a ledger with the counter and refuses it without, an old row finishes its merge, and
+  ``integration_tip`` answers its row with no commit.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import unittest
@@ -36,7 +43,8 @@ sys.path.insert(0, REFEREE)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ledger import serial as SE  # noqa: E402
-from test_revert_drill import ledger_with, plant, reverted, row  # noqa: E402
+from test_revert_drill import TS, ledger_with, plant, reverted, row  # noqa: E402
+import old_rows as OR  # noqa: E402
 
 M1, M2, M3 = "1" * 40, "2" * 40, "3" * 40
 START = row("s", "events", "cycle_start", {"cycle_id": "7"})
@@ -315,6 +323,128 @@ class UsedIds(unittest.TestCase):
         decision, merged = merged_rows("c1", M1)
         self.assertEqual(self.used(START, dict(decision, proposed_by="someone"), merged), set())
         self.assertEqual(self.used(START, decision, dict(merged, proposed_by="someone")), set())
+
+class OldBefore(unittest.TestCase):
+    """``old_before`` rule by rule, and "strictly before" through ``ledger_reasons``."""
+
+    def rows(self, imports: bytes, *more: dict, at: int = 1) -> list[dict]:
+        return [OR.genesis("g1", OR.line_sha256(imports, at)), START, merge("c1", M1), *more]
+
+    def point(self, imports: bytes | None, rows: list[dict] | None = None) -> str | None:
+        return SE.old_before(rows if rows is not None else self.rows(OR.counter()), imports)
+
+    def test_the_first_transfer_of_another_tree_after_the_named_import(self):
+        self.assertEqual(self.point(OR.counter()), OR.AFTER)
+
+    def test_rule_a_the_counter_is_given_and_a_chain(self):
+        imports = OR.counter()
+        self.assertIsNone(self.point(None))
+        self.assertIsNone(self.point(b""))
+        self.assertIsNone(self.point(b"not a chain\n"))
+        broken = imports.replace(OR.OTHER_TREE.encode(), ("4" * 64).encode())  # the transfer row, its hash not its own
+        self.assertNotEqual(broken, imports)
+        self.assertIsNone(self.point(broken, self.rows(imports)))
+
+    def test_rule_b_the_last_genesis_row_names_the_import_line(self):
+        imports = OR.counter()
+        named = OR.line_sha256(imports)
+        self.assertIsNone(self.point(imports, [START, merge("c1", M1)]))  # no genesis row
+        self.assertIsNone(self.point(imports, [dict(OR.genesis("g1", named), proposed_by="x"), START]))
+        # the line's bytes without the LF: the hash of another line, of the line with its LF, of no line
+        with_lf = hashlib.sha256(imports.split(b"\n")[1] + b"\n").hexdigest()
+        for sha in ("0" * 64, with_lf):
+            self.assertIsNone(self.point(imports, [OR.genesis("g1", sha), START]), sha)
+        # the last genesis row is the one read: a run started on the transfer itself has no transfer after it
+        first, last = OR.genesis("g1", named), OR.genesis("g2", OR.line_sha256(imports, 2))
+        self.assertIsNone(self.point(imports, [first, START, last]))
+        self.assertEqual(self.point(imports, [last, START, first]), OR.AFTER)
+        # the named row's tree must be 64 lowercase hex: the counter's first row has none
+        self.assertIsNone(self.point(imports, self.rows(imports, at=0)))
+        from yaz_world import chained
+        short = chained([OR.START_ROW, dict(OR.IMPORT, referee_tree_sha256="2" * 63), OR.transfer()])
+        self.assertIsNone(self.point(short, self.rows(short)))
+
+    def test_rule_c_the_first_later_row_with_another_tree(self):
+        same = OR.transfer("2026-10-29T10:00:00Z", OR.TREE)     # a transfer of the same tree
+        restart = {"ts": "2026-10-29T11:00:00Z", "stage": 0}    # a row without the key (tohum/26i's restart row)
+        second = OR.transfer("2026-11-05T00:00:00Z", "5" * 64)
+        for name, later, want in (
+                ("rows without the key and of the same tree are passed over", (same, restart, OR.transfer()), OR.AFTER),
+                ("the first of two transfers", (OR.transfer(), second), OR.AFTER),
+                ("back to the named tree after another", (OR.transfer(), same), OR.AFTER),
+                ("no later row with another tree", (same, restart), None),
+                ("a transfer whose tree is not 64 hex ends the search", (OR.transfer(tree="3" * 63), second), None),
+                ("a tree that is no string", (OR.transfer(tree=None), second), None),
+                ("a ts that is no timestamp", (OR.transfer(ts="2026-10-30"), second), None),
+                ("no ts", ({"stage": 0, "referee_tree_sha256": OR.OTHER_TREE}, second), None)):
+            with self.subTest(name):
+                imports = OR.counter(*later)
+                self.assertEqual(self.point(imports, self.rows(imports)), want)
+        # a row of another tree before the named import is no transfer after it
+        from yaz_world import chained
+        imports = chained([OR.START_ROW, OR.transfer("2026-10-27T00:00:00Z"), OR.IMPORT])
+        self.assertIsNone(self.point(imports, self.rows(imports, at=2)))
+
+    def test_rule_d_strictly_before_the_transfer_s_ts(self):
+        for ts, old in ((OR.BEFORE, True), (TS, False), (OR.AFTER, False)):
+            with self.subTest(ts=ts):
+                imports = OR.counter(OR.transfer(TS))  # the transfer in the second the ledger's rows carry
+                ledger = ledger_with(self.rows(imports, OR.old_revert("r1", M1, ts)))
+                reasons = SE.ledger_reasons(ledger, imports)
+                self.assertEqual(any("payload.head_sha" in r for r in reasons), not old, reasons)
+                self.assertEqual(reasons == [], old)
+        # and without the counter no row is old
+        self.assertTrue(SE.ledger_reasons(ledger_with(self.rows(OR.counter(), OR.old_revert("r1", M1)))))
+
+
+class OldRows(unittest.TestCase):
+    """Every reader of a ledger's bytes with the counter (``imports``) and without it."""
+
+    def setUp(self):
+        self.imports = OR.counter()
+        self.head = [OR.genesis("g1", OR.line_sha256(self.imports)), start("s1"), ratchet("b1", {"eslint": 4}),
+                     observation("o1", "a" * 64), merge("c1", M1)]
+        self.ledger = ledger_with(self.head + [OR.old_revert("r1", M1)])
+
+    def test_each_reader_reads_the_ledger_with_the_counter(self):
+        self.assertEqual([r["row_id"] for r in SE.rows(self.ledger, self.imports)],
+                         ["g1", "s1", "b1", "o1", "c1", "r1"])
+        self.assertEqual(SE.unfinished(self.ledger, self.imports), [])  # the old row finishes its merge
+        self.assertEqual(SE.unfinished(ledger_with(self.head + [OR.old_revert("r1", M1), merge("c2", M2)]),
+                                       self.imports), [M2])
+        self.assertEqual(SE.last_start(self.ledger, self.imports), TS)
+        self.assertEqual(SE.observed(self.ledger, self.imports), "a" * 64)
+        self.assertEqual(SE.lint_before(self.ledger, M1, self.imports), {"eslint": 4})
+
+    def test_each_reader_refuses_it_without_the_counter_or_with_one_that_has_no_transfer(self):
+        from yaz_world import chained
+        no_transfer = chained([OR.START_ROW, OR.IMPORT])
+        readers = {"rows": SE.rows, "unfinished": SE.unfinished, "last_start": SE.last_start,
+                   "observed": SE.observed, "integration_tip": SE.integration_tip,
+                   "lint_before": lambda ledger, *imports: SE.lint_before(ledger, M1, *imports)}
+        for name, reader in readers.items():
+            for given in ((), (None,), (no_transfer,)):
+                with self.subTest(name, given=given and given[0] and "no transfer"), \
+                        self.assertRaises(SE.Unusable) as ctx:
+                    reader(self.ledger, *given)
+                self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
+
+    def test_an_old_row_s_rules_of_order_are_the_revert_row_s(self):
+        # rule 3 reads ``merge_sha``: an old row of no merge, and a second finisher, are refused as any revert row's
+        for rows, want in ((self.head[:4] + [OR.old_revert("r1", M1)], "finish_without_merge:%s" % M1),
+                           (self.head + [ended("e1", M1), OR.old_revert("r1", M1)], "finished_twice:%s" % M1)):
+            with self.subTest(want=want), self.assertRaises(SE.Unusable) as ctx:
+                SE.unfinished(ledger_with(rows), self.imports)
+            self.assertEqual(ctx.exception.reasons, [want])
+
+    def test_integration_tip_answers_the_old_row_with_no_commit(self):
+        self.assertEqual(SE.integration_tip(self.ledger, self.imports), {"row_id": "r1", "kind": "revert", "sha": None})
+        # a later row that names a commit by id is the tip again; an old row before it is passed
+        after = ledger_with(self.head + [OR.old_revert("r1", M1), merge("c2", M2)])
+        self.assertEqual(SE.integration_tip(after, self.imports), {"row_id": "c2", "kind": "merge", "sha": M2})
+        new = ledger_with(self.head + [reverted("r1", M1, "test_regression", M3)])
+        self.assertEqual(SE.integration_tip(new, self.imports), {"row_id": "r1", "kind": "revert", "sha": M3})
+
 
 if __name__ == "__main__":
     unittest.main()

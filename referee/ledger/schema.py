@@ -22,7 +22,7 @@ list yet (tohum/29m, 29n, 29o: "26'ya girmelidir"): the ``drill`` ``commit`` and
 ``events`` ``revert`` row are 29m's (MF14, ``harness.revert_drill``; the revert row's payload is
 ``ledger.events.revert_payload``'s ``{merge_sha, head_sha}``, tohum/26f:17-18, written by the loop's D7; both are
 required: a revert row with ``merge_sha`` alone, as the build wrote it before it followed that page, does not
-conform, and a ledger that holds one is refused whole); the ``cost`` payload is ``llm.call``'s (MF15,
+conform, and a ledger that holds one is refused whole, but for tohum/25a:65-80's old row, below); the ``cost`` payload is ``llm.call``'s (MF15,
 its ``usd_micros`` the field 29n's brake sums); ``status`` and ``status_edited`` are ``status.block``'s (MF16, 29n);
 ``genesis`` is 29o's twelve keys; ``sentinel`` is tohum/26f's ``{merge_sha, verdict: green|flaky, red: [], flaky}``
 (``red`` always empty: a red ends at its ``revert`` row, 26f), D7's (``ledger.events.sentinel``); ``merge`` (tohum/26d:
@@ -54,6 +54,15 @@ exactly one non-empty string, tohum/26j MF9), ``gate.allowlist``'s, written by D
 (``rival``, ``security``, ``looks``, ``founder``) are not in the table, so they are refused until a
 writer and its shape are added. The founder row is a session's, not the loop's: its shape and writer are
 ``ledger.founder``'s, built on ``ROW_FIELDS`` below.
+
+**The old revert row** (tohum/25a:65-80; ``OLD_REVERT``). ``row_reasons`` and ``ledger_reasons`` take
+``old_before``, a timestamp or ``None``. An ``events``/``revert`` row whose payload is an object without the key
+``head_sha`` and whose ``ts`` is a timestamp strictly before ``old_before`` is judged by ``OLD_REVERT``, exactly
+``{merge_sha}``, in the place of the type's shape: read as written. Every other rule of the row stands (its
+fields, ``cause``, no float). With ``old_before`` ``None``, a ``ts`` equal or later, or the key present, the row is
+judged by the type's shape as any revert row. ``ledger_reasons`` takes the timestamp or a function of the
+ledger's parsed rows that gives it; which timestamp the page means is ``ledger.serial.old_before``'s rule, not
+this module's, and a caller that gives none reads no row as old.
 
 **A root row** (``root_reasons``): exactly ``{row_id, ts, root, rekor_uuid, prev_hash, row_hash}``
 (``ledger.anchor.root_row``), ``root`` 64 lowercase hex, ``rekor_uuid`` a non-empty string.
@@ -323,6 +332,10 @@ def _one_run(value: Any, where: str) -> list[str]:
 
 
 # tohum/26b's ``accept`` row, tohum/26j MF9: ``evidence_run_ids`` is the one bootstrap run of the signed result
+# tohum/25a:65-80: the revert row a transferred referee wrote before ``head_sha`` (see "The old revert row")
+REVERT_TYPE = ("events", "revert")
+OLD_REVERT = shape({"merge_sha": hex40})
+
 ACCEPT = shape({"organ_id": text, "definition_sha256": hex64, "brain_sha": hex40, "evidence_run_ids": _one_run})
 
 # (part, kind) -> (payload shape, cause required: a bool or a test on the payload)
@@ -372,7 +385,14 @@ ROW = shape(ROW_FIELDS, ROW_OPTIONAL_FIELDS)
 ROOT = shape({"row_id": text, "ts": timestamp, "root": hex64, "rekor_uuid": text, "prev_hash": hex64, "row_hash": hex64})
 
 
-def row_reasons(row: Any, where: str = "row") -> list[str]:
+def _old_revert(row: dict, old_before: str | None) -> bool:
+    """Whether ``row`` is judged as tohum/25a:65-80's old revert row (see "The old revert row")."""
+    payload, ts = row.get("payload"), row.get("ts")
+    return ((row.get("part"), row.get("kind")) == REVERT_TYPE and old_before is not None
+            and isinstance(payload, dict) and "head_sha" not in payload and not timestamp(ts, "") and ts < old_before)
+
+
+def row_reasons(row: Any, where: str = "row", old_before: str | None = None) -> list[str]:
     """Why ``row`` (a stored ledger row) does not conform; see the module docstring."""
     out = ROW(row, where)
     if not isinstance(row, dict):
@@ -382,6 +402,8 @@ def row_reasons(row: Any, where: str = "row") -> list[str]:
     if typ is None:
         return out + _bad(where, "unknown_row_type %s/%s" % (row.get("part"), row.get("kind")))
     payload_shape, cause_required = typ
+    if _old_revert(row, old_before):
+        payload_shape = OLD_REVERT
     out += payload_shape(row.get("payload"), where + ".payload")
     if callable(cause_required):
         cause_required = cause_required(row.get("payload"))
@@ -409,10 +431,12 @@ def _rows(data: bytes, where: str) -> tuple[list[dict], list[str]]:
     return [chain.parse_row(line.decode("utf-8")) for line in chain._lines(data)], []
 
 
-def ledger_reasons(data: bytes) -> list[str]:
+def ledger_reasons(data: bytes, old_before: Any = None) -> list[str]:
     rows, out = _rows(data, "ledger")
+    if callable(old_before):
+        old_before = old_before(rows)
     for i, row in enumerate(rows, 1):
-        out += row_reasons(row, "ledger line %d" % i)
+        out += row_reasons(row, "ledger line %d" % i, old_before)
     return out
 
 

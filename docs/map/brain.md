@@ -241,7 +241,7 @@ flowchart LR
   n35 --> n31
   n35 --> n32
   n35 --> n33
-  n35 --> n38
+  n35 --> n39
   n35 --> n85
   n35 --> n91
   n36 --> n15
@@ -529,11 +529,11 @@ flowchart LR
 | ledger.append | ledger/append.py | yes | yes | cli, gate.secrets, ledger.chain, target.branches | activate, dispatcher.llm_call, findings.write, harness.revert_drill, ledger.anchor, ledger.cycle, loop.decide, loop.job, loop.write_cycle, status.block, target.land |  |
 | ledger.chain | ledger/chain.py | yes | yes | cli | activate, cases.store, dispatcher.llm_call, drift.check, findings.write, gate.revert, gate.sentinel, harness.pass_row, harness.revert_drill, ledger.anchor, ledger.append, ledger.cost, ledger.cycle, ledger.founder, ledger.schema, ledger.serial, loop.accepted, loop.drill, loop.inputs, loop.state, policy.reads, status.block |  |
 | ledger.cost | ledger/cost.py | yes |  | ledger.chain | dispatcher.llm_call, gozcu.watch, ledger.schema, loop.write_cycle, status.block |  |
-| ledger.cycle | ledger/cycle.py | yes |  | ledger.anchor, ledger.append, ledger.chain, ledger.schema, status.block, target.branches | activate, loop.write_cycle |  |
+| ledger.cycle | ledger/cycle.py | yes |  | ledger.anchor, ledger.append, ledger.chain, ledger.serial, status.block, target.branches | activate, loop.write_cycle |  |
 | ledger.events | ledger/events.py | yes |  | gate.diffguard | activate, findings.write, gate.allowlist, gozcu.watch, harness.revert_drill, ledger.schema, loop.decide, loop.write_cycle |  |
 | ledger.founder | ledger/founder.py | no | yes | cli, gate.secrets, ledger.chain, ledger.schema, loop.gitobj | status.exit_b | session_tool: the founder ledger's rules and its append command, run by a session and by test 14 (tests/test_founder_ledger.py); the loop never writes founder rows |
-| ledger.schema | ledger/schema.py | yes |  | cli, ledger.chain, ledger.cost, ledger.events, status.block, target.branches | activate, drift.check, findings.write, gate.allowlist, gozcu.evaluate, gozcu.watch, harness.pass_row, harness.score, ledger.cycle, ledger.founder, ledger.serial, loop.candidates, loop.job, loop.write_cycle |  |
-| ledger.serial | ledger/serial.py | yes |  | ledger.chain, ledger.schema | gozcu.watch, harness.pass_row, harness.revert_drill, loop.decide, loop.integration, loop.job, loop.watch, loop.write_cycle |  |
+| ledger.schema | ledger/schema.py | yes |  | cli, ledger.chain, ledger.cost, ledger.events, status.block, target.branches | activate, drift.check, findings.write, gate.allowlist, gozcu.evaluate, gozcu.watch, harness.pass_row, harness.score, ledger.founder, ledger.serial, loop.candidates, loop.job, loop.write_cycle |  |
+| ledger.serial | ledger/serial.py | yes |  | ledger.chain, ledger.schema | gozcu.watch, harness.pass_row, harness.revert_drill, ledger.cycle, loop.decide, loop.integration, loop.job, loop.watch, loop.write_cycle |  |
 | loop | loop/__init__.py | yes |  |  |  |  |
 | loop.accepted | loop/accepted.py | yes |  | cli, httpbody, ledger.chain, loop.gitobj, loop.program, loop.pulled, loop.treehash | activate, drift.check, harness.pass_row, loop.drill, loop.inputs, loop.job, loop.rekor, loop.sign |  |
 | loop.cagir | loop/cagir.py | yes |  | cli, dispatcher.llm_call, loop.pulled, policy.reads, profile.derive, target.branches | loop.job, loop.write_cycle |  |

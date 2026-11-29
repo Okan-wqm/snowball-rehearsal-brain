@@ -421,5 +421,72 @@ class Artifacts(unittest.TestCase):
                                             "canary_cap_usd_micros": 0}, AW.World().signer, "1:root")
 
 
+class OldRevertRow(unittest.TestCase):
+    """tohum/25a:65-80 in ``row_reasons`` and ``ledger_reasons``: a revert row with ``merge_sha`` alone conforms
+    when its ``ts`` is strictly before ``old_before``, and only then."""
+
+    POINT = "2026-10-30T00:00:00Z"
+
+    def old(self, ts: str = "2026-10-29T23:59:59Z", **over) -> dict:
+        row = {"row_id": "r1", "ts": ts, "part": "events", "kind": "revert", "payload": {"merge_sha": "a" * 40},
+               "derivation": "tool", "trust": "verified", "snapshot_id": "s0", "evidence_refs": [],
+               "cause": "test_regression"}
+        return stored(dict(row, **over))
+
+    def test_a_row_strictly_before_the_point_is_read_as_written(self):
+        self.assertEqual(schema.row_reasons(self.old(), "row", self.POINT), [])
+        # the string order is the time order: a second before the point in another month, day and hour
+        for ts in ("2026-09-30T23:59:59Z", "2025-12-31T23:59:59Z", "2026-10-29T00:00:00Z"):
+            self.assertEqual(schema.row_reasons(self.old(ts), "row", self.POINT), [], ts)
+
+    def test_the_same_second_a_later_one_and_no_point_do_not_conform(self):
+        for ts, point in ((self.POINT, self.POINT), ("2026-10-30T00:00:01Z", self.POINT),
+                          ("2026-11-01T00:00:00Z", self.POINT), ("2026-10-29T23:59:59Z", None)):
+            with self.subTest(ts=ts, point=point):
+                reasons = schema.row_reasons(self.old(ts), "row", point)
+                self.assertTrue(any("payload.head_sha" in r for r in reasons), reasons)
+        # the default is no point: a caller that gives none reads no row as old
+        self.assertTrue(any("payload.head_sha" in r for r in schema.row_reasons(self.old())))
+
+    def test_the_old_row_s_own_shape_is_judged(self):
+        for name, row, fragment in (
+                ("a merge_sha that is no commit id", self.old(payload={"merge_sha": "a" * 39}), "payload.merge_sha"),
+                ("no merge_sha", self.old(payload={}), "payload.merge_sha"),
+                ("another key", self.old(payload={"merge_sha": "a" * 40, "base_sha": "b" * 40}), "payload.base_sha"),
+                ("a payload that is no object", self.old(payload=["merge_sha"]), "payload"),
+                ("a ts that is no timestamp", self.old("2026-10-29"), "ts"),
+                ("a ts that is no string", self.old(20261029), "ts")):
+            with self.subTest(name):
+                reasons = schema.row_reasons(row, "row", self.POINT)
+                self.assertTrue(any(fragment in r for r in reasons), reasons)
+        without_cause = {k: v for k, v in self.old().items() if k != "cause"}
+        self.assertTrue(any("row.cause: missing" in r for r in schema.row_reasons(without_cause, "row", self.POINT)))
+
+    def test_a_row_with_head_sha_and_a_row_of_another_type_are_judged_as_ever(self):
+        # a row that has the key is a new row whatever its ts: the key's value is judged
+        for head in ("b" * 39, None):
+            reasons = schema.row_reasons(self.old(payload={"merge_sha": "a" * 40, "head_sha": head}), "row", self.POINT)
+            self.assertTrue(any("payload.head_sha" in r for r in reasons), reasons)
+        self.assertEqual(schema.row_reasons(self.old(payload={"merge_sha": "a" * 40, "head_sha": "b" * 40}), "row",
+                                            self.POINT), [])
+        # the reading is the revert row's: a sentinel end row with ``merge_sha`` alone stays short of its shape
+        end = self.old(kind="sentinel")
+        self.assertNotEqual(schema.row_reasons(end, "row", self.POINT), [])
+        self.assertEqual(schema.row_reasons(end, "row", self.POINT), schema.row_reasons(end))
+
+    def test_ledger_reasons_takes_the_point_or_a_function_of_the_rows(self):
+        rows = [{k: v for k, v in self.old().items() if k not in ("prev_hash", "row_hash")}]
+        ledger = rechain(rows)
+        self.assertEqual(schema.ledger_reasons(ledger, self.POINT), [])
+        self.assertTrue(any("line 1.payload.head_sha" in r for r in schema.ledger_reasons(ledger)))
+        self.assertTrue(any("line 1.payload.head_sha" in r for r in schema.ledger_reasons(ledger, rows[0]["ts"])))
+        seen = []
+        self.assertEqual(schema.ledger_reasons(ledger, lambda got: seen.append(got) or self.POINT), [])
+        self.assertEqual([[r["row_id"] for r in got] for got in seen], [["r1"]])  # asked once, with the parsed rows
+        self.assertTrue(schema.ledger_reasons(ledger, lambda got: None))
+        # the writer's payload check takes no point: no new row is written without ``head_sha``
+        self.assertTrue(any("head_sha" in r for r in schema.payload_reasons("events", "revert", {"merge_sha": "a" * 40})))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ This tool is those records; it calls no model and starts no agent (the session d
 session tool, not in ``referee/``. From anywhere:
 
     python3 tests/agent_run.py packet --agent NAME --base REV [--head REV] --out DIR
+    python3 tests/agent_run.py prompt --packet DIR
     python3 tests/agent_run.py record --packet DIR --run FILE --snapshot SHA [--ts TS] [--ledger FILE]
     python3 tests/agent_run.py record --agent NAME --run FILE --snapshot SHA [--ts TS] [--ledger FILE] [--index FILE]
         (FILE: an amending file by rule 4, or an outcome file by rule 9)
@@ -53,6 +54,12 @@ The rules, each bound by ``tests/test_agent_run.py``:
      ``open_sha256`` and ``message_sha256`` (of the bytes of ``lessons.json``, ``memory.json``, ``open.json``
      and ``message.txt``).
    It prints ``packet.json``'s object with ``out``. A fault writes nothing.
+   ``prompt`` prints ``{ok, prompt, bytes, sha256}`` for a packet rule 5 can read (each pinned file still the
+   one ``packet.json`` names, else that rule's fault): ``prompt`` is ``message.txt``'s text as one JSON string,
+   so its end is the string's closing quote and a newline the file does not have is not there to be copied;
+   ``bytes`` and ``sha256`` are the file's (``sha256`` is ``message_sha256``). A ``message.txt`` that is not
+   UTF-8 is the fault ``message_not_text``. It shows the session what to give; it does not see what was given
+   (that is ``tests/agent_rules.py``'s ``recorded``, read from the session's log).
 4. **The run file** is a JSON object the session writes after the run, with exactly the keys ``invoked_as``
    (text: the agent type the Agent tool was given), ``model_served`` (text: the model as the session saw it
    served, or the alias when it saw none), ``effort`` (text), ``tokens`` (a count), ``cost_usd_micros`` (null:
@@ -731,6 +738,18 @@ def read_packet(directory: str) -> dict:
     return doc
 
 
+def prompt(directory: str) -> dict:
+    """Rule 3: the packet's ``message.txt`` as the text the agent is given, ``{prompt, bytes, sha256}``."""
+    doc = read_packet(directory)
+    with open(os.path.join(directory, "message.txt"), "rb") as f:
+        data = f.read()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Fault("message_not_text") from None
+    return {"prompt": text, "bytes": len(data), "sha256": doc["message_sha256"]}
+
+
 def summary(pack: dict, run: dict) -> str:
     """Rule 5: the row's summary."""
     fields = {**{k: v for k, v in pack.items() if k != "tools"}, **run}
@@ -962,6 +981,7 @@ def main(argv: list[str] | None = None, root: str = ROOT, git: str = "git") -> i
     p.add_argument("--out", required=True)
     p.add_argument("--loaded", default=LOADED)
     p.add_argument("--index", default=LR.INDEX)
+    sub.add_parser("prompt").add_argument("--packet", required=True)
     r = sub.add_parser("record")
     r.add_argument("--packet", default=None)
     r.add_argument("--run", required=True)
@@ -983,6 +1003,8 @@ def main(argv: list[str] | None = None, root: str = ROOT, git: str = "git") -> i
         if args.command == "packet":
             out = {"ok": True, **packet(root, args.agent, args.base, args.head, args.out, git, args.loaded,
                                         args.index, args.ledger), "out": args.out}
+        elif args.command == "prompt":
+            out = {"ok": True, **prompt(args.packet)}
         elif args.command == "cost":
             out = {"ok": True, **cost(args.agent, args.mirror, args.ledger, args.snapshot, args.ts or _now(),
                                       F.spec_kinds())}

@@ -10,8 +10,8 @@ and ``yaz``), tohum/26 (the ledger row), ``ledger.schema`` (the row types the lo
 a chain). **Rules** (``unfinished``):
 
 1. The ledger must conform to ``ledger.schema`` (``ledger_reasons``: a chain, every row of a known type with its
-   payload's shape); else ``Unusable`` with those reasons, and nothing is answered (fail closed: a row this reader
-   cannot read could be a merge).
+   payload's shape; an old revert row by "The old revert row" below); else ``Unusable`` with those reasons, and
+   nothing is answered (fail closed: a row this reader cannot read could be a merge).
 2. A **merge** is a row of ``MERGES``, tohum/26f's two: ``events``/``merge`` (the gate's merge, tohum/26d's merge
    row, ``activate`` and D6) and ``drill``/``plant`` (the revert drill's planted merge, which the sentinel must see
    red, tohum/22a). Its id is ``payload.merge_sha``. The same SHA merged twice is ``merged_twice:<sha>``.
@@ -40,10 +40,36 @@ check as ``unfinished`` first.
 tohum/13 "Zincir kırığı", E637): the last row, in file order, of the three kinds that record a write on
 ``brain/integration``: ``events``/``integration_cut`` (``activate``'s cut, naming ``base_sha``), a merge of rule 2
 (naming ``merge_sha``, the head after it) and ``events``/``revert`` (naming ``head_sha``, the head the revert's merge
-left, tohum/26f:78-79 and 13:53-54; a revert row without it does not conform, ``ledger.schema``). Answer
+left, tohum/26f:78-79 and 13:53-54; a revert row without it does not conform, ``ledger.schema``, unless it is an
+old revert row, whose ``sha`` is ``None``: it names no head by id, tohum/25a:73). Answer
 ``{row_id, kind: cut|merge|revert, sha}``, or ``None`` for a ledger with no such row. The same schema check as
 ``unfinished`` first. No other rule is applied here: whether a revert names the merge that was the tip before it
 is not judged.
+
+**The old revert row** (tohum/25a:65-80; ``old_before``, ``ledger_reasons``). Every reader of this module that
+takes a ledger's bytes takes ``imports`` too, the bytes of the referee checkout's ``setup/imports.jsonl``
+(tohum/26c), and judges the ledger by ``ledger_reasons(ledger, imports)``: ``ledger.schema.ledger_reasons`` with
+``old_before``'s timestamp, under which a revert row with ``merge_sha`` alone and a ``ts`` strictly before it is
+read as written. ``old_before(rows, imports)`` is that timestamp or ``None`` (no row is old), by these rules:
+
+a. ``imports`` is ``None`` or not a valid chain of JSON objects (``ledger.chain.verify_bytes``; the empty file
+   is a chain with no row): ``None``.
+b. The ledger's last genesis row (``last_genesis``; none: ``None``) names an import row by
+   ``payload.import_line_sha256``: the first line of ``imports`` whose bytes without the LF have that sha256
+   (none, or the value not a string: ``None``). That row's ``referee_tree_sha256`` must be 64 lowercase hex, else
+   ``None``.
+c. The transfer is the first later row of ``imports`` that has the key ``referee_tree_sha256`` with another value
+   than the named row's (a row without the key, tohum/26i's restart row among them, and a transfer of the same
+   tree are passed over). None: ``None``. Its value must be 64 lowercase hex and its ``ts`` a
+   ``YYYY-MM-DDTHH:MM:SSZ`` string (``ledger.schema.timestamp``), else ``None``: a transfer row this reader cannot
+   read makes no row old, and no later row is looked for.
+d. The answer is that row's ``ts``. A ledger row's ``ts`` has the same form (``ledger.schema``), so "strictly
+   before" is the comparison of the two strings.
+
+Not judged, stated: whether the tree the transfer installs writes ``head_sha`` (the page calls the first transfer
+of another tree the one that does; no file says what a tree writes); whether an old row's ``ts`` is true (the
+referee that wrote the row wrote it); an import row's other fields; a genesis row with ``proposed_by`` names nothing
+(``last_genesis``). An old row finishes its merge's sentinel as any revert row (rule 3 reads ``merge_sha``).
 
 **The candidate ids a merge used** (``used_ids``, read by D5, ``loop.decide``; tohum/26p:76-80: an id is for one
 merge of a target between two geneses): the ``candidate`` of every ``events``/``merge`` row after the rows' last
@@ -62,6 +88,7 @@ ledger's last one, D6's for the one it writes).
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from ledger import chain
@@ -77,6 +104,7 @@ REVERT = ("events", "revert")
 GENESIS = ("events", "genesis")
 DECISION = ("events", "decision")
 MERGE = ("events", "merge")
+TREE = "referee_tree_sha256"  # tohum/26c: the key a transfer row of ``setup/imports.jsonl`` carries
 
 
 class Unusable(ValueError):
@@ -93,32 +121,62 @@ def _is_merge(row: dict) -> bool:
     return _type(row) in MERGES
 
 
-def _rows(ledger: bytes) -> list[dict]:
-    """The rows of ``ledger`` once it conforms to ``ledger.schema`` (rule 1), else ``Unusable``: one reading for
-    ``unfinished``, ``lint_before`` and ``observed``."""
-    reasons = schema.ledger_reasons(ledger)
+def old_before(rows: list[dict], imports: bytes | None) -> str | None:
+    """The ``ts`` a revert row without ``head_sha`` must be strictly before to be read as written, or ``None``
+    when no row of ``rows`` (a ledger's parsed rows, not yet judged) is old; "The old revert row", rules a-d."""
+    if imports is None or not chain.verify_bytes(imports)["valid"]:
+        return None
+    genesis = last_genesis(rows)
+    if genesis is None:
+        return None
+    named = rows[genesis]["payload"].get("import_line_sha256")
+    lines = chain._lines(imports)
+    at = [i for i, line in enumerate(lines) if hashlib.sha256(line).hexdigest() == named]
+    if not isinstance(named, str) or not at:
+        return None
+    counter = [chain.parse_row(line.decode("utf-8")) for line in lines[at[0]:]]
+    tree = counter[0].get(TREE)
+    if not (isinstance(tree, str) and chain.HEX64.match(tree)):
+        return None
+    for row in counter[1:]:
+        if TREE in row and row[TREE] != tree:
+            ok = isinstance(row[TREE], str) and chain.HEX64.match(row[TREE]) and not schema.timestamp(row.get("ts"), "")
+            return row["ts"] if ok else None
+    return None
+
+
+def ledger_reasons(ledger: bytes, imports: bytes | None = None) -> list[str]:
+    """``ledger.schema.ledger_reasons`` with the old revert row read by ``old_before`` of ``imports``: the one
+    judgement of a ``brain/state`` ledger for a reader that holds the counter."""
+    return schema.ledger_reasons(ledger, lambda rows: old_before(rows, imports))
+
+
+def _rows(ledger: bytes, imports: bytes | None = None) -> list[dict]:
+    """The rows of ``ledger`` once it conforms (rule 1, ``ledger_reasons``), else ``Unusable``: one reading for
+    every reader of this module that takes a ledger's bytes."""
+    reasons = ledger_reasons(ledger, imports)
     if reasons:
         raise Unusable(reasons)
     return [chain.parse_row(line.decode("utf-8")) for line in chain._lines(ledger)]
 
 
-def rows(ledger: bytes) -> list[dict]:
+def rows(ledger: bytes, imports: bytes | None = None) -> list[dict]:
     """``_rows`` for a reader of other rows of the same ledger (``gozcu.watch``, ``loop.write_cycle``)."""
-    return _rows(ledger)
+    return _rows(ledger, imports)
 
 
-def last_start(ledger: bytes) -> str | None:
+def last_start(ledger: bytes, imports: bytes | None = None) -> str | None:
     """The ``ts`` of the last ``events``/``cycle_start`` row of ``ledger``, ``None`` when it has none (an empty
     ledger among them); ``Unusable`` when the ledger does not conform."""
-    starts = [row["ts"] for row in _rows(ledger) if _type(row) == CYCLE_START]
+    starts = [row["ts"] for row in _rows(ledger, imports) if _type(row) == CYCLE_START]
     return starts[-1] if starts else None
 
 
-def unfinished(ledger: bytes) -> list[str]:
+def unfinished(ledger: bytes, imports: bytes | None = None) -> list[str]:
     """The merge SHAs of ``ledger`` whose sentinel has not finished, in file order; see the module docstring."""
     open_: dict[str, bool] = {}  # merge sha -> still unfinished, in file order
     bad: set[str] = set()
-    for row in _rows(ledger):
+    for row in _rows(ledger, imports):
         sha = row["payload"].get("merge_sha")
         if _is_merge(row):
             if sha in open_:
@@ -136,10 +194,10 @@ def unfinished(ledger: bytes) -> list[str]:
     return [sha for sha, is_open in open_.items() if is_open]
 
 
-def lint_before(ledger: bytes, merge_sha: str) -> dict[str, int] | None:
+def lint_before(ledger: bytes, merge_sha: str, imports: bytes | None = None) -> dict[str, int] | None:
     """The ratchet base counts of the cycle that merged ``merge_sha``, or ``None``; see the module docstring."""
     counts = None
-    for row in _rows(ledger):
+    for row in _rows(ledger, imports):
         if _type(row) == CYCLE_START:
             counts = None
         elif _type(row) == RATCHET_BASE:
@@ -149,26 +207,26 @@ def lint_before(ledger: bytes, merge_sha: str) -> dict[str, int] | None:
     raise Unusable(["not_merged:%s" % merge_sha])
 
 
-def observed(ledger: bytes) -> str | None:
+def observed(ledger: bytes, imports: bytes | None = None) -> str | None:
     """The base run hash of the last observation row of ``ledger``, or ``None``; see the module docstring."""
     last = None
-    for row in _rows(ledger):
+    for row in _rows(ledger, imports):
         if _type(row) == OBSERVATION:
             last = row["payload"]["base_run_sha256"]
     return last
 
 
-def integration_tip(ledger: bytes) -> dict[str, str] | None:
+def integration_tip(ledger: bytes, imports: bytes | None = None) -> dict[str, Any] | None:
     """The last row of ``ledger`` that records a write on ``brain/integration`` and the commit it names, or
     ``None``; see the module docstring."""
     tip = None
-    for row in _rows(ledger):
+    for row in _rows(ledger, imports):
         if _type(row) == CUT:
             tip = {"row_id": row["row_id"], "kind": "cut", "sha": row["payload"]["base_sha"]}
         elif _is_merge(row):
             tip = {"row_id": row["row_id"], "kind": "merge", "sha": row["payload"]["merge_sha"]}
         elif _type(row) == REVERT:
-            tip = {"row_id": row["row_id"], "kind": "revert", "sha": row["payload"]["head_sha"]}
+            tip = {"row_id": row["row_id"], "kind": "revert", "sha": row["payload"].get("head_sha")}
     return tip
 
 

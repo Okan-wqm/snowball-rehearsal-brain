@@ -218,7 +218,8 @@ def _finding_reasons(cand: LC.Candidate, registry: "dict[str, dict] | None", nam
 
 
 def decide(art: P.Pulled, recipe: Any, tree: str, results: str, control: Any,
-           unfinished: list[str], frozen: list[str], refused: dict[str, list[str]] | None = None) -> dict[str, Any]:
+           unfinished: list[str], frozen: list[str], refused: dict[str, list[str]] | None = None,
+           imports: bytes | None = None) -> dict[str, Any]:
     """D5 over every candidate; see the module docstring."""
     refused = refused or {}
     profile = V.guard_profile(tree, art.target, art.policy)
@@ -232,7 +233,7 @@ def decide(art: P.Pulled, recipe: Any, tree: str, results: str, control: Any,
     named: set[str] = set()
     merge = None
     try:
-        rows = None if P.genesis(art) else serial.rows(art.state[B.STATE_LEDGER])
+        rows = None if P.genesis(art) else serial.rows(art.state[B.STATE_LEDGER], imports)
         closed = [] if rows is None else AL.reasons(READY, art.organs, rows)
         used = set() if rows is None else serial.used_ids(rows)
     except (AL.Unusable, serial.Unusable) as exc:

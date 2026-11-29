@@ -521,6 +521,57 @@ def gate_row(c: dict, **over) -> dict:
     return dict(EV.row(c, "gate", "copy_gate", PR.gate_payload()), **over)
 
 
+def transferred() -> bytes:
+    """``IMPORTS`` and, after it, the transfer of another referee tree a day after the worlds' rows (naming the
+    same (A) result): the counter with which a ``{merge_sha}`` revert row of the worlds is tohum/25a:65-80's old row."""
+    rows = [{k: v for k, v in json.loads(line).items() if k not in ("prev_hash", "row_hash")}
+            for line in IMPORTS.splitlines()]
+    out = YW.chained(rows + [dict(rows[-1], ts="2026-11-03T10:00:00Z", referee_tree_sha256="3" * 64)])
+    assert out.startswith(IMPORTS)
+    return out
+
+
+OLD_MERGE = h(0xe1)
+
+
+def old_reverted(state: State) -> None:
+    """A candidate merge and its old revert row, chained after the state's rows (no cycle of ``ledger.cycle``)."""
+    c = {"cycle_id": "800-1", "ts": TS, "snapshot_id": h(99)}
+    raw_cycle(state, [EV.start(c), *EV.decided(c, "old", [], merged(OLD_MERGE, 9)),
+                      dict(EV.revert(c, OLD_MERGE, REVERT_HEAD, "test_regression"), payload={"merge_sha": OLD_MERGE})])
+
+
+class OldRevertRow(unittest.TestCase):
+    """tohum/25a:65-80: the judge, the gate and the held rows read a state with an old revert row by the counter
+    they are given."""
+
+    def test_the_state_conforms_by_the_counter_and_the_row_reverts_its_merge(self):
+        toy = toy_world()
+        old_reverted(toy)
+        drill_inputs = {"seed": SEED, "catalog": CATALOG}
+        for name, got in (("gate", PR.gate(toy.files(), TOY_EXPECT, drill_inputs, transferred())),
+                          ("judge", PR.judge(toy.files(), copy_world().files(), TOY_EXPECT, COPY_EXPECT, drill_inputs,
+                                             transferred(), RESULT))):
+            with self.subTest(name):
+                self.assertEqual(got["state"], {})
+                # ``ledger.serial.unfinished`` read the ledger with the counter (no ``serial:`` reason)
+                self.assertEqual(got["conditions"]["#nobetci #hayatta"], ["toy:reverted:%s" % OLD_MERGE])
+        for name, got in (("gate", gate(toy)), ("judge", judge(toy))):  # ``IMPORTS``: no transfer after the import
+            with self.subTest(name, counter="no transfer"):
+                self.assertEqual(got["conditions"], {cond: ["toy:state_invalid"] for cond in PR.CONDITIONS})
+                self.assertTrue(any("payload.head_sha" in r for r in got["state"]["toy"]), got["state"])
+
+    def test_the_held_rows_are_read_by_the_counter(self):
+        for name, held, make in (("gate_opened", PR.gate_opened, gate_row), ("passed", PR.passed, pass_row)):
+            with self.subTest(name):
+                toy = toy_world()
+                toy.cycle(make, cost)
+                old_reverted(toy)
+                self.assertTrue(held(toy.ledger, transferred()))
+                self.assertEqual((held(toy.ledger), held(toy.ledger, None), held(toy.ledger, IMPORTS)),
+                                 (False, False, False))
+
+
 class Gate(unittest.TestCase):
     """The copy's genesis gate (tohum/25a row 7): the toy's half of ``judge``, on the toy's state alone."""
 

@@ -301,9 +301,9 @@ def write(art: P.Pulled, tree: str, decided: dict, cost: list[dict], writer: W.W
     observe = None  # the base's tool output, published once per base run (ledger.events.observation)
     try:
         if base_lint is not None:
-            if serial.observed(art.state[B.STATE_LEDGER]) != base_lint["base_run_sha256"]:
+            if serial.observed(art.state[B.STATE_LEDGER], imports) != base_lint["base_run_sha256"]:
                 observe = base_lint
-        written = serial.rows(art.state[B.STATE_LEDGER])
+        written = serial.rows(art.state[B.STATE_LEDGER], imports)
     except serial.Unusable as exc:
         raise Unusable("state: %s" % cli.cause(exc)) from None
     try:

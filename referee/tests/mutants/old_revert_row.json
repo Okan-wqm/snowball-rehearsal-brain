@@ -1,0 +1,387 @@
+{
+ "mutants": [
+  {
+   "id": "old_row_at_the_transfers_ts",
+   "file": "ledger/schema.py",
+   "old": "and ts < old_before)",
+   "new": "and ts <= old_before)",
+   "tests": [
+    "test_schema.py"
+   ]
+  },
+  {
+   "id": "old_row_with_head_sha_key",
+   "file": "ledger/schema.py",
+   "old": "and isinstance(payload, dict) and \"head_sha\" not in payload and",
+   "new": "and isinstance(payload, dict) and",
+   "tests": [
+    "test_schema.py"
+   ]
+  },
+  {
+   "id": "old_shape_for_any_type",
+   "file": "ledger/schema.py",
+   "old": "return ((row.get(\"part\"), row.get(\"kind\")) == REVERT_TYPE and old_before is not None",
+   "new": "return (old_before is not None",
+   "tests": [
+    "test_schema.py"
+   ]
+  },
+  {
+   "id": "old_shape_takes_any_payload",
+   "file": "ledger/schema.py",
+   "old": "OLD_REVERT = shape({\"merge_sha\": hex40})",
+   "new": "OLD_REVERT = lambda v, where: []",
+   "tests": [
+    "test_schema.py"
+   ]
+  },
+  {
+   "id": "old_before_not_given_to_the_rows",
+   "file": "ledger/schema.py",
+   "old": "out += row_reasons(row, \"ledger line %d\" % i, old_before)",
+   "new": "out += row_reasons(row, \"ledger line %d\" % i)",
+   "tests": [
+    "test_schema.py",
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "counter_chain_not_verified",
+   "file": "ledger/serial.py",
+   "old": "if imports is None or not chain.verify_bytes(imports)[\"valid\"]:",
+   "new": "if imports is None:",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "transfer_of_the_same_tree_counts",
+   "file": "ledger/serial.py",
+   "old": "if TREE in row and row[TREE] != tree:",
+   "new": "if TREE in row:",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "transfer_before_the_named_import",
+   "file": "ledger/serial.py",
+   "old": "for row in counter[1:]:\n        if TREE in row and",
+   "new": "for row in [chain.parse_row(x.decode(\"utf-8\")) for x in lines]:\n        if TREE in row and",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "last_transfer_not_first",
+   "file": "ledger/serial.py",
+   "old": "for row in counter[1:]:\n        if TREE in row and",
+   "new": "for row in reversed(counter[1:]):\n        if TREE in row and",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "named_tree_not_judged",
+   "file": "ledger/serial.py",
+   "old": "if not (isinstance(tree, str) and chain.HEX64.match(tree)):\n        return None\n    for row in counter",
+   "new": "if False:\n        return None\n    for row in counter",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "transfer_row_not_judged",
+   "file": "ledger/serial.py",
+   "old": "            return row[\"ts\"] if ok else None",
+   "new": "            return row[\"ts\"]",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "unreadable_transfer_passed_over",
+   "file": "ledger/serial.py",
+   "old": "            return row[\"ts\"] if ok else None",
+   "new": "            if ok:\n                return row[\"ts\"]",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "first_genesis_names_the_import",
+   "file": "ledger/serial.py",
+   "old": "    genesis = last_genesis(rows)\n    if genesis is None:\n        return None\n    named",
+   "new": "    genesis = next((i for i, r in enumerate(rows) if isinstance(r, dict) and r.get(\"kind\") == \"genesis\"), None)\n    if genesis is None:\n        return None\n    named",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "counter_dropped_by_last_start",
+   "file": "ledger/serial.py",
+   "old": "starts = [row[\"ts\"] for row in _rows(ledger, imports)",
+   "new": "starts = [row[\"ts\"] for row in _rows(ledger)",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "counter_dropped_by_rows",
+   "file": "ledger/serial.py",
+   "old": "    return _rows(ledger, imports)\n",
+   "new": "    return _rows(ledger)\n",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "counter_dropped_by_the_judgement",
+   "file": "ledger/serial.py",
+   "old": "reasons = ledger_reasons(ledger, imports)",
+   "new": "reasons = ledger_reasons(ledger)",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "old_row_tip_needs_head_sha",
+   "file": "ledger/serial.py",
+   "old": "\"sha\": row[\"payload\"].get(\"head_sha\")}",
+   "new": "\"sha\": row[\"payload\"][\"head_sha\"]}",
+   "tests": [
+    "test_serial.py"
+   ]
+  },
+  {
+   "id": "old_row_tip_named_as_the_merge",
+   "file": "ledger/serial.py",
+   "old": "\"sha\": row[\"payload\"].get(\"head_sha\")}",
+   "new": "\"sha\": row[\"payload\"].get(\"head_sha\", row[\"payload\"][\"merge_sha\"])}",
+   "tests": [
+    "test_serial.py",
+    "test_loop_integration.py"
+   ]
+  },
+  {
+   "id": "null_tip_equals_no_head",
+   "file": "loop/integration.py",
+   "old": "return [] if tip[\"sha\"] is not None and head == tip[\"sha\"] else",
+   "new": "return [] if tip[\"sha\"] is None or head == tip[\"sha\"] else",
+   "tests": [
+    "test_loop_integration.py",
+    "test_loop_cek.CekJob.test_an_old_revert_row_names_no_head"
+   ]
+  },
+  {
+   "id": "integration_drops_the_counter",
+   "file": "loop/integration.py",
+   "old": "tip = serial.integration_tip(ledger, imports)",
+   "new": "tip = serial.integration_tip(ledger)",
+   "tests": [
+    "test_loop_integration.py"
+   ]
+  },
+  {
+   "id": "closed_drops_the_counter",
+   "file": "gozcu/watch.py",
+   "old": "_freezes(serial.rows(ledger, imports))",
+   "new": "_freezes(serial.rows(ledger))",
+   "tests": [
+    "test_gozcu_watch.py"
+   ]
+  },
+  {
+   "id": "facts_drop_the_counter",
+   "file": "loop/watch.py",
+   "old": "serial.lint_before(ledger, sentinel[\"merge_sha\"], imports)",
+   "new": "serial.lint_before(ledger, sentinel[\"merge_sha\"])",
+   "tests": [
+    "test_watch.py"
+   ]
+  },
+  {
+   "id": "plan_drops_the_counter",
+   "file": "ledger/cycle.py",
+   "old": "serial.ledger_reasons(cycle.content, imports)",
+   "new": "serial.ledger_reasons(cycle.content)",
+   "tests": [
+    "test_cycle.py"
+   ]
+  },
+  {
+   "id": "decide_drops_the_counter",
+   "file": "loop/decide.py",
+   "old": "serial.rows(art.state[B.STATE_LEDGER], imports)",
+   "new": "serial.rows(art.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "write_drops_the_counter_of_the_rows",
+   "file": "loop/write_cycle.py",
+   "old": "written = serial.rows(art.state[B.STATE_LEDGER], imports)",
+   "new": "written = serial.rows(art.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "write_drops_the_counter_of_the_observation",
+   "file": "loop/write_cycle.py",
+   "old": "serial.observed(art.state[B.STATE_LEDGER], imports)",
+   "new": "serial.observed(art.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "job_reads_no_counter",
+   "file": "loop/job.py",
+   "old": "return _workspace_file(environ, IMPORTS) if environ.get(\"GITHUB_WORKSPACE\") else None\n    except Unusable:",
+   "new": "return None\n    except Unusable:",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "unfinished_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "SE.unfinished(art.state[B.STATE_LEDGER], _counter(environ))",
+   "new": "SE.unfinished(art.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "d5_freezes_drop_the_counter",
+   "file": "loop/job.py",
+   "old": "frozen = GW.closed(art.state[B.STATE_LEDGER], imports) ",
+   "new": "frozen = GW.closed(art.state[B.STATE_LEDGER]) ",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "d5_decide_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "                        differs, imports), art, tree",
+   "new": "                        differs), art, tree",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "d7_facts_drop_the_counter",
+   "file": "loop/job.py",
+   "old": "WT.base_build(results), _counter(environ))",
+   "new": "WT.base_build(results))",
+   "tests": [
+    "test_loop_yaz.YazJob.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "gate_job_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "PR.gate_opened(art.state[B.STATE_LEDGER], _counter(environ)):",
+   "new": "PR.gate_opened(art.state[B.STATE_LEDGER]):",
+   "tests": [
+    "test_loop_write.Pass.test_the_held_rows_of_a_ledger_with_an_old_revert_row_are_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "pass_job_gate_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "not PR.gate_opened(ledger, counter) or",
+   "new": "not PR.gate_opened(ledger) or",
+   "tests": [
+    "test_loop_write.Pass.test_the_held_rows_of_a_ledger_with_an_old_revert_row_are_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "pass_job_passed_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "or PR.passed(ledger, counter):",
+   "new": "or PR.passed(ledger):",
+   "tests": [
+    "test_loop_write.Pass.test_the_held_rows_of_a_ledger_with_an_old_revert_row_are_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "previous_start_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "SE.last_start(art.state[B.STATE_LEDGER], _counter(environ))",
+   "new": "SE.last_start(art.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_drift.YazActivity.test_a_ledger_with_an_old_revert_row_is_read_by_the_checkout_s_counter"
+   ]
+  },
+  {
+   "id": "cek_gate_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "PR.gate_opened(served.state[B.STATE_LEDGER], files[IMPORTS])",
+   "new": "PR.gate_opened(served.state[B.STATE_LEDGER])",
+   "tests": [
+    "test_loop_cek.CekJob.test_an_old_revert_row_names_no_head",
+    "test_loop_cek.CekJob.test_a_toy_ledger_with_an_old_revert_row_opens_the_gate_by_the_checkouts_counter"
+   ]
+  },
+  {
+   "id": "cek_integration_drops_the_counter",
+   "file": "loop/job.py",
+   "old": "tip = IG.named(ledger, imports)",
+   "new": "tip = IG.named(ledger)",
+   "tests": [
+    "test_loop_cek.CekJob.test_an_old_revert_row_names_no_head",
+    "test_loop_cek.CekJob.test_a_toy_ledger_with_an_old_revert_row_opens_the_gate_by_the_checkouts_counter"
+   ]
+  },
+  {
+   "id": "sentinels_drop_the_counter",
+   "file": "harness/pass_row.py",
+   "old": "serial.unfinished(ledger, imports)  #",
+   "new": "serial.unfinished(ledger)  #",
+   "tests": [
+    "test_pass_row.OldRevertRow"
+   ]
+  },
+  {
+   "id": "judged_drops_the_counter",
+   "file": "harness/pass_row.py",
+   "old": "serial.ledger_reasons(states[name][\"ledger\"], imports) +",
+   "new": "serial.ledger_reasons(states[name][\"ledger\"]) +",
+   "tests": [
+    "test_pass_row.OldRevertRow"
+   ]
+  },
+  {
+   "id": "held_drops_the_counter",
+   "file": "harness/pass_row.py",
+   "old": "    if serial.ledger_reasons(ledger, imports):",
+   "new": "    if serial.ledger_reasons(ledger):",
+   "tests": [
+    "test_pass_row.OldRevertRow"
+   ]
+  },
+  {
+   "id": "gate_opened_drops_the_counter",
+   "file": "harness/pass_row.py",
+   "old": "return _held(ledger, GATE_ROW, imports)",
+   "new": "return _held(ledger, GATE_ROW, None)",
+   "tests": [
+    "test_pass_row.OldRevertRow"
+   ]
+  },
+  {
+   "id": "passed_drops_the_counter",
+   "file": "harness/pass_row.py",
+   "old": "return _held(ledger, PASS_ROW, imports)",
+   "new": "return _held(ledger, PASS_ROW, None)",
+   "tests": [
+    "test_pass_row.OldRevertRow"
+   ]
+  }
+ ]
+}

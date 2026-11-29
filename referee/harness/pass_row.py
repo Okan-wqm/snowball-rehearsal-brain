@@ -37,8 +37,8 @@ row is not a genesis: ``#genesis`` fails then). ``#taban``, ``#merge``, ``#ret``
 #hayatta``, the plants and commitments of ``#geri-alma``, and ``#model #belirtec`` read the run; ``#kok``,
 ``#durum`` and ``ledger.serial``'s refusals read the whole files.
 
-**First** each state must conform to ``ledger.schema`` (``ledger_reasons``, ``roots_reasons``: the chains and every
-row's shape); a state that does not gives ``<target>:state_invalid`` under every condition (``state`` carries the
+**First** each state must conform to ``ledger.schema`` (``roots_reasons`` and ``ledger.serial.ledger_reasons``
+with the counter given: the chains and every row's shape, tohum/25a:65-80's old revert row read as written); a state that does not gives ``<target>:state_invalid`` under every condition (``state`` carries the
 schema's reasons) and nothing else is judged.
 
 **Conditions judged**, each reason prefixed with its target (``toy:``, ``copy:``); "the first decision" of a
@@ -91,7 +91,8 @@ too: stage-open's check 7 compares it with the result's by RFC 8785 bytes), abse
 
 **Held rows** (``gate_opened``, ``passed``): the referee's own row of the kind (no ``proposed_by``; tohum/26d: a
 proposal counts for nothing) after the ledger's last genesis (a row before a later genesis is another run's); a
-ledger that does not conform to ``ledger.schema`` holds none.
+ledger that does not conform to ``ledger.schema`` holds none (``ledger.serial.ledger_reasons`` with the counter
+given, ``imports``; without it no revert row is an old one).
 
 **The (A) result's place** (``result_path``, tohum/26c, 29s): ``setup/results/<result_sha256>.json`` of the referee
 repository's checkout, ``result_sha256`` the counter's last import's; one that is not 64 lowercase hex names no
@@ -247,9 +248,9 @@ def _candidate_merges(rows: list[dict]) -> list[dict]:
     return [row for row in rows if _is(row, "events", "merge")]
 
 
-def _sentinels(ledger: bytes, rows: list[dict]) -> list[str]:
+def _sentinels(ledger: bytes, rows: list[dict], imports: bytes) -> list[str]:
     try:
-        serial.unfinished(ledger)  # its refusals; a merge it counts unfinished has no end row below
+        serial.unfinished(ledger, imports)  # its refusals; a merge it counts unfinished has no end row below
     except serial.Unusable as exc:
         return ["serial:" + r for r in exc.reasons]
     out = []
@@ -321,14 +322,15 @@ def _canary(rows: list[dict]) -> list[str]:
                   if row["payload"]["usd_micros"] > row["payload"]["cap_usd_micros"]]
 
 
-def _target(name: str, state: dict, expect: dict, drill: dict | None, imported: dict) -> dict[str, list[str]]:
+def _target(name: str, state: dict, expect: dict, drill: dict | None, imported: dict,
+            imports: bytes) -> dict[str, list[str]]:
     ledger, rows = state["ledger"], _rows(state["ledger"])
     run = rows[_last_genesis(rows):]  # the rows of the (B) run: its genesis on (tohum/26d)
     merges, rejects = _decided(run, expect)
     found = {"#genesis": _genesis(rows, imported), "#taban": _base(run),
              "#merge": ([] if _candidate_merges(run) else ["merge_missing"]) + merges, "#ret": rejects,
              "#kapsama-kaydi": [],  # ledger.schema's merge row requires hunk_covered: judged with the state above
-             "#nobetci #hayatta": _sentinels(ledger, run),
+             "#nobetci #hayatta": _sentinels(ledger, run, imports),
              "#geri-alma": _drills(ledger, rows, drill) if name == "toy" else [],
              "#kok": _roots(ledger, state["roots"], rows, state.get("registers")), "#durum": _status(rows), "#model #belirtec": _canary(run)}
     return {cond: ["%s:%s" % (name, r) for r in reasons] for cond, reasons in found.items()}
@@ -383,17 +385,19 @@ def judge(toy: dict, copy: dict, toy_expect: Any, copy_expect: Any, drill: dict 
     """``{verdict, conditions, not_checked, state, payload}`` (see the module docstring)."""
     imp = imported(imports, result)
     conditions, invalid = _judged({"toy": toy, "copy": copy},
-                                  {"toy": expectations(toy_expect), "copy": expectations(copy_expect)}, drill, imp)
+                                  {"toy": expectations(toy_expect), "copy": expectations(copy_expect)}, drill, imp,
+                                  imports)
     passed = not any(conditions.values())
     return {"verdict": "PASS" if passed else "FAIL", "conditions": conditions, "not_checked": dict(NOT_CHECKED),
             "state": invalid, "payload": _payload(copy, imp) if passed else None}
 
 
-def _judged(states: dict, expects: dict, drill: dict | None, imp: dict) -> tuple[dict[str, list[str]], dict]:
+def _judged(states: dict, expects: dict, drill: dict | None, imp: dict,
+            imports: bytes) -> tuple[dict[str, list[str]], dict]:
     """Every condition's reasons over the named states (``toy``, ``copy`` or both, in ``TARGETS``' order) and the
     states that do not conform to ``ledger.schema`` (their reasons)."""
     names = [name for name in TARGETS if name in states]
-    invalid = {name: schema.ledger_reasons(states[name]["ledger"]) + schema.roots_reasons(states[name]["roots"])
+    invalid = {name: serial.ledger_reasons(states[name]["ledger"], imports) + schema.roots_reasons(states[name]["roots"])
                for name in names}
     conditions: dict[str, list[str]] = {cond: [] for cond in CONDITIONS}
     if any(invalid.values()):
@@ -401,7 +405,7 @@ def _judged(states: dict, expects: dict, drill: dict | None, imp: dict) -> tuple
             conditions[cond] = ["%s:state_invalid" % name for name in names if invalid[name]]
     else:
         for name in names:
-            for cond, reasons in _target(name, states[name], expects[name], drill, imp).items():
+            for cond, reasons in _target(name, states[name], expects[name], drill, imp, imports).items():
                 conditions[cond] += reasons
     return conditions, {name: reasons for name, reasons in invalid.items() if reasons}
 
@@ -410,27 +414,27 @@ def gate(toy: dict, toy_expect: Any, drill: dict | None, imports: bytes) -> dict
     """The copy's genesis gate (tohum/25a row 7, 29s: the toy's cycles 1-5 green): every condition judged on the
     toy's state alone, as ``judge`` judges the toy's half (see "The copy's genesis gate" above): ``{verdict:
     open|closed, conditions, state}``, else ``Unusable``."""
-    conditions, invalid = _judged({"toy": toy}, {"toy": expectations(toy_expect)}, drill, import_keys(imports))
+    conditions, invalid = _judged({"toy": toy}, {"toy": expectations(toy_expect)}, drill, import_keys(imports), imports)
     return {"verdict": "closed" if any(conditions.values()) else "open", "conditions": conditions, "state": invalid}
 
 
-def _held(ledger: bytes, part_kind: tuple[str, str]) -> bool:
+def _held(ledger: bytes, part_kind: tuple[str, str], imports: bytes | None) -> bool:
     """Whether the ledger holds the referee's own row of ``part_kind`` after its last genesis ("Held rows" above)."""
-    if schema.ledger_reasons(ledger):
+    if serial.ledger_reasons(ledger, imports):
         return False
     rows = _rows(ledger)
     return any(_is(row, *part_kind) and "proposed_by" not in row for row in rows[_last_genesis(rows):])
 
 
-def gate_opened(ledger: bytes) -> bool:
+def gate_opened(ledger: bytes, imports: bytes | None = None) -> bool:
     """Whether the toy's ledger (the bytes D1 verified) holds the ``copy_gate`` row (see "The copy's genesis gate"
     and "Held rows" above)."""
-    return _held(ledger, GATE_ROW)
+    return _held(ledger, GATE_ROW, imports)
 
 
-def passed(ledger: bytes) -> bool:
+def passed(ledger: bytes, imports: bytes | None = None) -> bool:
     """Whether the toy's ledger holds the PASS row of this run (``PASS_ROW``, "Held rows" above)."""
-    return _held(ledger, PASS_ROW)
+    return _held(ledger, PASS_ROW, imports)
 
 
 def result_path(imports: bytes) -> str:

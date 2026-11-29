@@ -145,7 +145,7 @@ refused tree is ``pulled_invalid``). Then:
   the workflow has no pull step of its own, and a pull that fails prints docker's reason on this step's stderr and
   gives the base ``no_verdict`` ``image_unavailable``). Before the tree is extracted it reads ``pulled``'s
   ``state/ledger.jsonl`` with ``ledger.serial.unfinished``, the reading ``yaz`` uses (a ledger it cannot read is
-  ``state_refused`` with its reasons, nothing run): with no unfinished merge nothing is watched; when the one
+  ``state_refused`` with its reasons, nothing run; "The counter of the old revert row" below): with no unfinished merge nothing is watched; when the one
   unfinished merge is ``brain/integration``'s head (the tree ``pulled`` carries), ``runner.kos.results`` runs D7's
   sentinel there (``watch``: ``sentinel.json`` and the index's ``sentinel``); any other set of unfinished merges is
   ``sentinel_unplaced`` with ``unfinished:<sha>`` reasons, exit 1, nothing run (a red could not be laid on one
@@ -407,6 +407,16 @@ Command line, from ``referee/``::
                                      # or a stop of ``CLEAN_STOPS`` (``ok`` false, a ``::warning`` line first),
                                      # 1 refused or not wired, 2 unusable (RUNNER_TEMP unset, an input
                                      # unusable, getir's fetch failed, an out/ directory that exists)
+
+**The counter of the old revert row** (tohum/25a:65-80; ``_counter``, ``ledger.serial`` "The old revert row").
+Every job that reads a ``brain/state`` ledger reads it with the counter of its own referee checkout,
+``$GITHUB_WORKSPACE/setup/imports.jsonl`` (``cek`` with the bytes it has read, ``files[IMPORTS]``): ``kos``'s and
+``yaz``'s ``ledger.serial.unfinished``, D5's freezes and decisions, D7's facts, D6's write, the gate's and the PASS
+row's held rows, the drift window's previous start, and ``cek``'s integration chain and copy gate. A job without
+``GITHUB_WORKSPACE``, or whose checkout has no readable counter, reads no revert row as an old one: a ledger
+holding a revert row without ``head_sha`` is then refused as before the reading. The counter is not carried in
+``pulled``: each job reads the file of the commit it runs at. Not bound by a test here: that the jobs of one run
+check out the same commit (the workflow's), so two jobs of a run could read different counters.
 """
 
 from __future__ import annotations
@@ -755,12 +765,22 @@ def _recipe_refused(art: Any, unit: Any, tree: str, job: str) -> dict | None:
     return {"reason": "recipe_refused", "reasons": reasons} if reasons else None
 
 
-def _unfinished(art: Any) -> tuple[list[str], dict | None]:
+def _counter(environ: dict[str, str]) -> bytes | None:
+    """The checkout's counter (``IMPORTS``) for ``ledger.serial``'s old revert row (tohum/25a:65-80): its bytes, or
+    ``None`` when the job has no checkout or the file cannot be read, with which no revert row is an old one (a
+    ledger that holds one does not conform, as before the reading)."""
+    try:
+        return _workspace_file(environ, IMPORTS) if environ.get("GITHUB_WORKSPACE") else None
+    except Unusable:
+        return None
+
+
+def _unfinished(art: Any, environ: dict[str, str]) -> tuple[list[str], dict | None]:
     """The merges of ``pulled``'s ``brain/state`` ledger whose sentinel has not finished (``ledger.serial.unfinished``):
     ``(shas, None)``, or ``([], {reason: state_refused, reasons})``. One reading for ``kos`` (which merge D7 watches)
-    and ``yaz`` (D5's criterion 8)."""
+    and ``yaz`` (D5's criterion 8), the old revert row read by the checkout's counter (``_counter``)."""
     try:
-        return SE.unfinished(art.state[B.STATE_LEDGER]), None
+        return SE.unfinished(art.state[B.STATE_LEDGER], _counter(environ)), None
     except SE.Unusable as exc:
         return [], {"reason": "state_refused", "reasons": exc.reasons}
 
@@ -819,7 +839,7 @@ def kos_d3(environ: dict[str, str], tid: str, runner: Any = None,
             deps = N.artifact_in(deps)
         except N.DepsError as exc:
             return {"reason": "deps_invalid", "reasons": [cli.cause(exc)]}
-    unfinished, refused = _unfinished(art)
+    unfinished, refused = _unfinished(art, environ)
     if refused:
         return refused
     watch, refused = _watched(unfinished, art.heads[B.INTEGRATION])
@@ -865,7 +885,7 @@ def yaz_d5(environ: dict[str, str], tid: str, held: tuple[Any, str] | None = Non
             return refused, None, None
     else:
         art, unit = held[0], held[0].units["units"][0]  # ``_read_unit`` read exactly one
-    unfinished, refused = _unfinished(art)
+    unfinished, refused = _unfinished(art, environ)
     if refused:
         return refused, None, None
     if held is None:
@@ -875,9 +895,10 @@ def yaz_d5(environ: dict[str, str], tid: str, held: tuple[Any, str] | None = Non
     else:
         tree = held[1]
     try:
-        frozen = GW.closed(art.state[B.STATE_LEDGER])   # the ledger conforms: ``_unfinished`` read it
+        imports = _counter(environ)
+        frozen = GW.closed(art.state[B.STATE_LEDGER], imports)   # the ledger conforms: ``_unfinished`` read it
         return E.decide(art, unit, tree, _dir(environ, "in", "results", tid), control, unfinished, frozen,
-                        differs), art, tree
+                        differs, imports), art, tree
     except GW.Unusable as exc:
         return {"reason": "state_refused", "reasons": [cli.cause(exc)]}, None, None
     except (E.Unusable, D.DeriveError) as exc:
@@ -960,7 +981,7 @@ def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any],
     ``gate.revert.assess`` calls a revert and writes the end row of any other green or flaky), or ``None``; ``base_lint``
     ``loop.watch.base_lint`` of the results."""
     results = _dir(environ, "in", "results", tid)
-    unfinished, refused = _unfinished(art)
+    unfinished, refused = _unfinished(art, environ)
     if not refused:
         watch, refused = _watched(unfinished, art.heads[B.INTEGRATION])
     if refused:
@@ -974,7 +995,7 @@ def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any],
         return {"sentinel": seen}, None, lint
     line = {k: v for k, v in seen.items() if k != "runs"}
     try:
-        facts = WT.facts(seen, art.state[B.STATE_LEDGER], lint, WT.base_build(results))
+        facts = WT.facts(seen, art.state[B.STATE_LEDGER], lint, WT.base_build(results), _counter(environ))
     except SE.Unusable as exc:
         return {"reason": "state_refused", "reasons": exc.reasons}, None, None
     line = dict(line, facts=facts)
@@ -994,7 +1015,7 @@ def yaz_d8(environ: dict[str, str], art: Any, tree: str, d5: dict[str, Any]) -> 
     toy = art.target.get("kind") == "toy"
     if toy and environ.get(DR.SEED_ENV) and not environ.get("GITHUB_WORKSPACE"):
         raise Unusable("yaz: GITHUB_WORKSPACE is not set")
-    unfinished, refused = _unfinished(art)
+    unfinished, refused = _unfinished(art, environ)
     if refused:  # yaz_d5 read the same ledger first
         raise Unusable("yaz: %s" % ", ".join(refused["reasons"]))
     try:
@@ -1037,7 +1058,7 @@ def yaz_gate(environ: dict[str, str], art: Any) -> dict[str, Any] | None:
     written. An input the gate cannot use (an ``expect.json`` that is not ``{decision: merge}`` or ``{decision:
     reject, reason}``, a counter with no import) keeps it ``closed`` with ``unusable``: the toy's cycle goes on; an
     unreadable checkout file is unusable as in D6."""
-    if art.target.get("kind") != "toy" or PR.gate_opened(art.state[B.STATE_LEDGER]):
+    if art.target.get("kind") != "toy" or PR.gate_opened(art.state[B.STATE_LEDGER], _counter(environ)):
         return None
     drill, imports = _judge_inputs(environ)
     try:
@@ -1055,8 +1076,8 @@ def yaz_pass(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any
     row's payload, judged before anything is written. An input the judge cannot use (an ``expect.json``, a counter
     with no import, a result that is not the one the import names) is ``FAIL`` with ``unusable``: the toy's cycle
     goes on; an unreadable checkout file is unusable as in D6."""
-    ledger = art.state[B.STATE_LEDGER]
-    if art.target.get("kind") != "toy" or not PR.gate_opened(ledger) or PR.passed(ledger):
+    ledger, counter = art.state[B.STATE_LEDGER], _counter(environ)
+    if art.target.get("kind") != "toy" or not PR.gate_opened(ledger, counter) or PR.passed(ledger, counter):
         return None, None
     try:  # run read served.json first; D1 verified each served state
         others = [P.read(_dir(environ, "in", "pulled", other)) for other in P.served(_dir(environ, "in", "pulled"))
@@ -1175,7 +1196,7 @@ def yaz_drift(environ: dict[str, str], served: list[str], transport: Any = None,
         transport = transport or writer_transport(environ, now, app=True)
         try:
             got = DC.check(transport, summary, hashes, tid, now().strftime("%Y-%m-%dT%H:%M:%SZ"),
-                           _previous_start(art), repo)
+                           _previous_start(art, environ), repo)
         except (DC.Unusable, W.ApiError, W.Unusable) as exc:
             raise Unusable("yaz: drift: %s" % cli.cause(exc)) from None
         out["checked"].append(tid)
@@ -1187,12 +1208,13 @@ def yaz_drift(environ: dict[str, str], served: list[str], transport: Any = None,
     return out
 
 
-def _previous_start(art: Any) -> str | None:
+def _previous_start(art: Any, environ: dict[str, str]) -> str | None:
     """The start of the cycle before this one, for the activity window (tohum/01c): ``ledger.serial.last_start``
     of ``pulled``'s ledger. A ledger that does not conform gives ``None``, the widest window (from the baseline's
-    ``not_before``): judging that ledger is D6's, which stops on it."""
+    ``not_before``): judging that ledger is D6's, which stops on it. The old revert row is read by the checkout's
+    counter (``_counter``)."""
     try:
-        return SE.last_start(art.state[B.STATE_LEDGER])
+        return SE.last_start(art.state[B.STATE_LEDGER], _counter(environ))
     except SE.Unusable:
         return None
 
@@ -1429,7 +1451,7 @@ def cek_d1(environ: dict[str, str], http: Any = None, verifier: Any = None, git:
                         accepted=accepted)
         if target["kind"] == "toy" and "genesis" not in line:
             served = P.read(os.path.join(root, tid, "pulled"))  # the bytes D1 verified, as assembled
-            opened = opened or PR.gate_opened(served.state[B.STATE_LEDGER])
+            opened = opened or PR.gate_opened(served.state[B.STATE_LEDGER], files[IMPORTS])
     _hand_over(root, [line["target"] for line in lines if "waiting" not in line], _dir(environ, "out", "pulled"))
     return {"accepted": accepted, "targets": lines}
 
@@ -1495,7 +1517,7 @@ def _cek_target(environ: dict[str, str], files: dict[str, bytes], target: dict, 
         if "reason" in anchored:
             return dict(anchored, heads=heads, state=state)
         commit = heads[B.INTEGRATION]
-        named = _cek_integration(commit, chains[B.STATE_LEDGER])
+        named = _cek_integration(commit, chains[B.STATE_LEDGER], files[IMPORTS])
         if "reason" in named:
             return dict(named, heads=heads, state=state, root=anchored)
     target_dir = os.path.join(root, "target.git")
@@ -1571,13 +1593,13 @@ def _cek_root(chains: dict[str, bytes | None], entries: Any) -> dict[str, Any]:
     return {"root": found["root"], "rekor_uuid": found["rekor_uuid"]}
 
 
-def _cek_integration(head: str, ledger: bytes) -> dict[str, Any]:
+def _cek_integration(head: str, ledger: bytes, imports: bytes) -> dict[str, Any]:
     """tohum/13's chain break of ``brain/integration`` (E637, ``loop.integration``) on the verified and anchored
     ledger: the row and commit it names, ``{row_id, kind, sha}``, or ``{reason: integration_refused, reasons,
     integration?}`` (``integration`` the named row and commit, when the ledger names one). Nothing is fetched: the
     listed head is compared with the commit named."""
     try:
-        tip = IG.named(ledger)
+        tip = IG.named(ledger, imports)
     except P.PulledError as exc:
         return {"reason": "integration_refused", "reasons": exc.reasons}
     reasons = IG.reasons(tip, head)
