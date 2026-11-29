@@ -28,40 +28,38 @@ returned here. Any other shape is unusable (``Unusable``), never a cause.
 that could disagree. ``facts`` is ``{impact, build_ok, lint}``, checked as the request is, except that ``build_ok``
 and ``lint`` may each be ``null``: the fact could not be read (``loop.watch.base_build`` could not tell whether the
 head built; the loop's base lint gave no file, or the merge's cycle recorded no ratchet base). The rule is then
-read over the facts that were read, in its own order, a rule whose fact is unread passed over (``stated``):
+walked in its own order and stops at the first rule that holds or whose fact is unread (``stated``):
 
 - ``build_ok`` false: ``build_break``, whatever ``lint`` is (rule 1 holds before ``lint`` is asked);
-- ``build_ok`` ``null``: rule 1 is passed over; the cause is rule 2's when the totals were read and one rose,
-  else the first of rules 3 to 5 that holds;
-- ``lint`` ``null``: rule 2 is passed over; the cause is ``build_break`` or the first of rules 3 to 5 that holds.
+- ``build_ok`` ``null``: ``unknown``, whatever the other facts are: rule 1 can neither hold nor be ruled out, so
+  no later rule is the first that holds (29j's case ``build_break_first``: red tests at code that does not
+  build are its result);
+- ``build_ok`` true and ``lint`` ``null``: ``unknown`` for the same reason of rule 2, a red test included.
 
-So the cause after an unread fact is the first rule that holds among the facts read: a rule passed over might
-have held before it (a red test's ``test_regression`` at a head whose build nobody read may be a ``build_break``),
-which is stated here and visible on the caller's line (the ``null`` fact), not healed. The command line's
-``cause`` takes no ``null`` (29j's request has the facts); the rule was not asked a ``null`` by any page: reading
-it so is this brain's, and it replaces the earlier reading, which gave ``unknown`` for an unread fact, reverted a
-red that names its tests with that cause and ended a green or flaky verdict whose build or lint nobody had read.
-By the tests' verdict:
+So no cause is given by a rule that stands after a rule whose fact is unread: every value the unread fact can
+take gives another answer of the rule, and the mechanical one is ``unknown``. The command line's ``cause`` takes
+no ``null`` (29j's request has the facts). An earlier reading of this brain passed the unread rule over and gave
+the cause of the facts read (``test_regression`` at a head whose build nobody read); it was refuted against
+29j:56-62 and is withdrawn. By the tests' verdict:
 
 - ``rerun`` (fewer than four runs after a first run that was not green): nothing is reverted and ``facts`` are not
   read; the tests have not told yet (tohum/07:39). ``undecided`` is ``"rerun"``;
 - else ``facts`` are required and checked (missing or malformed is ``Unusable``);
-- ``red`` (the 3/3 rule held): a revert, with the cause, whatever was unread: a red verdict's end is the revert
-  row (tohum/26f:14), and every value of an unread fact leaves it a revert. When the verdict names a red test the
-  cause is not ``unknown`` (rule 3 or rule 4 holds when no earlier one does). A red that names none
-  (``gate.sentinel.decide``'s four runs without a result) is reverted with the rule's cause too, ``unknown`` when
-  the facts state nothing: older than this reading and kept. tohum/26f:14 gives a red verdict no end but the
-  revert, tohum/07:36-37 starts a revert on a cause other than ``unknown``: the two do not meet for this red, nor
-  for a red beside an unread fact (reverted here with the cause of the facts read, which the whole rule might
-  not give). Both are asked in ``reports/seed-110``; until an answer the red is reverted, since a merge that
-  itself keeps the facts from being read would otherwise never leave ``brain/integration``;
+- ``red`` (the 3/3 rule held): a revert, with the cause, ``unknown`` included: a red verdict's end is the revert
+  row (tohum/26f:14). The cause is ``unknown`` when a fact is unread before any rule holds, and when the verdict
+  names no test (``gate.sentinel.decide``'s four runs without a result) and the facts state nothing.
+  tohum/07:36-37 starts a revert on a cause other than ``unknown``: the two sentences do not meet for these
+  reds. Both are asked in ``reports/seed-110``; until an answer the red is reverted, since a merge that itself
+  keeps the facts from being read would otherwise never leave ``brain/integration``;
 - ``green`` or ``flaky`` (the tests name no red test): a revert exactly when the cause is ``build_break`` or
   ``lint_regression``, the two rules that hold with no red test (29j's cases ``lint_regression`` and
   ``lint_per_tool`` have ``red_tests: []``; tohum/07's ratchet: no merge raises a tool's total; tohum/26f's
   planted ``lint_regression`` leaves tests and build clean and asama-0/10a ``#geri-alma`` wants it reverted).
   Else, with every fact read, it is no red: nothing is reverted and the verdict is decided (``undecided``
-  ``null``); with a fact unread nothing is decided and ``undecided`` is ``"facts_unread"``: the unread rule is
+  ``null``); with a fact unread nothing is decided and ``undecided`` is ``"facts_unread"``: an unread rule is
   one of the two that revert without a red test (tohum/07:37-38), so neither the revert nor the end can be told.
+  A rise of the totals beside an unread build is undecided too (the cause is ``unknown``, and tohum/07:36-37
+  starts no revert on it): the rise stays on ``brain/integration`` until the build is read.
 
 ``verdict`` and ``red`` in the answer are the tests' (``red`` is ``[]`` on a revert the facts alone gave).
 ``undecided`` is ``null`` exactly when the answer is a decision: a revert, or a green or flaky verdict that is no
@@ -107,7 +105,6 @@ WITHOUT_RED_TESTS = ("build_break", "lint_regression")  # the causes that are a 
 REQUEST = {"red_tests", "impact", "build_ok", "lint"}
 COUNTS = {"before", "after"}
 FACTS_UNREAD = "facts_unread"  # ``assess``'s ``undecided``: no red test, no cause that reverts, and a fact unread
-READ_ON = {"build_ok": True, "lint": {}}  # per fact, the value under which its own rule does not hold (``stated``)
 
 
 class Unusable(ValueError):
@@ -135,17 +132,27 @@ def _lint(value: Any) -> dict[str, dict]:
     return value
 
 
-def cause(request: Any) -> str:
-    """The mechanical cause of a verified red (see the module docstring)."""
+def _checked(request: Any, unread: tuple[str, ...] = ()) -> tuple[set[str], set[str], Any, Any]:
+    """``(red, impact, build_ok, lint)`` of a request of the rule's shape; a fact named in ``unread`` is ``None``
+    and stays so, any other shape is ``Unusable``."""
     if not isinstance(request, dict) or set(request) != REQUEST:
         raise Unusable("the request must be {red_tests, impact, build_ok, lint} and nothing else")
     red = _ids(request["red_tests"], "red_tests")
     impact = _ids(request["impact"], "impact")
-    if type(request["build_ok"]) is not bool:
+    if "build_ok" not in unread and type(request["build_ok"]) is not bool:
         raise Unusable("build_ok must be true or false")
-    lint = _lint(request["lint"])
-    if not request["build_ok"]:
+    return red, impact, request["build_ok"], None if "lint" in unread else _lint(request["lint"])
+
+
+def _first(red: set[str], impact: set[str], build_ok: Any, lint: Any) -> str:
+    """The rule, walked in order; ``build_ok`` or ``lint`` ``None`` is an unread fact, at whose rule the walk
+    stops with ``unknown`` (the one source of the order, for ``cause`` and ``stated``)."""
+    if build_ok is None:
+        return "unknown"
+    if not build_ok:
         return "build_break"
+    if lint is None:
+        return "unknown"
     if any(counts["after"] > counts["before"] for counts in lint.values()):
         return "lint_regression"
     if red & impact:
@@ -153,6 +160,11 @@ def cause(request: Any) -> str:
     if red:
         return "impact_miss"
     return "unknown"
+
+
+def cause(request: Any) -> str:
+    """The mechanical cause of a verified red (see the module docstring)."""
+    return _first(*_checked(request))
 
 
 def assess(runs: Any, facts: Any) -> dict:
@@ -173,13 +185,12 @@ def assess(runs: Any, facts: Any) -> dict:
 
 def stated(facts: Any, red: list[str]) -> tuple[str, list[str]]:
     """``(cause, unread)`` of ``facts`` (``{impact, build_ok, lint}``, ``build_ok`` and ``lint`` possibly ``None``)
-    with the sentinel's ``red``: ``cause``'s answer over the facts read, the rule of an unread fact passed over,
+    with the sentinel's ``red``: the rule's answer, ``unknown`` when a fact is unread before any rule holds,
     and the names of the unread facts (see the module docstring). ``Unusable`` for any other shape."""
     if not isinstance(facts, dict) or "red_tests" in facts:
         raise Unusable("facts must be {impact, build_ok, lint}; red_tests is the sentinel's red")
     unread = [name for name in ("build_ok", "lint") if name in facts and facts[name] is None]
-    # the shape is checked as the request's, each unread fact standing as the value its own rule does not hold on
-    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread
+    return _first(*_checked(dict(facts, red_tests=red), tuple(unread))), unread
 
 
 def revert_red(writer: Any, runs: Any, facts: Any, merge: str, onto: str, revert_branch: str) -> dict:

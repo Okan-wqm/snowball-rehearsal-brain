@@ -140,19 +140,77 @@
    ]
   },
   {
-   "id": "assess_unread_red_is_unknown",
+   "id": "cause_unread_build_passed_over",
    "file": "gate/revert.py",
-   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
-   "new": "    return (cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})) if not unread else \"unknown\"), unread",
+   "old": "    if build_ok is None:\n        return \"unknown\"\n",
+   "new": "    if build_ok is None:\n        build_ok = True\n",
+   "tests": [
+    "test_revert.py",
+    "test_loop_write.py",
+    "test_watch.py"
+   ]
+  },
+  {
+   "id": "cause_unread_lint_passed_over",
+   "file": "gate/revert.py",
+   "old": "    if lint is None:\n        return \"unknown\"\n",
+   "new": "    if lint is None:\n        lint = {}\n",
+   "tests": [
+    "test_revert.py",
+    "test_loop_write.py",
+    "test_watch.py"
+   ]
+  },
+  {
+   "id": "cause_unread_build_is_broken",
+   "file": "gate/revert.py",
+   "old": "    if build_ok is None:\n        return \"unknown\"\n",
+   "new": "    if build_ok is None:\n        return \"build_break\"\n",
    "tests": [
     "test_revert.py"
    ]
   },
   {
-   "id": "assess_unread_build_is_broken",
+   "id": "cause_unread_lint_is_a_rise",
    "file": "gate/revert.py",
-   "old": "READ_ON = {\"build_ok\": True, \"lint\": {}}",
-   "new": "READ_ON = {\"build_ok\": False, \"lint\": {}}",
+   "old": "    if lint is None:\n        return \"unknown\"\n",
+   "new": "    if lint is None:\n        return \"lint_regression\"\n",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "cause_unread_lint_before_a_broken_build",
+   "file": "gate/revert.py",
+   "old": "    if build_ok is None:\n        return \"unknown\"\n",
+   "new": "    if build_ok is None or lint is None:\n        return \"unknown\"\n",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "cause_unread_build_lint_shape_unchecked",
+   "file": "gate/revert.py",
+   "old": "None if \"lint\" in unread else _lint(request[\"lint\"])",
+   "new": "None if unread else _lint(request[\"lint\"])",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "cause_unread_lint_build_shape_unchecked",
+   "file": "gate/revert.py",
+   "old": "    if \"build_ok\" not in unread and type(request[\"build_ok\"]) is not bool:",
+   "new": "    if not unread and type(request[\"build_ok\"]) is not bool:",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unread_never_reported",
+   "file": "gate/revert.py",
+   "old": "tuple(unread))), unread",
+   "new": "tuple(unread))), []",
    "tests": [
     "test_revert.py"
    ]
@@ -171,24 +229,6 @@
    "file": "gate/revert.py",
    "old": "for name in (\"build_ok\", \"lint\") if name in facts",
    "new": "for name in (\"lint\",) if name in facts",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_unread_shape_unchecked",
-   "file": "gate/revert.py",
-   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
-   "new": "    return ((cause(dict(facts, red_tests=red)) if not unread else \"build_break\" if facts.get(\"build_ok\") is False else \"test_regression\" if red else \"unknown\"), unread)",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_unread_never_reported",
-   "file": "gate/revert.py",
-   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
-   "new": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), []",
    "tests": [
     "test_revert.py"
    ]

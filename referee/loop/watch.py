@@ -59,9 +59,9 @@ each rule exact and stated, since no page names them:
 - ``impact``: every test id the sentinel's runs report, sorted. Stage 0's impact set is the unit's whole
   service-free test set (asama-0/08 item 6), which is what ``affected_test_cmd`` runs; so a red test is always in
   it and ``impact_miss`` is not reachable from the live path at stage 0;
-- ``build_ok``: ``base_build``'s answer (above), given by the caller; ``None`` is passed over by ``gate.revert.assess``'s
-  rule (a red is reverted with the cause the read facts give; a green or flaky verdict they do not revert is
-  left undecided, ``facts_unread``);
+- ``build_ok``: ``base_build``'s answer (above), given by the caller; at ``None`` ``gate.revert.assess``'s
+  rule stops with ``unknown`` (a red is reverted with that cause; a green or flaky verdict is left undecided,
+  ``facts_unread``);
 - ``lint``: per tool in either, in sorted order, ``{before, after}`` (a tool absent from one side counts 0, ``gate.check``'s rule):
   ``before`` the ratchet base of the merge's cycle (``ledger.serial.lint_before`` of ``brain/state``'s ledger),
   ``after`` ``base_lint``'s counts; ``None`` when either is missing (``gate.revert.assess``'s rule then, as

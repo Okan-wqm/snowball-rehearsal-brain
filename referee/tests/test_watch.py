@@ -16,8 +16,8 @@ facts of a red (asama-0/01 D7, tohum/07, tohum/29j).
   ``runner.kos`` really writes in ``test_kos.Sentinel``);
 - ``facts``: the impact set is every id the runs report; ``build_ok`` is the one given; lint per tool in either side,
   an absent tool counting 0 (an empty ratchet base too), tools in sorted order; ``None`` lint when the merge's cycle has no ratchet base or the base lint is unreadable;
-  ``gate.revert.assess`` then gives ``build_break``, ``test_regression`` or ``lint_regression`` for a red that
-  names its test (an unread fact passed over), and leaves a green verdict with an unread fact undecided (``facts_unread``).
+  ``gate.revert.assess`` then gives ``build_break`` for a build read as broken and ``unknown`` for a red whose build
+  or lint totals are unread, and leaves a green verdict with an unread fact undecided (``facts_unread``).
 """
 
 from __future__ import annotations
@@ -272,7 +272,7 @@ class Facts(unittest.TestCase):
         ledger = ledger_with(cycle(M, {"eslint": 3}))
         after = {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}}
         for build_ok, cause, undecided in ((False, "build_break", None), (True, "test_regression", None),
-                                           (None, "test_regression", None)):
+                                           (None, "unknown", None)):
             with self.subTest(build_ok=build_ok):
                 got = WT.facts(self.red(), ledger, after, build_ok)
                 self.assertIs(got["build_ok"], build_ok)
@@ -309,7 +309,7 @@ class Facts(unittest.TestCase):
                 got = WT.facts(self.red(), ledger, after_, True)
                 self.assertIsNone(got["lint"])
                 judged = R.assess([FAIL] * 4, got)
-                self.assertEqual((judged["revert"], judged["cause"], judged["undecided"]), (True, "test_regression", None))
+                self.assertEqual((judged["revert"], judged["cause"], judged["undecided"]), (True, "unknown", None))
                 judged = R.assess([PASS], got)
                 self.assertEqual((judged["revert"], judged["cause"], judged["undecided"]), (False, None, "facts_unread"))
 

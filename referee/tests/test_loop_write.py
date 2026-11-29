@@ -32,7 +32,7 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   the first parent's tree, its pull request is checked and merged) and writes the ``revert`` row with the cause from
   the facts (the impact set, the lint before from the merge's ``ratchet_base`` row and after from the base run),
   which finishes the merge; a verified red whose build or lint fact is unread is reverted
-  in its cycle with the cause of the facts read; a green verdict whose lint totals are unread
+  in its cycle with the cause ``unknown``; a green verdict whose lint totals are unread
   (``gate.revert.assess``'s ``facts_unread``) is on the line as ``undecided``, sends nothing naming a revert,
   writes no revert or end row and leaves the merge unfinished, and the next cycle, reading every fact, ends it;
   ``loop.write_cycle`` handed such an end writes nothing; a green sentinel leaves the merge on ``brain/integration`` and writes the ``sentinel``
@@ -1523,9 +1523,9 @@ class D7(Watching):
         real = WT.facts
         return mock.patch.object(J.WT, "facts", lambda *a, **k: dict(real(*a, **k), **{unread: None}))
 
-    def test_a_verified_red_whose_build_or_lint_is_unread_is_reverted_with_the_cause_of_the_facts_read(self):
-        """tohum/26f:14 (``gate.revert.assess``): the cycle that reads the red reverts it; the row's cause is the
-        read facts' (``test_regression``), not ``unknown``; the line shows the unread fact."""
+    def test_a_verified_red_whose_build_or_lint_is_unread_is_reverted_with_the_cause_unknown(self):
+        """tohum/26f:14 (``gate.revert.assess``): the cycle that reads the red reverts it; the row's cause is
+        ``unknown`` (tohum/29j:56-62: the unread rule is not ruled out); the line shows the unread fact."""
         for unread in ("build_ok", "lint"):
             with self.subTest(unread=unread):
                 first, heads = self.merged_then_watched(RED_AT_HEAD)
@@ -1535,12 +1535,12 @@ class D7(Watching):
                     out = self.run_yaz(GITHUB_RUN_ID="10")
                 line = out["sentinel"]
                 self.assertEqual((out["ok"], out["done"], line["verdict"], line["cause"], "undecided" in line),
-                                 (True, ["D5", "D6", "D7"], "red", "test_regression", False), out)
+                                 (True, ["D5", "D6", "D7"], "red", "unknown", False), out)
                 self.assertIsNone(line["facts"][unread])
                 self.assertEqual(out["written"]["revert"]["reverted"], merge_sha)
                 ledger = self.state_file(B.STATE_LEDGER)
                 self.assertEqual([(r["kind"], r["cause"]) for r in rows_of(ledger)[old:] if r["kind"] == "revert"],
-                                 [("revert", "test_regression")])
+                                 [("revert", "unknown")])
                 self.assertEqual(SE.unfinished(ledger), [])
                 self.tearDown()
                 self.setUp()
