@@ -23,7 +23,7 @@ the entry's reasons (``runner.candidate_rerun.kos_reasons``), so no reason of th
 is UTF-8 JSON (``cli.loads``) in which no string, key or value at any depth, lacks a UTF-8 encoding (a lone
 surrogate written as an escape: no ledger row can hold it and no host can name it as a path), an object of
 exactly these four keys: ``diff`` a string, ``organ_ids`` what
-``gate.allowlist.request`` reads (a list of distinct non-empty strings), ``definition_sha256`` a list of 64
+``gate.allowlist.package_ids`` reads (a list of distinct organ ids, tohum/26r:15-17), ``definition_sha256`` a list of 64
 lowercase hex strings (read by nothing: the gate hashes the definitions itself, tohum/26h), ``finding`` an object
 ``findings.write.proposal_reasons`` accepts. Anything else is ``Refused`` ``package_invalid``: that candidate's
 reject, no other candidate's and not the cycle's.
@@ -131,7 +131,7 @@ def parsed(package: bytes) -> dict:
         json.dumps(doc, ensure_ascii=False).encode("utf-8")     # UnicodeEncodeError: a string with no encoding
         if not (isinstance(doc, dict) and set(doc) == set(KEYS) and isinstance(doc["diff"], str)):
             raise ValueError
-        AL.request({"organ_ids": doc["organ_ids"]})
+        AL.package_ids(doc["organ_ids"])
         if S.list_of(S.hex64)(doc["definition_sha256"], "definition_sha256") or FW.proposal_reasons(doc["finding"]):
             raise ValueError
     except (ValueError, RecursionError):   # AL.Unusable and UnicodeEncodeError are ValueErrors

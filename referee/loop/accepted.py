@@ -28,11 +28,13 @@ https://github.com/<repo>/.github/workflows/bootstrap.yml@refs/heads/main --cert
 https://token.actions.githubusercontent.com <dir>/result.json`` runs (``<repo>`` ``owner/name``, checked against
 ``REPO``; else ``repo_unsafe``); a non-zero exit, or a program that cannot start, is ``state_unverified``. Then
 ``result.json`` must be a JSON object whose ``state.last_accepted_sha`` is 40 lowercase hex: else ``state_invalid``.
-``run_id`` is the result's ``run.id`` when that is a run id (``ledger.schema.run_id``: a string of decimal digits),
-else ``None``: tohum/26j (ii), the signed result carries ``run: {id, attempt}`` and ``evidence_run_ids`` is
-``[run.id]``; a result whose ``run.id`` is absent, empty or not only digits (``local``) is still a state, it only
-cannot back an ``accept`` row (``gate.allowlist`` rule 12 makes the cycle unusable when the entry names an organ).
-``run.attempt`` is not read: no row carries it.
+``run_id`` is the result's ``run.id`` when ``run`` is an object whose ``id`` and ``attempt`` are both run ids
+(``ledger.schema.run_id``: a string of decimal digits), else ``None``: tohum/26j (ii), the signed result carries
+``run: {id, attempt}``, both strings of decimal digits, and ``evidence_run_ids`` is ``[run.id]``; a result whose
+``run.id`` is absent, empty or not only digits (``local``) is still a state, it only cannot back an ``accept`` row
+(``gate.allowlist`` rule 12 makes the cycle unusable when the entry names an organ). A ``run`` whose ``attempt`` is
+absent or no such string is read the same way (this module's reading: the page's refusal names ``run.id`` alone,
+and a ``run`` of another form is not the one it describes); the attempt's value goes to no row.
 Only bytes that passed the verifier are parsed.
 
 **The import** (``last_import``, the one reader of the file's last transfer row: D1 here and genesis in ``activate``;
@@ -213,7 +215,7 @@ def open_state(result: bytes, bundle: bytes, repo: str, sigstore: Sequence[str],
     if not (isinstance(sha, str) and SHA40.fullmatch(sha)):
         raise StateError("state_invalid")
     run = doc.get("run")
-    run_id = run.get("id") if isinstance(run, dict) else None
+    run_id = run.get("id") if isinstance(run, dict) and not S.run_id(run.get("attempt"), "run.attempt") else None
     return {"last_accepted_sha": sha, "result_sha256": hashlib.sha256(result).hexdigest(),
             "run_id": None if S.run_id(run_id, "run.id") else run_id}
 

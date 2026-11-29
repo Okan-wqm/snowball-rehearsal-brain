@@ -54,6 +54,7 @@ import git_store as GS  # noqa: E402
 import test_loop_cek as TC  # noqa: E402
 import test_loop_kos as LK  # noqa: E402
 import test_loop_write as TW  # noqa: E402
+import organ_ids as OI  # noqa: E402
 from gate import allowlist as A  # noqa: E402
 from loop import accepted as AC  # noqa: E402
 from loop import cek as C  # noqa: E402
@@ -193,10 +194,7 @@ class Listed(unittest.TestCase):
                "organ empty": accept_row(good, ""), "organ absent": accept_row(good, ...),
                "organ a number": accept_row(good, 3),
                # tohum/26r:15-17: the id in an accept row is one path component of runner.kos.CANDIDATE_ID's form
-               "organ with a slash": accept_row(good, "lint/discover"), "organ a dot": accept_row(good, "."),
-               "organ two dots": accept_row(good, ".."), "organ with a space": accept_row(good, "lint discover"),
-               "organ starting with a dash": accept_row(good, "-lint"), "organ of 129": accept_row(good, "a" * 129),
-               "organ before a newline": accept_row(good, "lint\n"), "organ not ASCII": accept_row(good, "l\u0131nt"),
+               **{"organ %r" % organ: accept_row(good, organ) for organ in OI.BAD},
                "sha short": accept_row(good, brain_sha="a" * 39), "sha absent": accept_row(good, brain_sha=...),
                "sha 64": accept_row(good, brain_sha="a" * 64),
                "runs absent": accept_row(good, evidence_run_ids=...),
@@ -217,7 +215,7 @@ class Listed(unittest.TestCase):
                 with self.assertRaises(A.Unusable):       # also a candidate that names no organ
                     A.reasons(package(), definitions(), [row])
         self.assertEqual(A.listed([accept_row(good, evidence_run_ids=["102"])]), {("lint.discover", good)})  # control
-        for organ in ("a", "A.b_c-9", "9", "a" * 128):                # ids of the form are listed
+        for organ in OI.GOOD:                                         # ids of the form are listed
             self.assertEqual(A.listed([accept_row(good, organ)]), {(organ, good)})
 
     def test_rows_that_are_no_list_of_objects_list_nothing(self):
@@ -246,9 +244,25 @@ class Decision(unittest.TestCase):
         self.assertEqual(A.reasons(package("ghost", "fixer.range", "lint.discover"), defs, self.rows),
                          ["organ_unknown:ghost", "organ_not_listed:fixer.range"])
 
+    def test_a_package_naming_what_is_no_organ_id_is_unusable(self):
+        """tohum/26r:15-17: the id in a package's ``organ_ids`` has the accept row's form, by the same rule; what
+        has not is no package the gate reads (``loop.candidates.parsed`` refuses it before: test_candidates)."""
+        defs = definitions()
+        for organ_id in OI.BAD:
+            with self.subTest(organ_id=organ_id):
+                self.assertEqual(SC.organ_id(organ_id, "w"), ["w: not an organ id"])
+                for named in ((organ_id,), ("lint.discover", organ_id)):
+                    with self.assertRaises(A.Unusable):
+                        A.reasons(package(*named), dict(defs, **{organ_id: defs["lint.discover"]}), self.both)
+        for organ_id in OI.GOOD:
+            self.assertEqual(SC.organ_id(organ_id, "w"), [])
+        for value in (None, 7, ["a"], b"a"):
+            self.assertEqual(SC.organ_id(value, "w"), ["w: not an organ id"])
+
     def test_an_organ_the_accepted_sha_does_not_hold_is_unknown(self):
         defs = definitions()
-        for organ_id in ("ghost", "lint.discove", "Lint.Discover", "lint.discover ", "lint"):
+        for organ_id in ("ghost", "lint.discove", "Lint.Discover", "lint") + tuple(
+                i for i in OI.GOOD if i != "lint.discover"):
             with self.subTest(organ_id=organ_id):
                 self.assertEqual(A.reasons(package(organ_id), defs, self.both), ["organ_unknown:%s" % organ_id])
         # also when a row names that id and the package states a listed hash: there are no files to hash

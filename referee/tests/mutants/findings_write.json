@@ -332,6 +332,24 @@
    "tests": [
     "test_findings_write.Fingerprint.test_no_symbol_and_no_line_is_no_fingerprint"
    ]
+  },
+  {
+   "id": "proposer_any_non_empty_string",
+   "file": "findings/write.py",
+   "old": "    if S.organ_id(proposed_by, \"proposed_by\"):",
+   "new": "    if not (isinstance(proposed_by, str) and proposed_by):",
+   "tests": [
+    "test_findings_write.Proposal.test_the_proposer_is_an_organ_id"
+   ]
+  },
+  {
+   "id": "stored_proposer_any_text",
+   "file": "findings/write.py",
+   "old": "dict(OPTIONAL, proposed_by=S.organ_id))",
+   "new": "dict(OPTIONAL, proposed_by=S.text))",
+   "tests": [
+    "test_findings_write.Files"
+   ]
   }
  ]
 }

@@ -35,6 +35,7 @@ sys.path.insert(0, REFEREE)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import listed_world as LW  # noqa: E402
+import organ_ids as OI  # noqa: E402
 import test_findings_write as TFW  # noqa: E402
 from findings import write as FW  # noqa: E402
 from gate import allowlist as AL  # noqa: E402
@@ -95,6 +96,8 @@ class Form(unittest.TestCase):
             "an organ id twice": package(organ_ids=[OID, OID]),
             "an empty organ id": package(organ_ids=[""]),
             "an organ id no string": package(organ_ids=[1]),
+            # tohum/26r:15-17: the id has the form the accept row's has (one rule, ``ledger.schema.organ_id``)
+            **{"an organ id %r" % i: package(organ_ids=[OID, i]) for i in OI.BAD},
             "definition_sha256 a string": package(definition_sha256="a" * 64),
             "a definition hash not hex64": package(definition_sha256=["A" * 64]),
             "finding no object": package(finding="f-1"),

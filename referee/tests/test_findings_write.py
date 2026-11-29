@@ -47,7 +47,9 @@ import unittest
 
 REFEREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REFEREE)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import organ_ids as OI  # noqa: E402
 from cases import build as CB  # noqa: E402
 from findings import write as W  # noqa: E402
 from gate import allowlist as GA  # noqa: E402
@@ -337,6 +339,15 @@ class Proposal(unittest.TestCase):
             with self.assertRaises(W.Unusable):
                 W.observe(b"", b"", proposal, by, reader(TREE))
         self.assertEqual(observe(b"", []).content, b"")
+
+    def test_the_proposer_is_an_organ_id(self):
+        """tohum/26j:26 and 26r:15-17: ``proposed_by`` is the organ's id, of the form the accept row's has."""
+        for by in OI.BAD + (7, ["hunter-1"]):
+            with self.subTest(by=by):
+                with self.assertRaises(W.Unusable):
+                    W.observe(b"", b"", [lint()], by, reader(TREE))
+        for by in OI.GOOD:
+            self.assertEqual(stored(observe(b"", [lint()], by=by).content)[0]["proposed_by"], by)
 
 
 class Reobserved(unittest.TestCase):
@@ -651,7 +662,7 @@ class Files(unittest.TestCase):
                "a trust off the set": dict(bare, trust="sure"),
                "no state": {k: v for k, v in row.items() if k != "state"},
                "a field of no finding": dict(row, note="x"),
-               "an empty proposer": dict(row, proposed_by=""),
+               **{"a proposer %r" % by: dict(row, proposed_by=by) for by in OI.BAD},
                "a float": dict(row, confidence=0.5),
                "K0 with no rule": {k: v for k, v in row.items() if k != "rule_id"},
                "doc_fix in K0": dict(row, required_change=[{"file": "a", "op": "doc_fix"}]),

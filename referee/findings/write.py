@@ -35,7 +35,8 @@ to ``unresolved.jsonl`` with its ``cause``).
    reads the string alone: whether the path exists, is a regular file or a link is not looked at here); or it
    lacks ``tool`` or ``rule_id`` in K0-K2; or it names ``doc_fix`` outside K8.
 6. A fingerprint the file does not hold is a new finding: one row, ``state: open``, ``finding_id`` ``f-`` and
-   the fingerprint (this brain's form), ``proposed_by`` the name ``observe`` was given, ``trust: inferred``.
+   the fingerprint (this brain's form), ``proposed_by`` the organ id ``observe`` was given (tohum/26j:26; of tohum/26r:15-17's form,
+   ``ledger.schema.organ_id``, else ``Unusable``; a stored row with another is no ``FINDING``), ``trust: inferred``.
 7. A fingerprint the file holds is a re-observation. When the finding's last row is ``fixed`` or ``verified`` it
    writes a ``reopened`` row carrying the new observation; when that is the finding's third ``reopened`` row, a
    ``blocked`` row follows it (``REOPEN_LIMIT``; the three are counted over the finding's whole life). When the
@@ -130,7 +131,7 @@ PROPOSED = {"class_level": S.one_of(*CLASS_LEVELS), "property": S.text, "file": 
 OPTIONAL = {"symbol": S.text, "tool": S.text, "rule_id": S.text}
 CHAINED = {"finding_id": S.any_value, "prev_hash": S.any_value, "row_hash": S.any_value}   # judged by rule 11's two checks
 WRITTEN = dict(CHAINED, fingerprint=S.hex64, state=S.one_of(*STATES), trust=S.one_of(*S.TRUSTS))
-FINDING = S.shape(dict(PROPOSED, **WRITTEN), dict(OPTIONAL, proposed_by=S.text))
+FINDING = S.shape(dict(PROPOSED, **WRITTEN), dict(OPTIONAL, proposed_by=S.organ_id))
 UNRESOLVED = S.shape(dict(CHAINED, fingerprint=S.hex64, cause=S.one_of(*S.CAUSES),
                            reasons=S.list_of(S.text, non_empty=True), snapshot_id=S.text))
 DECISION = S.shape({"fingerprint": S.text, "reasons": S.list_of(S.text)})
@@ -274,8 +275,8 @@ def observe(findings: bytes, previous: bytes, proposal: Any, proposed_by: str, r
     decided_at = {row["fingerprint"]: row["snapshot_id"] for row in _verified(unresolved, unresolved, "unresolved")}
     if not isinstance(proposal, list):
         raise Unusable("the proposal is not a list")
-    if not (isinstance(proposed_by, str) and proposed_by):
-        raise Unusable("proposed_by is not a non-empty string")
+    if S.organ_id(proposed_by, "proposed_by"):
+        raise Unusable("proposed_by is not an organ id")
     last = _last(held)
     reopened: dict[str, int] = {}
     for row in held:

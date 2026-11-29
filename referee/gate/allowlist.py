@@ -29,8 +29,8 @@ function in the referee: ``runner.organs.definition_sha256``), tohum/12 "İzin l
 
 **The decision** (``reasons``), over a candidate package, the organ definitions of the accepted SHA
 (``{organ_id: runner.organs definition}``, what ``loop.pulled`` carries as ``organs``) and the ledger's rows.
-Of the package only ``organ_ids`` is read; it must be a list of distinct non-empty strings (``Unusable``
-otherwise). The reasons, in the order the package names its organs, each organ judged:
+Of the package only ``organ_ids`` is read; it must be a list of distinct organ ids (``package_ids``: each of
+tohum/26r:15-17's form, ``ledger.schema.organ_id``, the rule of the accept row; ``Unusable`` otherwise). The reasons, in the order the package names its organs, each organ judged:
 
 4. ``no_organ``: the package names no organ (an output of no listed organ, tohum/12).
 5. ``organ_unknown:<id>``: the accepted SHA's definitions hold no organ of that id, so there are no files to
@@ -93,6 +93,7 @@ UNKNOWN = "organ_unknown"
 NOT_LISTED = "organ_not_listed"
 
 _IDS = S.list_of(S.text, unique=True)
+_ORGAN_IDS = S.list_of(S.organ_id, unique=True)
 ENTRY_KEYS = {"brain_sha", "run_id", "organ_ids"}
 
 
@@ -140,11 +141,19 @@ def _hash(definitions: Any, organ_id: str) -> str | None:
         raise Unusable("organ %s: %s" % (organ_id, cli.cause(exc))) from None
 
 
+def package_ids(value: Any) -> list[str]:
+    """A package's ``organ_ids``: a list of distinct organ ids (tohum/26r:15-17), or ``Unusable``."""
+    found = _ORGAN_IDS(value, "package.organ_ids")
+    if found:
+        raise Unusable("; ".join(found))
+    return value
+
+
 def reasons(package: Any, definitions: Any, rows: Any) -> list[str]:
     """Why the candidate ``package`` is not allowed, or ``[]`` (rules 4-8)."""
     if not isinstance(package, dict):
         raise Unusable("the package is not an object")
-    organ_ids = _ids(package.get("organ_ids"), "package.organ_ids")
+    organ_ids = package_ids(package.get("organ_ids"))
     allowed = listed(rows)
     out = [] if organ_ids else [NO_ORGAN]
     for organ_id in organ_ids:

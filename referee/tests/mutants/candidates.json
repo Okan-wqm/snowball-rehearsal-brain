@@ -21,7 +21,7 @@
   {
    "id": "package_organ_ids_unchecked",
    "file": "loop/candidates.py",
-   "old": "        AL.request({\"organ_ids\": doc[\"organ_ids\"]})\n",
+   "old": "        AL.package_ids(doc[\"organ_ids\"])\n",
    "new": "        doc[\"organ_ids\"]\n",
    "tests": [
     "test_candidates.Form"
@@ -340,6 +340,15 @@
    "new": "        raise Refused(*exc.reasons) from None",
    "tests": [
     "test_candidates.Live.test_a_package_without_form_keeps_the_reasons_of_its_rerun"
+   ]
+  },
+  {
+   "id": "package_organ_ids_by_the_request_s_rule",
+   "file": "loop/candidates.py",
+   "old": "        AL.package_ids(doc[\"organ_ids\"])\n",
+   "new": "        AL.request({\"organ_ids\": doc[\"organ_ids\"]})\n",
+   "tests": [
+    "test_candidates.Form"
    ]
   }
  ]

@@ -148,8 +148,8 @@
   {
    "id": "decision_missing_ids_is_no_organ",
    "file": "gate/allowlist.py",
-   "old": "organ_ids = _ids(package.get(\"organ_ids\"), \"package.organ_ids\")",
-   "new": "organ_ids = _ids(package.get(\"organ_ids\") or [], \"package.organ_ids\")",
+   "old": "organ_ids = package_ids(package.get(\"organ_ids\"))",
+   "new": "organ_ids = package_ids(package.get(\"organ_ids\") or [])",
    "tests": [
     "test_allowlist.Decision.test_a_package_of_another_shape_is_unusable"
    ]
@@ -806,6 +806,15 @@
    "new": "ACCEPT = shape({\"organ_id\": text,",
    "tests": [
     "test_allowlist.Rows.test_unusable_input_gives_no_row_for_any_organ"
+   ]
+  },
+  {
+   "id": "package_ids_any_text",
+   "file": "gate/allowlist.py",
+   "old": "    found = _ORGAN_IDS(value, \"package.organ_ids\")",
+   "new": "    found = _IDS(value, \"package.organ_ids\")",
+   "tests": [
+    "test_allowlist.Decision.test_a_package_naming_what_is_no_organ_id_is_unusable"
    ]
   }
  ]

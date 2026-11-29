@@ -272,8 +272,12 @@ class Verify(unittest.TestCase):
         """``run_id``: the result's ``run.id`` as the bootstrap referee writes it (tohum/26j (ii)); anything else
         is ``None`` and refuses nothing (the reader that needs it, ``gate.allowlist.rows``, refuses then; the
         values that are no run id: test_allowlist's ``RunId``)."""
-        for run, want in ((..., RUN_ID), ({"id": "7"}, "7"), (None, None), ({}, None), ({"id": ""}, None),
-                          ({"id": "local"}, None), ({"id": "7", "attempt": "x"}, "7"),
+        for run, want in ((..., RUN_ID), ({"id": "7", "attempt": "1"}, "7"), ({"id": "7", "attempt": "12", "x": 1}, "7"),
+                          (None, None), ({}, None), ({"id": "", "attempt": "1"}, None),
+                          ({"id": "local", "attempt": "1"}, None),
+                          # 26j (ii): both are strings of decimal digits; a run of another form backs no row
+                          ({"id": "7"}, None), ({"id": "7", "attempt": "x"}, None), ({"id": "7", "attempt": ""}, None),
+                          ({"id": "7", "attempt": 1}, None), ({"id": "7", "attempt": None}, None),
                           ({"id": 7}, None), ({"id": None}, None), ({"id": ["7"]}, None), ("7", None), (["7"], None),
                           ({"attempt": "7"}, None)):
             with self.subTest(run=run):

@@ -1115,6 +1115,15 @@
    "tests": [
     "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_string_of_digits"
    ]
+  },
+  {
+   "id": "ac_run_attempt_unread",
+   "file": "loop/accepted.py",
+   "old": "run_id = run.get(\"id\") if isinstance(run, dict) and not S.run_id(run.get(\"attempt\"), \"run.attempt\") else None",
+   "new": "run_id = run.get(\"id\") if isinstance(run, dict) else None",
+   "tests": [
+    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_string_of_digits"
+   ]
   }
  ]
 }

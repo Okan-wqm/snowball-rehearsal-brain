@@ -2,9 +2,9 @@
 organın çıktısını koşu sonuçlarında tutar", test 56: the output stands in the results with its hash, ``yaz`` reads
 it by that hash, an output with one byte changed is not read).
 
-**What the output is** (this module's reading, reports/seed-098: tohum/26a's table names an organ's output, a
-findings file for ``lint.discover``, a candidate package under ``candidates/<id>/`` for ``candidate.publish``, and
-no page says how an entry point hands it over): the regular files the organ's contained run left under its
+**What the output is** (tohum/26p "Organın çıktısı", which adopts this module's reading as built, reports/seed-098:
+tohum/26a's table names an organ's output, a findings file for ``lint.discover``, a candidate package under
+``candidates/<id>/`` for ``candidate.publish``; the entry point hands it over only by leaving files under ``/out``): the regular files the organ's contained run left under its
 ``/out``, each by its path there. Its stdout is not part of it (the index entry of ``runner.kos`` has its hash, the
 bytes are not kept), nor an empty directory, nor a file's mode or times. A package an organ wrote at
 ``candidates/<id>/package.json`` is therefore one file of its output, under that key of the manifest; this module
