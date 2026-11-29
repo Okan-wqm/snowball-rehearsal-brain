@@ -110,39 +110,40 @@
    ]
   },
   {
-   "id": "assess_unread_facts_as_read",
+   "id": "assess_unread_green_is_ended",
    "file": "gate/revert.py",
-   "old": "    return found if found == \"build_break\" else None",
-   "new": "    return found",
-   "tests": [
-    "test_revert.py",
-    "test_watch.py"
-   ]
-  },
-  {
-   "id": "assess_unread_is_unknown",
-   "file": "gate/revert.py",
-   "old": "    return found if found == \"build_break\" else None",
-   "new": "    return found if found == \"build_break\" else \"unknown\"",
+   "old": "    if unread:\n        return dict(out, undecided=FACTS_UNREAD)",
+   "new": "    if False:\n        return dict(out, undecided=FACTS_UNREAD)",
    "tests": [
     "test_revert.py",
     "test_loop_write.py"
    ]
   },
   {
-   "id": "assess_unread_build_lint_judged",
+   "id": "assess_unread_not_named",
    "file": "gate/revert.py",
-   "old": "    return found if found == \"build_break\" else None",
-   "new": "    return found if found in WITHOUT_RED_TESTS else None",
+   "old": "        return dict(out, undecided=FACTS_UNREAD)",
+   "new": "        return out",
    "tests": [
-    "test_revert.py"
+    "test_revert.py",
+    "test_loop_write.py"
    ]
   },
   {
-   "id": "assess_unread_shape_unchecked",
+   "id": "assess_unread_red_waits",
    "file": "gate/revert.py",
-   "old": "    found = cause(dict(request, **{name: READ_ON[name] for name in unread}))",
-   "new": "    found = \"build_break\" if facts.get(\"build_ok\") is False else None",
+   "old": "    found, unread = stated(facts, verdict[\"red\"])\n",
+   "new": "    found, unread = stated(facts, verdict[\"red\"])\n    if unread and found != \"build_break\":\n        return dict(out, undecided=FACTS_UNREAD)\n",
+   "tests": [
+    "test_revert.py",
+    "test_loop_write.py"
+   ]
+  },
+  {
+   "id": "assess_unread_red_is_unknown",
+   "file": "gate/revert.py",
+   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
+   "new": "    return (cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})) if not unread else \"unknown\"), unread",
    "tests": [
     "test_revert.py"
    ]
@@ -166,13 +167,30 @@
    ]
   },
   {
-   "id": "assess_unread_not_named",
+   "id": "assess_unread_build_not_seen",
    "file": "gate/revert.py",
-   "old": "        return dict(out, undecided=FACTS_UNREAD)",
-   "new": "        return out",
+   "old": "for name in (\"build_ok\", \"lint\") if name in facts",
+   "new": "for name in (\"lint\",) if name in facts",
    "tests": [
-    "test_revert.py",
-    "test_loop_write.py"
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unread_shape_unchecked",
+   "file": "gate/revert.py",
+   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
+   "new": "    return ((cause(dict(facts, red_tests=red)) if not unread else \"build_break\" if facts.get(\"build_ok\") is False else \"test_regression\" if red else \"unknown\"), unread)",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unread_never_reported",
+   "file": "gate/revert.py",
+   "old": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), unread",
+   "new": "    return cause(dict(facts, red_tests=red, **{name: READ_ON[name] for name in unread})), []",
+   "tests": [
+    "test_revert.py"
    ]
   },
   {
@@ -196,8 +214,8 @@
   {
    "id": "yaz_ends_an_unread_verdict",
    "file": "loop/job.py",
-   "old": "    if assessed[\"undecided\"] == RV.FACTS_UNREAD:  # no end",
-   "new": "    if False:  # no end",
+   "old": "    if assessed[\"undecided\"] == RV.FACTS_UNREAD:  # green",
+   "new": "    if False:  # green",
    "tests": [
     "test_loop_write.py"
    ]

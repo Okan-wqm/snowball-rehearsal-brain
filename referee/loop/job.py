@@ -212,8 +212,8 @@ refused tree is ``pulled_invalid``). Then:
   the line whether it reverts or not), and with ``cause`` when ``gate.revert.assess`` of the runs and the facts is a
   revert (red tests, or a green or flaky verdict at a head that
   did not build or whose lint rose over the merge's), which D6 reverts. A verdict the assessment leaves undecided
-  (``gate.revert.assess``'s ``undecided``: ``facts_unread``, a fact of the rule that could not be read before a
-  rule held, whatever the verdict, a verified red included) is in the line as ``undecided`` and ends
+  (``gate.revert.assess``'s ``undecided``: ``facts_unread``, a green or flaky verdict whose read facts state no
+  revert while the build or the lint totals were not read; a red verdict is never so) is in the line as ``undecided`` and ends
   nothing: D6 is given no end for it (a ``rerun`` is no verdict ``kos`` writes; one that reaches D6 is
   ``Unusable`` there). Any other green
   or flaky verdict is ended by D6's ``events``/``sentinel`` row (seed-043's draft, this brain's stated assumption),
@@ -1020,7 +1020,7 @@ def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any],
         return {"reason": "state_refused", "reasons": exc.reasons}, None, None
     line = dict(line, facts=facts)
     assessed = RV.assess(seen["runs"], facts)
-    if assessed["undecided"] == RV.FACTS_UNREAD:  # no end: the merge stays unfinished, the next cycle reads anew
+    if assessed["undecided"] == RV.FACTS_UNREAD:  # green or flaky, a fact unread: no end, the next cycle reads anew
         return {"sentinel": dict(line, undecided=RV.FACTS_UNREAD)}, None, lint
     if assessed["revert"]:
         line = dict(line, cause=assessed["cause"])

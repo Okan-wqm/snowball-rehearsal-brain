@@ -44,7 +44,7 @@ planned:
    it is a red is ``gate.revert.assess`` of its runs and facts, the one rule (red tests, or a green or flaky verdict
    whose facts state ``build_break`` or ``lint_regression``): a revert's cause is known before any write; a green
    or flaky end that is no revert is ended by a row (``ledger.serial``); anything else (a ``rerun``, a verdict its
-   runs do not give, an end without ``facts``, an end whose facts leave the rule undecided, ``facts_unread``: the
+   runs do not give, an end without ``facts``, an end ``gate.revert.assess`` leaves undecided, ``facts_unread``: the
    caller gives no end for it) is ``Unusable``. A ``plant`` is the cycle's one merge: with D5's merge or an ``end`` it is ``Unusable``, and like a
    merge it needs ``base_lint``;
 2. both heads read from the target equal ``pulled``'s (``head_moved:<branch>``, ``Refused``): the state this cycle

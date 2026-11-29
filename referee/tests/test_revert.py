@@ -16,11 +16,13 @@
   revert (29j's ``lint_regression`` and ``lint_per_tool`` cases have no red test); one whose facts, all read,
   state ``unknown`` is not, and is decided; a ``rerun`` reverts nothing, reads no facts and is undecided
   (``rerun``); a green or flaky verdict without usable facts is unusable;
-- ``assess``: the same verdict and cause with nothing sent; an unread fact (tohum/07:35-39): ``build_ok`` null is
-  undecided (``facts_unread``) whatever the lint and whatever the verdict, a verified red included, with the other
-  fields' shapes still checked; ``lint`` null is undecided unless the build broke (``build_break``, rule 1 holds
-  before the lint is asked), the other facts still checked; no undecided answer is a revert or carries a cause,
-  and ``revert_red`` sends nothing for one; the command line refuses a null ``lint`` or ``build_ok``;
+- ``assess``: the same verdict and cause with nothing sent; an unread fact (``build_ok`` or ``lint`` null): its
+  rule is passed over and the others read in order, the other fields' shapes still checked; a red that names its
+  test is reverted with the cause the read facts give, never ``unknown`` (tohum/26f:14, 07:34-37); a red that
+  names no test is reverted with the rule's cause, ``unknown`` included; a green or flaky verdict is reverted when
+  the read facts state ``build_break`` or ``lint_regression`` and is otherwise undecided (``facts_unread``): no
+  undecided answer is a revert or carries a cause, and ``revert_red`` sends nothing for one; the command line
+  refuses a null ``lint`` or ``build_ok``;
 - the command line's outputs and exits 0/2.
 """
 
@@ -236,18 +238,24 @@ class Revert(unittest.TestCase):
             self.assertEqual(len(gh.requests), before)
             self.assertNotIn("brain/c/revert-1", gh.refs)
 
-    def test_a_verified_red_whose_facts_are_unread_sends_nothing(self):
-        """tohum/07:35-39: the revert starts from the rule's cause; a rule that could not be read has given none."""
+    def test_a_verified_red_whose_facts_are_unread_is_reverted_with_the_cause_of_the_facts_read(self):
+        """tohum/26f:14: a red verdict ends in its revert; the title carries the cause, never ``unknown``."""
         for facts in (dict(FACTS, build_ok=None), dict(FACTS, lint=None), dict(FACTS, build_ok=None, lint=None)):
             with self.subTest(facts=facts):
                 gh, wr, root, merge = self.merged()
-                before = len(gh.requests)
                 out = R.revert_red(wr, [RED_A] * 4, facts, merge, "brain/integration", "brain/c/revert-1")
-                self.assertEqual(out, {"reverted": False, "verdict": "red", "red": ["a"], "cause": None,
-                                       "undecided": "facts_unread", "commit": None, "tree": None, "parents": None,
-                                       "pull": None, "taken_up": None})
-                self.assertEqual(len(gh.requests), before)
-                self.assertNotIn("brain/c/revert-1", gh.refs)
+                self.assertEqual((out["reverted"], out["cause"], out["undecided"]), (True, "test_regression", None))
+                opened = [body for method, path, body in gh.requests if method == "POST" and path.endswith("/pulls")]
+                self.assertEqual(opened[-1]["title"], "revert %s: test_regression" % merge)
+
+    def test_a_green_verdict_whose_facts_are_unread_sends_nothing_and_says_so(self):
+        gh, wr, root, merge = self.merged()
+        before = len(gh.requests)
+        out = R.revert_red(wr, [GREEN_RUN], dict(FACTS, lint=None), merge, "brain/integration", "brain/c/revert-1")
+        self.assertEqual(out, {"reverted": False, "verdict": "green", "red": [], "cause": None,
+                               "undecided": "facts_unread", "commit": None, "tree": None, "parents": None,
+                               "pull": None, "taken_up": None})
+        self.assertEqual(len(gh.requests), before)
 
     def test_red_tests_are_the_sentinels(self):
         gh, wr, root, merge = self.merged()
@@ -337,37 +345,54 @@ class Assess(unittest.TestCase):
                     self.assertEqual(R.assess(runs, facts), {"revert": False, "verdict": verdict, "red": [],
                                                              "cause": None, "undecided": None})
 
-    def test_an_unread_fact_before_a_rule_holds_decides_nothing_whatever_the_verdict(self):
-        """tohum/07:35-39. An unread build stops the rule at rule 1 whatever the lint says (a rise included: rule 2
-        holds only when rule 1 does not); unread totals stop it at rule 2 when the build is fine. Nothing is
-        reverted and nothing is decided: not a verified red (which the earlier reading reverted as ``unknown``),
-        not a green or flaky verdict (which the earlier reading ended)."""
-        for runs, verdict, red in self.VERDICTS:
-            for facts in (dict(FACTS, build_ok=None), dict(FACTS, build_ok=None, lint=self.RISING),
-                          dict(FACTS, build_ok=None, lint=self.FALLING), dict(FACTS, build_ok=None, lint={}),
-                          dict(FACTS, build_ok=None, lint=None), dict(FACTS, lint=None),
-                          dict(FACTS, lint=None, impact=[])):
+    UNREAD = (dict(FACTS, build_ok=None), dict(FACTS, build_ok=None, lint=FALLING), dict(FACTS, build_ok=None, lint={}),
+              dict(FACTS, build_ok=None, lint=None), dict(FACTS, lint=None), dict(FACTS, lint=None, impact=[]))
+
+    def test_a_green_or_flaky_verdict_with_a_fact_unread_and_no_cause_that_reverts_is_undecided(self):
+        """tohum/07:37-38: the unread rule is one of the two that revert without a red test, so the verdict is
+        neither reverted nor ended (the earlier reading ended it)."""
+        for runs, verdict in (([GREEN_RUN], "green"), (self.FLAKY, "flaky")):
+            for facts in self.UNREAD:
                 with self.subTest(verdict=verdict, facts=facts):
-                    self.assertEqual(R.assess(runs, facts), {"revert": False, "verdict": verdict, "red": red,
+                    self.assertEqual(R.assess(runs, facts), {"revert": False, "verdict": verdict, "red": [],
                                                              "cause": None, "undecided": "facts_unread"})
 
-    def test_a_broken_build_is_stated_without_the_lint(self):
-        """Rule 1 holds before the lint is asked: unread totals do not undo a build break, on any verdict."""
+    def test_a_cause_the_read_facts_give_reverts_beside_an_unread_one(self):
+        """A rule whose fact is unread is passed over, the others are read in order: a rise of the totals beside
+        an unread build reverts as ``lint_regression`` on any verdict, a broken build beside unread totals as
+        ``build_break``."""
         for runs, verdict, red in self.VERDICTS:
-            with self.subTest(verdict=verdict):
-                self.assertEqual(R.assess(runs, dict(FACTS, build_ok=False, lint=None)),
-                                 {"revert": True, "verdict": verdict, "red": red, "cause": "build_break",
-                                  "undecided": None})
+            for facts, cause in ((dict(FACTS, build_ok=None, lint=self.RISING), "lint_regression"),
+                                 (dict(FACTS, build_ok=None, lint=self.PER_TOOL), "lint_regression"),
+                                 (dict(FACTS, build_ok=False, lint=None), "build_break")):
+                with self.subTest(verdict=verdict, facts=facts):
+                    self.assertEqual(R.assess(runs, facts), {"revert": True, "verdict": verdict, "red": red,
+                                                             "cause": cause, "undecided": None})
 
-    def test_a_verified_red_with_every_fact_read_never_has_the_cause_unknown(self):
-        """With a red test rule 3 or rule 4 holds when no earlier one does, so the one revert ``unknown`` could
-        name is gone with the unread facts: inside the set, outside it, an empty set, any lint that does not rise."""
+    def test_a_red_that_names_its_test_is_reverted_with_a_cause_that_is_not_unknown_whatever_is_unread(self):
+        """tohum/26f:14, 07:34-37: a red verdict's end is the revert. With a red test rule 3 or rule 4 holds when
+        no earlier one does, so an unread build or unread totals leave the cause the read facts give (the earlier
+        reading wrote ``unknown``): inside the set, outside it, an empty set."""
         for impact, cause in ((["a"], "test_regression"), (["z"], "impact_miss"), ([], "impact_miss")):
-            for lint in ({}, self.FALLING, FACTS["lint"]):
-                with self.subTest(impact=impact, lint=lint):
-                    self.assertEqual(R.assess([RED_A] * 4, dict(FACTS, impact=impact, lint=lint)),
+            for change in ({}, {"lint": {}}, {"lint": self.FALLING}, {"build_ok": None}, {"lint": None},
+                           {"build_ok": None, "lint": None}, {"build_ok": None, "lint": self.FALLING}):
+                with self.subTest(impact=impact, change=change):
+                    self.assertEqual(R.assess([RED_A] * 4, dict(FACTS, impact=impact, **change)),
                                      {"revert": True, "verdict": "red", "red": ["a"], "cause": cause,
                                       "undecided": None})
+
+    def test_a_red_that_names_no_test_is_reverted_with_the_rule_s_cause_unknown_included(self):
+        """``gate.sentinel.decide``'s red of four runs without a result: reverted as a red is (tohum/26f:14), with
+        ``unknown`` when the facts state nothing, read or not. Kept from before this reading and against the
+        letter of tohum/07:36-37; stated in the module, held here so that a change of it is seen."""
+        empty = [{"results": []}] * 4
+        self.assertEqual(sentinel.decide(empty)["red"], [])
+        for facts, cause in ((dict(FACTS, impact=[]), "unknown"), (dict(FACTS, build_ok=None), "unknown"),
+                             (dict(FACTS, lint=None), "unknown"), (dict(FACTS, lint=self.RISING), "lint_regression"),
+                             (dict(FACTS, build_ok=False), "build_break")):
+            with self.subTest(facts=facts):
+                self.assertEqual(R.assess(empty, facts), {"revert": True, "verdict": "red", "red": [],
+                                                          "cause": cause, "undecided": None})
 
     def test_a_rerun_reverts_nothing_and_reads_no_facts(self):
         for runs in ([], [RED_A], [RED_A] * 3):
