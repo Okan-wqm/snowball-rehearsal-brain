@@ -13,9 +13,10 @@ vector (any other kind): the scorer (``harness.score.report``) then gives no cou
 ``COPY`` is the copy's set as the seed's ``census_copy`` cases give it: each group is the units a rule is
 enabled in (named in the case's purpose) and the rules enabled in exactly those units; a rule is in one group.
 ``ENABLED_IN`` is the same table by rule, ``{(tool, rule_id): units}``, and ``RULES["copy"]`` is its keys.
-Nothing in this tree reads a rule's units yet (the scorer counts over the union; that a case of a rule lies in
-a unit the rule is enabled in is held by no code here): the units are kept because the page says each rule
-carries them, and a test holds the table to the page's numbers by them.
+``units(kind)`` is that table for the copy and ``None`` for every other kind (the toy is one unit and no page
+gives its rules units). tohum/29zc:18-20 asks for a rule's cases in the units it is enabled in: the scorer
+takes the table as ``enabled_in`` and lets only a case that lies in such a unit make its rule cased
+(``harness.score``, ``census``; ``tests/test_score.py`` ``Composed`` gives it both of a kind).
 
 The seed's vector file (``/vec/cases.json``'s ``census.*`` and ``census_copy.*`` cases, each one ``cases.build
 produce TOOL RULE``) is not read at run time: the set is the referee's own, kept in its tree by the target's
@@ -28,9 +29,13 @@ machine that has that vector file does one more test of each kind read it and ho
 its cases ask for, and the copy's units to the ones each case's purpose names (they are skipped elsewhere: the
 file is the seed's, not this tree's, so without it a wrong rule id that keeps the numbers is not caught).
 
-Out of scope, stated: that the library can make a case of a rule (``cases.build.producible``: of the copy's
-186 rules it answers true for ``no-var`` and ``prefer-const`` and false for the other 184, held by a test, so a
-copy's report over this set is not ``PASS`` today); which rules a target's own config enables at a commit (the
+Open, against tohum/29za:13 ("vektördeki bir kuralı düşüren katalog ... kırmızı bir nedendir"): the library's
+catalog (``cases.build``) holds an operator of two of the copy's 186 rules, ``no-var`` and ``prefer-const``; the
+``census_copy`` cases of the other 184 ask ``produce`` for a rule it answers false for. No test here holds that
+answer as right, and the vector test of the copy does not run the cases' commands as the toy's does (it would
+be red on 184 of them); a copy's report over this set is not ``PASS`` while a rule has no case.
+
+Out of scope, stated: which rules a target's own config enables at a commit (the
 set is the seed's, not read from the target, so a target cannot shrink its own denominator); a rule's options
 (the page's record holds them, this table the ids only); a set for any other target kind.
 """
@@ -126,3 +131,8 @@ RULES: dict[str, frozenset[tuple[str, str]]] = {
 def rules(kind: object) -> frozenset[tuple[str, str]] | None:
     """The census rule set of a target of this kind; ``None`` when the seed has no ``census`` vector for it."""
     return RULES.get(kind) if isinstance(kind, str) else None
+
+
+def units(kind: object) -> dict[tuple[str, str], frozenset[str]] | None:
+    """The units each census rule of a target of this kind is enabled in; ``None`` when no page gives them."""
+    return ENABLED_IN if isinstance(kind, str) and kind == "copy" else None

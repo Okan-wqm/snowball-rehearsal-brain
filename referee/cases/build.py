@@ -51,7 +51,8 @@ ESLint over every place of the fixture; ``tests/test_cases.py``); on any other t
 pair; the toy's seven census rules (``cases.census``) each have one, and ``eqeqeq``, which is outside the toy's
 set, stays: a case of it counts as ``harness.score`` says ("outside_rules" there). Of the copy's 186 census
 rules (tohum/29zc) the catalog holds an operator of two, ``no-var`` and ``prefer-const``; for the other 184 the
-answer is false, and a test holds that count (``tests/test_cases.py``): no operator of theirs is written yet.
+answer is false, which tohum/29za:13 calls a red reason and no smaller denominator: their operators are not
+written yet, and no test holds that answer as right.
 
 **The proposal** (``propose(files, inputs, seed, limit, held)``): ``files`` maps a path to its bytes, ``inputs`` are
 the unit's input paths (``.`` is the whole tree). A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends

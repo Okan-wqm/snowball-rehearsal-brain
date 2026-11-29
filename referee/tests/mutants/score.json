@@ -131,7 +131,7 @@
   {
    "id": "covered_rule_with_a_miss",
    "file": "harness/score.py",
-   "old": "\"rules_covered\": len((rules & counted) - missed)",
+   "old": "\"rules_covered\": len(placed - missed)",
    "new": "\"rules_covered\": len({(c[\"tool\"], c[\"rule_id\"]) for c in ordered if c[\"case_id\"] in matched} & counted)",
    "tests": [
     "test_score.Report"
@@ -403,8 +403,8 @@
   {
    "id": "rule_outside_the_set_counted_as_covered",
    "file": "harness/score.py",
-   "old": "\"rules_covered\": len((rules & counted) - missed)",
-   "new": "\"rules_covered\": len(rules - missed)",
+   "old": "                placed = rules & counted\n",
+   "new": "                placed = rules\n",
    "tests": [
     "test_score.Report"
    ]
@@ -605,6 +605,87 @@
    "new": "        elif row.get(\"fingerprint\") and isinstance(row[\"fingerprint\"], str) and S.hex64(row[\"fingerprint\"], \"\"):\n",
    "tests": [
     "test_score.Runs"
+   ]
+  },
+  {
+   "id": "placed_by_one_touched_path",
+   "file": "harness/score.py",
+   "old": "    return all(any(touched[\"path\"] == unit or",
+   "new": "    return any(any(touched[\"path\"] == unit or",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "placed_by_a_name_s_beginning",
+   "file": "harness/score.py",
+   "old": "touched[\"path\"].startswith(unit + \"/\") for unit in units)",
+   "new": "touched[\"path\"].startswith(unit) for unit in units)",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "placed_under_a_unit_only",
+   "file": "harness/score.py",
+   "old": "touched[\"path\"] == unit or touched[\"path\"].startswith(unit + \"/\")",
+   "new": "touched[\"path\"].startswith(unit + \"/\")",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "misplaced_case_cases_its_rule",
+   "file": "harness/score.py",
+   "old": "                              if case[\"case_id\"] not in misplaced_cases} & counted",
+   "new": "                              } & counted",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "units_of_other_rules_taken",
+   "file": "harness/score.py",
+   "old": "not isinstance(enabled_in, dict) or set(enabled_in) != counted:",
+   "new": "not isinstance(enabled_in, dict) or not set(enabled_in) >= counted:",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "units_of_fewer_rules_taken",
+   "file": "harness/score.py",
+   "old": "not isinstance(enabled_in, dict) or set(enabled_in) != counted:",
+   "new": "not isinstance(enabled_in, dict) or not set(enabled_in) <= counted:",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "units_without_a_set_taken",
+   "file": "harness/score.py",
+   "old": "    if counted is None or not isinstance(enabled_in, dict)",
+   "new": "    if counted is None:\n        return None\n    if not isinstance(enabled_in, dict)",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "a_rule_of_no_unit_taken",
+   "file": "harness/score.py",
+   "old": "(list, tuple, set, frozenset)) or not units \\\n",
+   "new": "(list, tuple, set, frozenset)) \\\n",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "an_empty_unit_taken",
+   "file": "harness/score.py",
+   "old": "isinstance(unit, str) and unit for unit in units)",
+   "new": "isinstance(unit, str) for unit in units)",
+   "tests": [
+    "test_score.Report"
    ]
   }
  ]

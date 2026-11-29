@@ -777,6 +777,24 @@
    ]
   },
   {
+   "id": "census_units_for_any_kind",
+   "file": "cases/census.py",
+   "old": "    return ENABLED_IN if isinstance(kind, str) and kind == \"copy\" else None",
+   "new": "    return ENABLED_IN",
+   "tests": [
+    "test_cases.Census"
+   ]
+  },
+  {
+   "id": "census_units_of_no_kind",
+   "file": "cases/census.py",
+   "old": "    return ENABLED_IN if isinstance(kind, str) and kind == \"copy\" else None",
+   "new": "    return None",
+   "tests": [
+    "test_score.Composed"
+   ]
+  },
+  {
    "id": "yoda_after_typeof",
    "file": "cases/build.py",
    "old": "r\"^((?:(?!(?<![\\w$])typeof(?![\\w$])).)*?)",

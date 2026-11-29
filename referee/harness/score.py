@@ -85,7 +85,14 @@ without them is read as an observation whatever else it holds. ``report`` holds 
   ``rules_covered`` its rules with a case and no case missed; ``misses`` the cases not hit, of any rule. A case
   of a rule outside the set adds nothing to ``rules_total`` or ``rules_covered`` and is a case everywhere else
   (``n``, ``recall``, ``misses``, the verdict's miss). ``null`` for any other class, and ``null`` without a set
-  (``census`` ``None``: a target with no census vector has no count);
+  (``census`` ``None``: a target with no census vector has no count). With ``enabled_in`` (tohum/29zc:18-20:
+  a rule's cases are asked for in the units the rule is enabled in; the caller's, ``cases.census.units`` gives
+  a target kind's: a dict of exactly the set's pairs, each to a non-empty list, tuple, set or frozenset of
+  unit paths, a path a non-empty string, else ``census_invalid``; so is one given without a set) a case of a
+  rule of the set is *placed* when every one of its ``touched_paths`` is a unit of its rule or lies under
+  one (``unit/...``), and only a placed case makes its rule cased or covered: a case that is not placed is
+  named in ``misplaced_cases`` and is a case everywhere else, as a case of a rule outside the set is.
+  Without ``enabled_in`` every case of a rule of the set is placed;
 - ``clean_findings``: with no case (the snapshot is a clean one: nothing was planted), the findings counted, each
   identity once and **every refused finding too** (13e: none is left out of the count); ``null`` with cases;
 - ``precision``, ``precision_lb``, ``unresolved``, ``cost_usd``, ``value_per_usd``: ``null`` (below);
@@ -93,12 +100,13 @@ without them is read as an observation whatever else it holds. ``report`` holds 
   "Puanlama" 3): ``UNMEASURABLE`` ``no_cases``; ``UNMEASURABLE`` ``class_without_census`` (a class outside
   ``DETERMINISTIC``); ``FAIL`` ``misses`` (a case not hit); ``UNMEASURABLE`` ``census_vector_absent`` (no rule
   set was given: never ``PASS``); ``UNMEASURABLE`` ``rule_without_case`` (a rule of the set has no case among
-  these); else ``PASS`` (reason ``null``): every rule of the set has a case and every case is hit. The dev report has no floor of groups (tohum/26h): G changes no verdict.
+  these, or none that is placed); else ``PASS`` (reason ``null``): every rule of the set has a placed case and every case is hit. The dev report has no floor of groups (tohum/26h): G changes no verdict.
 
 ``matched`` is ``{case_id: the finding's fingerprint}``, ``missed_rules`` the sorted ``[tool, rule_id]`` of the
 rules with a missed case (``null`` for a class without census), ``uncased_rules`` those of the set with no case
 and ``outside_rules`` the rules of the cases that are not in the set (tohum/26q (10): named beside the report;
-both ``null`` without a set), ``counts`` ``{given, distinct, reobserved, refused}`` over the list's rows
+both ``null`` without a set), ``misplaced_cases`` the sorted ``case_id`` of the cases that are not placed
+(``null`` without ``enabled_in`` or for a class without census), ``counts`` ``{given, distinct, reobserved, refused}`` over the list's rows
 (``given`` is the sum of the other three). The same arguments
 give the same output: nothing here reads a clock, the environment, or a file other than through ``read``.
 
@@ -278,6 +286,26 @@ def _census(census: Any) -> "set[tuple[str, str]] | None":
     return set(pairs)                                                   # type: ignore[arg-type]
 
 
+def _units(enabled_in: Any, counted: "set[tuple[str, str]] | None") -> "dict[tuple[str, str], frozenset[str]] | None":
+    """The units each rule of the set is enabled in, ``None`` for none; else ``Unusable`` (``census_invalid``);
+    see the module docstring, ``census``."""
+    if enabled_in is None:
+        return None
+    if counted is None or not isinstance(enabled_in, dict) or set(enabled_in) != counted:
+        raise Unusable(["census_invalid"])
+    for units in enabled_in.values():
+        if not isinstance(units, (list, tuple, set, frozenset)) or not units \
+                or not all(isinstance(unit, str) and unit for unit in units):
+            raise Unusable(["census_invalid"])
+    return {rule: frozenset(units) for rule, units in enabled_in.items()}
+
+
+def _placed(case: dict, units: "frozenset[str]") -> bool:
+    """Whether every touched path of the case is one of ``units`` or lies under one."""
+    return all(any(touched["path"] == unit or touched["path"].startswith(unit + "/") for unit in units)
+               for touched in case["touched_paths"])
+
+
 def match(accepted: list[dict], cases: list[dict], window: int | None = None) -> dict[str, int]:
     """A maximum matching of findings to cases over the hit rule: ``{case_id: place in accepted}``."""
     ordered = _checked(cases)
@@ -355,7 +383,7 @@ def _run(observations: Any, snapshot: dict) -> list[dict]:
 
 def report(findings: Any, cases: Any, snapshot: Any, read: Callable[[str], "bytes | None"],
            alpha: Fraction | None = None, window: int | None = None, meta: dict | None = None,
-           ref_max_lines: int | None = None, census: Any = None) -> dict[str, Any]:
+           ref_max_lines: int | None = None, census: Any = None, enabled_in: Any = None) -> dict[str, Any]:
     """The harness report and what stands beside it; see the module docstring, "The report"."""
     try:
         SM.check(snapshot)
@@ -364,6 +392,7 @@ def report(findings: Any, cases: Any, snapshot: Any, read: Callable[[str], "byte
     rows = _run(findings, snapshot)
     ordered = _checked(cases)
     counted = _census(census)
+    units = _units(enabled_in, counted)
     accepted, refused, reobserved = sift(rows, snapshot, read, ref_max_lines)
     matched = match(accepted, ordered, window)
     n, groups, hits = len(ordered), len({case["group"] for case in ordered}), len(matched)
@@ -371,7 +400,7 @@ def report(findings: Any, cases: Any, snapshot: Any, read: Callable[[str], "byte
     out.update(snapshot_id=snapshot["snapshot_id"], match_rule_version=MATCH_RULE_VERSION, n=n, n_groups=groups,
                x_eff=None, recall=None, recall_lb=None, census=None, clean_findings=None)
     out.update({name: None for name in NOT_MEASURED})
-    missed_rules = uncased_rules = outside_rules = None
+    missed_rules = uncased_rules = outside_rules = misplaced_cases = None
     if n == 0:
         out["clean_findings"] = len(accepted) + len(refused)
         verdict, why = "UNMEASURABLE", "no_cases"
@@ -388,10 +417,15 @@ def report(findings: Any, cases: Any, snapshot: Any, read: Callable[[str], "byte
             missed = {(case["tool"], case["rule_id"]) for case in ordered if case["case_id"] not in matched}
             missed_rules = [list(rule) for rule in sorted(missed)]
             if counted is not None:
-                uncased_rules = [list(rule) for rule in sorted(counted - rules)]
+                placed = rules & counted
+                if units is not None:
+                    misplaced_cases = [case["case_id"] for case in ordered if (case["tool"], case["rule_id"]) in counted
+                                       and not _placed(case, units[case["tool"], case["rule_id"]])]
+                    placed = {(case["tool"], case["rule_id"]) for case in ordered
+                              if case["case_id"] not in misplaced_cases} & counted
+                uncased_rules = [list(rule) for rule in sorted(counted - placed)]
                 outside_rules = [list(rule) for rule in sorted(rules - counted)]
-                out["census"] = {"rules_total": len(counted), "rules_covered": len((rules & counted) - missed),
-                                 "misses": n - hits}
+                out["census"] = {"rules_total": len(counted), "rules_covered": len(placed - missed), "misses": n - hits}
             if hits < n:
                 verdict, why = "FAIL", "misses"
             elif counted is None:
@@ -403,6 +437,7 @@ def report(findings: Any, cases: Any, snapshot: Any, read: Callable[[str], "byte
     out["verdict"] = verdict
     return {"report": out, "hits": hits, "matched": {cid: accepted[f]["fingerprint"] for cid, f in matched.items()},
             "missed_rules": missed_rules, "uncased_rules": uncased_rules, "outside_rules": outside_rules,
+            "misplaced_cases": misplaced_cases,
             "refused": refused, "verdict_reason": why,
             "counts": {"given": len(rows), "distinct": len(accepted), "reobserved": reobserved,
                        "refused": len(refused)}}

@@ -19,9 +19,9 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
   toy fixture the proposal is the one ESLint was captured on (``tests/fixtures/toy-mutations.json``,
   ``tests/capture_toy_mutations.py``) and ``judge`` reads those runs: every rule of the toy's census has a valid
   mutation, the counts by hand; the ``produce`` command as the seed's ``census`` vectors run it; the toy's set
-  (``cases.census``) is the vectors' rules; the copy's table (tohum/29zc) by the page's numbers, the two of its
-  rules the catalog can make, and, where the seed's vector file is, its rules and their units as the
-  ``census_copy`` cases give them;
+  (``cases.census``) is the vectors' rules; the copy's table (tohum/29zc) by the page's numbers and, where the
+  seed's vector file is, its rules and their units as the ``census_copy`` cases give them (their commands are
+  not run: the catalog makes two of the 186 rules, open against tohum/29za:13);
 - the judgement (``Judgement``): each reason; a violation a hunk shifted is not new;
 - the case (``Built``): the fields, the group read on the tree; ``koş``'s refusal, a missing entry, a run file
   that is not the index's;
@@ -436,16 +436,9 @@ class Census(unittest.TestCase):
         self.assertEqual(sum(names == {"web/modules/messaging-module"} for names in CC.ENABLED_IN.values()), 54)
         # the copy's set is not the toy's and not the catalog's (tohum/29za): it holds two rules of each
         self.assertEqual(copy & CC.rules("toy"), {("eslint", "no-var"), ("eslint", "prefer-const")})
-        self.assertEqual(copy & set(CB.rules()), {("eslint", "no-var"), ("eslint", "prefer-const")})
-
-    def test_the_library_makes_two_of_the_copys_rules(self):
-        # what ``produce`` answers for the copy's set as the catalog stands: 184 of the 186 have no operator
-        made = sorted(rule for tool, rule in CC.rules("copy") if CB.producible(tool, rule))
-        self.assertEqual(made, ["no-var", "prefer-const"])
-        for rule in ("no-var", "no-console", "@typescript-eslint/no-unused-vars", "react-hooks/rules-of-hooks"):
-            self.assertIn(("eslint", rule), CC.rules("copy"))
-            self.assertEqual(produce("produce", "eslint", rule), (0, '{"producible": %s}\n' % str(rule == "no-var").lower()),
-                             rule)
+        self.assertIs(CC.units("copy"), CC.ENABLED_IN)
+        for kind in ("toy", "real", "", "Copy", None, 1, ["copy"], ("copy",)):
+            self.assertIsNone(CC.units(kind), kind)
 
     def test_produce_as_the_census_vectors_run_it(self):
         for rule in CENSUS + ("eqeqeq",):

@@ -18,10 +18,11 @@
   the report;
 - ``Match`` and ``Vectors``: one finding takes one case, one case counts once; the shapes of tohum/29a's
   ``match`` vectors through the command line; the command's refusals;
-- ``Report``: the fields, the census over the rule set the caller gives (none: no count and never ``PASS``),
+- ``Report``: the fields, the census over the rule set the caller gives (none: no count and never ``PASS``;
+  with the units of each rule, tohum/29zc:18-20, a case outside its rule's units makes no rule cased),
   the verdicts in their order, the cases refused;
-- ``Composed``: ``harness.score.params`` of a policy and ``cases.census.rules`` of a target kind are
-  ``report``'s arguments;
+- ``Composed``: ``harness.score.params`` of a policy and ``cases.census.rules`` and ``units`` of a target
+  kind are ``report``'s arguments;
 - ``Live``: from ``çek`` through ``koş`` to ``yaz``'s line: ``harness`` is ``{reason: "no_hunter_run"}`` with
   a case and without (tohum/26q (6)).
 """
@@ -366,7 +367,7 @@ class Composed(Base):
 
     def harness(self, policy, findings: list, cases: list, kind: str = "toy") -> dict:
         return HS.report(observed(self.stamped(findings)), cases, self.snapshot, self.read, census=CC.rules(kind),
-                         **HS.params(policy))
+                         enabled_in=CC.units(kind), **HS.params(policy))
 
     def policy(self, level="0.900000", **params) -> dict:
         params = dict({"match_window_lines": 1, "evidence_ref_max_lines": 30}, **params)
@@ -396,15 +397,41 @@ class Composed(Base):
             self.assertEqual((none["hits"], none["report"]["census"], none["report"]["verdict"], none["verdict_reason"]),
                              (7, None, "UNMEASURABLE", "census_vector_absent"), kind)
             self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind=kind)["report"]["verdict"], "FAIL")
-        # the copy's set (tohum/29zc, 186 rules) holds two of the toy's seven: the same cases and findings count
-        # those two, the other five are named outside the set, and 184 rules of the set have no case
+        # the copy's set (tohum/29zc, 186 rules) holds two of the toy's seven, and these cases lie in no unit of
+        # the copy: the other five rules are named outside the set, the two cases are named misplaced, and no
+        # rule of the set is cased
         copy = self.harness(self.policy(), findings, cases, kind="copy")
         self.assertEqual((copy["hits"], copy["report"]["census"], copy["report"]["verdict"], copy["verdict_reason"]),
-                         (7, {"rules_total": 186, "rules_covered": 2, "misses": 0}, "UNMEASURABLE", "rule_without_case"))
+                         (7, {"rules_total": 186, "rules_covered": 0, "misses": 0}, "UNMEASURABLE", "rule_without_case"))
         self.assertEqual(copy["outside_rules"], [["eslint", rule] for rule in TOY_RULES if rule not in ("no-var", "prefer-const")])
-        self.assertEqual((len(copy["uncased_rules"]), sorted(map(tuple, copy["uncased_rules"]))),
-                         (184, sorted(CC.rules("copy") - {("eslint", "no-var"), ("eslint", "prefer-const")})))
+        self.assertEqual(copy["misplaced_cases"], ["t1", "t4"])
+        self.assertEqual(sorted(map(tuple, copy["uncased_rules"])), sorted(CC.rules("copy")))
         self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind="copy")["report"]["verdict"], "FAIL")
+        self.assertEqual((toy["misplaced_cases"], none["misplaced_cases"]), (None, None))
+
+    def test_a_copy_case_counts_in_a_unit_its_rule_is_enabled_in(self):
+        # tohum/29zc:18-20: ``no-alert`` is enabled in the two web modules only, ``no-var`` in all four units
+        tree = os.path.join(self.root, "copy")
+        write_tree(tree, {"libs/storage/a.js": "var a = 1;\nvar b = 2;\n", "web/modules/hr-module/b.js": "var c = 3;\n",
+                          "web/modules/hr-modules/c.js": "var d = 4;\n"})
+        snapshot = LK.snapshot_of(tree)
+
+        def census(*placed: tuple) -> tuple:
+            cases = [case("c%d" % n, line, path=path, rule=rule, group=path.split("/")[0])
+                     for n, (rule, path, line) in enumerate(placed)]
+            found = [dict(finding(c["case_id"], c["touched_paths"][0]["hunks"][0]["start"], rule=c["rule_id"],
+                                  path=c["touched_paths"][0]["path"]), snapshot_id=snapshot["snapshot_id"]) for c in cases]
+            out = HS.report(observed(found), cases, snapshot, lambda path: D._read_regular(tree, path),
+                            census=CC.rules("copy"), enabled_in=CC.units("copy"), **HS.params(self.policy()))
+            self.assertEqual((out["hits"], len(out["uncased_rules"]) + out["report"]["census"]["rules_covered"]),
+                             (len(cases), 186))
+            return out["report"]["census"]["rules_covered"], out["misplaced_cases"]
+
+        self.assertEqual(census(("no-var", "libs/storage/a.js", 1), ("no-alert", "web/modules/hr-module/b.js", 1)), (2, []))
+        self.assertEqual(census(("no-var", "libs/storage/a.js", 1), ("no-alert", "libs/storage/a.js", 2)), (1, ["c1"]))
+        # a directory whose name a unit's name begins is not the unit; a placed case beside a misplaced one cases the rule
+        self.assertEqual(census(("no-alert", "web/modules/hr-modules/c.js", 1)), (0, ["c0"]))
+        self.assertEqual(census(("no-alert", "libs/storage/a.js", 2), ("no-alert", "web/modules/hr-module/b.js", 1)), (1, ["c0"]))
 
     def test_each_value_reaches_the_report(self):
         cases, findings = self.toy_hit()
@@ -922,7 +949,7 @@ class Report(Base):
         meta = {"run_id": "r1", "spec_version": "2.2", "hunter_id": "h", "prompt_sha256": "p", "rung": 1, "n": 99}
         out = self.report(self.full_hit(), FULL, alpha=TENTH, meta=meta)
         self.assertEqual(set(out), {"report", "hits", "matched", "missed_rules", "uncased_rules", "outside_rules",
-                                    "refused", "counts", "verdict_reason"})
+                                    "misplaced_cases", "refused", "counts", "verdict_reason"})
         self.assertEqual(out["report"], {
             "run_id": "r1", "snapshot_id": self.snapshot["snapshot_id"], "spec_version": "2.2",
             "match_rule_version": "v2", "hunter_id": "h", "prompt_sha256": "p", "rung": 1, "n": 3, "n_groups": 1,
@@ -970,6 +997,65 @@ class Report(Base):
         with mock.patch.object(CB, "CATALOG", CB.CATALOG[:1] + ({"tool": "eslint", "rule_id": "other"},)):
             self.assertEqual(self.report(self.full_hit(), FULL), self.report(self.full_hit(), FULL, census=SET[::-1]))
         self.assertEqual(self.report(self.full_hit(), FULL)["report"]["verdict"], "PASS")
+
+    def test_a_case_outside_its_rules_units_makes_no_rule_cased(self):
+        # tohum/29zc:18-20; ``FULL`` is one case of each rule of ``SET`` in pkg/a.js, r0 eqeqeq, r1 no-var, r2 prefer-const
+        def units(**other) -> dict:
+            return {**{rule: ["pkg"] for rule in SET}, **{("eslint", name.replace("_", "-")): where for name, where in other.items()}}
+        plain, placed = self.report(self.full_hit(), FULL), self.report(self.full_hit(), FULL, enabled_in=units())
+        self.assertEqual((plain["misplaced_cases"], placed["misplaced_cases"]), (None, []))
+        self.assertEqual(placed, dict(plain, misplaced_cases=[]))
+        for where in (["pkg/a.js"], ("lib", "pkg"), {"pkg"}, frozenset({"pkg/a.js", "x"})):       # the path itself, or under one
+            self.assertEqual(self.report(self.full_hit(), FULL, enabled_in=units(no_var=where)), placed, where)
+        for where in (["lib"], ["pk"], ["pkg/a"], ["kg"], ["a.js"], ["pkg/a.js/x"], ["Pkg"]):
+            out = self.report(self.full_hit(), FULL, enabled_in=units(no_var=where))
+            self.assertEqual((out["misplaced_cases"], out["uncased_rules"], out["report"]["census"], out["report"]["verdict"],
+                              out["verdict_reason"]),
+                             (["r1"], [["eslint", "no-var"]], {"rules_total": 3, "rules_covered": 2, "misses": 0},
+                              "UNMEASURABLE", "rule_without_case"), where)
+            # it is a case everywhere else
+            self.assertEqual({k: v for k, v in out["report"].items() if k not in ("census", "verdict")},
+                             {k: v for k, v in plain["report"].items() if k not in ("census", "verdict")})
+            self.assertEqual((out["hits"], out["matched"], out["outside_rules"]), (3, plain["matched"], []))
+        # a second case of the rule, in a unit of it, cases the rule; the first stays named
+        more = self.report(self.full_hit() + [finding("m", 1, path="lib/c.js")], FULL + [case("m", 1, path="lib/c.js", group="lib")],
+                           enabled_in=units(no_var=["lib"]))
+        self.assertEqual((more["misplaced_cases"], more["uncased_rules"], more["report"]["census"], more["report"]["verdict"]),
+                         (["r1"], [], {"rules_total": 3, "rules_covered": 3, "misses": 0}, "PASS"))
+        # every touched path of a case, not one of them
+        both = dict(FULL[1], touched_paths=FULL[1]["touched_paths"] + [{"path": "lib/c.js", "hunks": [{"start": 1, "end": 1}]}])
+        for where, misplaced in ((["pkg"], ["r1"]), (["lib"], ["r1"]), (["pkg", "lib"], [])):
+            out = self.report(self.full_hit(), [FULL[0], both, FULL[2]], enabled_in=units(no_var=where))
+            self.assertEqual((out["hits"], out["misplaced_cases"]), (3, misplaced), where)
+        # a case of a rule outside the set has no units and is not named; a misplaced case that is missed is a miss
+        beside = self.report(self.full_hit() + [finding("e", 5, rule="no-eval")], FULL + [case("c9", 5, rule="no-eval")],
+                             enabled_in=units())
+        self.assertEqual((beside["misplaced_cases"], beside["outside_rules"], beside["report"]["verdict"]),
+                         ([], [["eslint", "no-eval"]], "PASS"))
+        missed = self.report(self.full_hit()[:1] + self.full_hit()[2:], FULL, enabled_in=units(no_var=["lib"]))
+        self.assertEqual((missed["misplaced_cases"], missed["report"]["census"], missed["report"]["verdict"], missed["verdict_reason"]),
+                         (["r1"], {"rules_total": 3, "rules_covered": 2, "misses": 1}, "FAIL", "misses"))
+        # no case, or a class without census: nothing is named
+        self.assertIsNone(self.report([], [], enabled_in=units())["misplaced_cases"])
+        k3 = [dict(c, class_level="K3", property="p") for c in FULL]
+        self.assertEqual([self.report([], k3, enabled_in=given)["misplaced_cases"] for given in (None, units(no_var=["lib"]))],
+                         [None, None])
+
+    def test_units_that_are_not_the_sets_are_refused(self):
+        whole = {rule: ["pkg"] for rule in SET}
+        fewer, more = dict(list(whole.items())[1:]), {**whole, ("eslint", "yoda"): ["pkg"]}
+        for given in ([], {}, "pkg", 3, list(whole.items()), fewer, more, {tuple(reversed(rule)): ["pkg"] for rule in SET},
+                      {**whole, SET[0]: []}, {**whole, SET[0]: "pkg"}, {**whole, SET[0]: None},
+                      {**whole, SET[0]: [""]}, {**whole, SET[0]: ["pkg", 1]}, {**whole, SET[0]: {"pkg": 1}},
+                      {**whole, SET[0]: [b"pkg"]}):
+            for cases in (FULL, []):
+                with self.subTest(given=given, cases=len(cases)):
+                    with self.assertRaises(HS.Unusable) as caught:
+                        self.report([], cases, enabled_in=given)
+                    self.assertEqual(caught.exception.reasons, ["census_invalid"])
+        with self.assertRaises(HS.Unusable) as caught:      # units without a set
+            self.report([], FULL, census=None, enabled_in=whole)
+        self.assertEqual(caught.exception.reasons, ["census_invalid"])
 
     def test_without_a_census_set_no_count_and_never_pass(self):
         # tohum/26q (10): a target with no census vector has no count and is never PASS
