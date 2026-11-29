@@ -211,9 +211,13 @@ refused tree is ``pulled_invalid``). Then:
   with ``facts`` (``loop.watch.facts``: impact, ``build_ok``, lint before and after: what the rule read is in
   the line whether it reverts or not), and with ``cause`` when ``gate.revert.assess`` of the runs and the facts is a
   revert (red tests, or a green or flaky verdict at a head that
-  did not build or whose lint rose over the merge's), which D6 reverts. Any other green
+  did not build or whose lint rose over the merge's), which D6 reverts. A verdict the assessment leaves undecided
+  (``gate.revert.assess``'s ``undecided``: ``facts_unread``, a fact of the rule that could not be read before a
+  rule held, whatever the verdict, a verified red included) is in the line as ``undecided`` and ends
+  nothing: D6 is given no end for it (a ``rerun`` is no verdict ``kos`` writes; one that reaches D6 is
+  ``Unusable`` there). Any other green
   or flaky verdict is ended by D6's ``events``/``sentinel`` row (seed-043's draft, this brain's stated assumption),
-  which finishes the merge in ``ledger.serial``, so the next cycle can merge; a ``null`` verdict writes nothing (the
+  which finishes the merge in ``ledger.serial``, so the next cycle can merge; a ``null`` verdict and an undecided one write nothing (the
   merge stays unfinished and the next cycle's ``kos`` watches it again). Then D6 (``yaz_d6``): it needs ``YAZ_ENV`` set (``WRITER_TOKEN``, the
   writer App's token of step 2; Actions' own ``GITHUB_REPOSITORY``, ``GITHUB_WORKSPACE``, ``GITHUB_RUN_ID`` and
   ``GITHUB_RUN_ATTEMPT``; unset is unusable), reads ``$RUNNER_TEMP/in/response`` (``cagir``'s download) with
@@ -993,8 +997,9 @@ def yaz_offline() -> dict[str, Any]:
 def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any], dict | None, dict | None]:
     """D7's half in ``yaz`` (see the module docstring): ``({sentinel} or {reason, reasons}, end, base_lint)``:
     ``end`` the verified sentinel D6 ends (``loop.watch.read``'s answer with its ``facts``: D6 reverts what
-    ``gate.revert.assess`` calls a revert and writes the end row of any other green or flaky), or ``None``; ``base_lint``
-    ``loop.watch.base_lint`` of the results."""
+    ``gate.revert.assess`` calls a revert and writes the end row of any other green or flaky), or ``None`` (nothing
+    watched, no verdict, or a verdict ``gate.revert.assess`` leaves undecided for an unread fact: the line's
+    ``sentinel`` then carries ``undecided``, the assessment's word); ``base_lint`` ``loop.watch.base_lint`` of the results."""
     results = _dir(environ, "in", "results", tid)
     unfinished, refused = _unfinished(art, environ)
     if not refused:
@@ -1015,6 +1020,8 @@ def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any],
         return {"reason": "state_refused", "reasons": exc.reasons}, None, None
     line = dict(line, facts=facts)
     assessed = RV.assess(seen["runs"], facts)
+    if assessed["undecided"] == RV.FACTS_UNREAD:  # no end: the merge stays unfinished, the next cycle reads anew
+        return {"sentinel": dict(line, undecided=RV.FACTS_UNREAD)}, None, lint
     if assessed["revert"]:
         line = dict(line, cause=assessed["cause"])
     return {"sentinel": line}, dict(seen, facts=facts), lint

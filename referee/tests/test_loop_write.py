@@ -1515,6 +1515,58 @@ class D7(Watching):
         self.assertEqual((third["merge"], third["sentinel"]), ("d", None), third)
         self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [third["written"]["merge"]["merge_sha"]])
 
+    def undecided_then_decided(self, cand: bytes, verdict: str, unread: str) -> tuple[str, dict, list[dict]]:
+        """tohum/07:35-39 (``gate.revert.assess``'s ``facts_unread``): cycle 10-1 reads ``cand``'s merge with the
+        sentinel's ``verdict`` and the fact ``unread`` unread. It writes its cycle, names ``undecided`` on the line,
+        sends nothing that names a revert and writes neither a revert row nor an end row: the merge stays
+        unfinished. Cycle 11-1 watches the same head and reads every fact. Returns ``(the merge, cycle 11-1's
+        line, the revert and sentinel rows it wrote)``."""
+        first, heads = self.merged_then_watched(cand)
+        merge_sha = first["merge"]["merge_sha"]
+        old_ledger = self.state[B.STATE_LEDGER]
+        del self.gh.requests[:]
+        real = WT.facts
+        with mock.patch.object(J.WT, "facts", lambda *a, **k: dict(real(*a, **k), **{unread: None})):
+            out = self.run_yaz(GITHUB_RUN_ID="10")
+        self.assertEqual((out["ok"], "reason" in out, out["done"], out["merge"]), (True, False, ["D5", "D6"], None), out)
+        line = out["sentinel"]
+        self.assertEqual((line["merge_sha"], line["verdict"], line["undecided"], "cause" in line),
+                         (merge_sha, verdict, "facts_unread", False))
+        self.assertIsNone(line["facts"][unread])
+        self.assertEqual(sorted(line["facts"]), ["build_ok", "impact", "lint"])  # what was read is in the line
+        self.assertEqual((out["written"]["revert"], self.gh.refs[B.INTEGRATION]), (None, heads[B.INTEGRATION]))
+        self.assertTrue(self.gh.requests)
+        self.assertEqual([path for _, path, body in self.gh.requests
+                          if "brain/revert/" in path + json.dumps(body, default=repr)], [])
+        self.assertNotIn("brain/revert/" + merge_sha, self.gh.refs)
+        new = self.state_file(B.STATE_LEDGER)
+        self.assertEqual(SC.ledger_reasons(new), [])
+        self.assertEqual([(r["row_id"], r["kind"]) for r in rows_of(new)[len(rows_of(old_ledger)):]],
+                         [("10-1:start", "cycle_start"), ("10-1:observation", "observation"),
+                          ("cagir-10-1", "cost"), ("10-1:status", "status")])
+        self.assertEqual(SE.unfinished(new), [merge_sha])
+        watched = self.next_cycle({}, "11", units=SENTINEL_UNITS)
+        self.assertEqual(watched["index"]["sentinel"]["merge_sha"], merge_sha)  # the same merge, watched again
+        out = self.run_yaz(GITHUB_RUN_ID="11")
+        self.assertEqual((out["ok"], out["done"], "undecided" in out["sentinel"]), (True, ["D5", "D6", "D7"], False),
+                         out)
+        ended = [r for r in rows_of(self.state_file(B.STATE_LEDGER))[len(rows_of(new)):]
+                 if r["kind"] in ("revert", "sentinel")]
+        self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [])
+        return merge_sha, out, ended
+
+    def test_a_verified_red_whose_build_is_unread_is_not_reverted_until_the_facts_are_read(self):
+        """The next cycle reverts it with the rule's cause; no row carries ``unknown``."""
+        merge_sha, out, ended = self.undecided_then_decided(RED_AT_HEAD, "red", "build_ok")
+        self.assertEqual((out["sentinel"]["cause"], out["written"]["revert"]["reverted"]),
+                         ("test_regression", merge_sha))
+        self.assertEqual([(r["kind"], r["cause"]) for r in ended], [("revert", "test_regression")])
+
+    def test_a_green_verdict_whose_lint_totals_are_unread_is_not_ended_until_they_are_read(self):
+        merge_sha, out, ended = self.undecided_then_decided(GOOD, "green", "lint")
+        self.assertEqual((out["written"]["revert"], [(r["kind"], r["payload"]["verdict"]) for r in ended]),
+                         (None, [("sentinel", "green")]))
+
     def test_an_end_its_runs_do_not_give_writes_nothing(self):
         """``loop.write_cycle`` judges the end it is handed again (``loop.watch.read``'s answer replaced here, after
         the real read of a green sentinel), so a wrong verdict reaching it writes nothing; a merge the ledger does not
