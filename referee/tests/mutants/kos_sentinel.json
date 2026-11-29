@@ -93,7 +93,7 @@
   {
    "id": "state_unread_in_kos",
    "file": "loop/job.py",
-   "old": "    unfinished, refused = _unfinished(art)\n    if refused:\n        return refused\n    watch,",
+   "old": "    unfinished, refused = _unfinished(art, environ)\n    if refused:\n        return refused\n    watch,",
    "new": "    unfinished, refused = [], None\n    watch,",
    "tests": [
     "test_loop_kos.py"

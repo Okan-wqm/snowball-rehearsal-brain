@@ -250,8 +250,8 @@
   {
    "id": "job_build_not_read",
    "file": "loop/job.py",
-   "old": "lint, WT.base_build(results))",
-   "new": "lint, True)",
+   "old": "lint, WT.base_build(results), _counter(environ))",
+   "new": "lint, True, _counter(environ))",
    "tests": [
     "test_loop_write.D8.test_each_planted_cause_is_reverted_with_the_keys_cause_and_judged_pass"
    ]

@@ -264,8 +264,8 @@
   {
    "id": "job_gate_reads_no_freeze",
    "file": "loop/job.py",
-   "old": "frozen = GW.closed(art.state[B.STATE_LEDGER])",
-   "new": "frozen = GW.closed(art.state[B.STATE_LEDGER]) and []",
+   "old": "frozen = GW.closed(art.state[B.STATE_LEDGER], imports)",
+   "new": "frozen = GW.closed(art.state[B.STATE_LEDGER], imports) and []",
    "tests": [
     "test_gozcu_watch.Budget.test_a_budget_freeze_closes_the_gate_until_the_month_after_its_lift",
     "test_gozcu_watch.Regression.test_a_revert_that_reaches_min_reverts_freezes_the_class"

@@ -33,7 +33,8 @@ that signed it, tohum/26j MF9's ``evidence_run_ids``; no seed page gives the res
 so a result without it is still a state: only an organ's entry needs it, ``gate.allowlist`` rule 12).
 Only bytes that passed the verifier are parsed.
 
-**The import** (``last_import``, the one reader of the file's transfer rows: D1 here and genesis in ``activate``):
+**The import** (``last_import``, the one reader of the file's last transfer row: D1 here and genesis in ``activate``;
+which rows are transfers is ``ledger.counter.transfers``, read also by ``ledger.serial.old_before``):
 ``setup/imports.jsonl`` verified with ``ledger.chain.verify_bytes`` as a chain of JSON objects (else
 ``imports_broken``). The file is also the human-touch counter (tohum/29n: every row is a touch, a touch that is no
 transfer has a row of its own form), so the import is the last row that carries ``referee_tree_sha256`` (tohum/29o:
@@ -84,7 +85,7 @@ from typing import Any, Callable, Sequence
 
 import cli
 import httpbody
-from ledger import chain as C
+from ledger import counter
 from loop import gitobj as G
 from loop import program as PG
 from loop import treehash as T
@@ -315,10 +316,9 @@ def read_state(http: Any, repo: str, sigstore: Sequence[str],
 
 def last_import(data: bytes) -> tuple[dict, bytes]:
     """The last transfer row of ``setup/imports.jsonl`` and its line's bytes (without the LF), by the rules above."""
-    if not C.verify_bytes(data)["valid"]:
+    transfers = counter.transfers(data)
+    if transfers is None:
         raise StateError("imports_broken")
-    rows = [(C.parse_row(line.decode("utf-8")), line) for line in C._lines(data)]  # objects: verify_bytes's rule
-    transfers = [(row, line) for row, line in rows if "referee_tree_sha256" in row]
     if not transfers:
         raise StateError("imports_no_transfer")
     row, line = transfers[-1]

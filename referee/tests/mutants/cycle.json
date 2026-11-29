@@ -21,7 +21,7 @@
   {
    "id": "schema_not_checked",
    "file": "ledger/cycle.py",
-   "old": "    reasons = schema.ledger_reasons(cycle.content)\n",
+   "old": "    reasons = serial.ledger_reasons(cycle.content, imports)\n",
    "new": "    reasons = []\n",
    "tests": [
     "test_cycle.py"
@@ -30,8 +30,8 @@
   {
    "id": "schema_on_old_ledger_only",
    "file": "ledger/cycle.py",
-   "old": "    reasons = schema.ledger_reasons(cycle.content)\n",
-   "new": "    reasons = schema.ledger_reasons(ledger)\n",
+   "old": "    reasons = serial.ledger_reasons(cycle.content, imports)\n",
+   "new": "    reasons = serial.ledger_reasons(ledger, imports)\n",
    "tests": [
     "test_cycle.py"
    ]

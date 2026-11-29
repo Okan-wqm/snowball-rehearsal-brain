@@ -39,7 +39,7 @@
   {
    "id": "gate_opened_unchecked_ledger",
    "file": "harness/pass_row.py",
-   "old": "    if schema.ledger_reasons(ledger):\n        return False\n    rows = _rows(ledger)\n",
+   "old": "    if serial.ledger_reasons(ledger, imports):\n        return False\n    rows = _rows(ledger)\n",
    "new": "    rows = _rows(ledger)\n",
    "tests": [
     "test_pass_row.py"
@@ -93,8 +93,8 @@
   {
    "id": "yaz_gate_judges_any_kind",
    "file": "loop/job.py",
-   "old": "    if art.target.get(\"kind\") != \"toy\" or PR.gate_opened(art.state[B.STATE_LEDGER]):",
-   "new": "    if PR.gate_opened(art.state[B.STATE_LEDGER]):",
+   "old": "    if art.target.get(\"kind\") != \"toy\" or PR.gate_opened(art.state[B.STATE_LEDGER], _counter(environ)):",
+   "new": "    if PR.gate_opened(art.state[B.STATE_LEDGER], _counter(environ)):",
    "tests": [
     "test_loop_write.py"
    ]
@@ -102,7 +102,7 @@
   {
    "id": "yaz_gate_judged_again",
    "file": "loop/job.py",
-   "old": "    if art.target.get(\"kind\") != \"toy\" or PR.gate_opened(art.state[B.STATE_LEDGER]):",
+   "old": "    if art.target.get(\"kind\") != \"toy\" or PR.gate_opened(art.state[B.STATE_LEDGER], _counter(environ)):",
    "new": "    if art.target.get(\"kind\") != \"toy\":",
    "tests": [
     "test_loop_write.py"
@@ -129,7 +129,7 @@
   {
    "id": "cek_gate_ignored",
    "file": "loop/job.py",
-   "old": "opened = opened or PR.gate_opened(served.state[B.STATE_LEDGER])",
+   "old": "opened = opened or PR.gate_opened(served.state[B.STATE_LEDGER], files[IMPORTS])",
    "new": "opened = opened",
    "tests": [
     "test_loop_cek.py"

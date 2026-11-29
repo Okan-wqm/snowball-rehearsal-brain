@@ -52,15 +52,16 @@ takes a ledger's bytes takes ``imports`` too, the bytes of the referee checkout'
 ``old_before``'s timestamp, under which a revert row with ``merge_sha`` alone and a ``ts`` strictly before it is
 read as written. ``old_before(rows, imports)`` is that timestamp or ``None`` (no row is old), by these rules:
 
-a. ``imports`` is ``None`` or not a valid chain of JSON objects (``ledger.chain.verify_bytes``; the empty file
-   is a chain with no row): ``None``.
+a. ``imports`` is ``None`` or not a valid chain of JSON objects (``ledger.counter.transfers``, the one reading
+   of which rows of the counter are transfers: those with the key ``referee_tree_sha256``; the empty file is a
+   chain with no row): ``None``.
 b. The ledger's last genesis row (``last_genesis``; none: ``None``) names an import row by
-   ``payload.import_line_sha256``: the first line of ``imports`` whose bytes without the LF have that sha256
-   (none, or the value not a string: ``None``). That row's ``referee_tree_sha256`` must be 64 lowercase hex, else
-   ``None``.
-c. The transfer is the first later row of ``imports`` that has the key ``referee_tree_sha256`` with another value
-   than the named row's (a row without the key, tohum/26i's restart row among them, and a transfer of the same
-   tree are passed over). None: ``None``. Its value must be 64 lowercase hex and its ``ts`` a
+   ``payload.import_line_sha256``: the first transfer row of ``imports`` whose line's bytes without the LF have
+   that sha256 (none, a named line that is no transfer row among them, or the value not a string: ``None``). That
+   row's ``referee_tree_sha256`` must be 64 lowercase hex, else ``None``.
+c. The transfer is the first later transfer row of ``imports`` with another ``referee_tree_sha256`` than the
+   named row's (a row without the key, tohum/26i's restart row among them, and a transfer of the same tree are
+   passed over). None: ``None``. Its value must be 64 lowercase hex and its ``ts`` a
    ``YYYY-MM-DDTHH:MM:SSZ`` string (``ledger.schema.timestamp``), else ``None``: a transfer row this reader cannot
    read makes no row old, and no later row is looked for.
 d. The answer is that row's ``ts``. A ledger row's ``ts`` has the same form (``ledger.schema``), so "strictly
@@ -92,6 +93,7 @@ import hashlib
 from typing import Any
 
 from ledger import chain
+from ledger import counter
 from ledger import schema
 
 MERGES = (("events", "merge"), ("drill", "plant"))
@@ -104,7 +106,7 @@ REVERT = ("events", "revert")
 GENESIS = ("events", "genesis")
 DECISION = ("events", "decision")
 MERGE = ("events", "merge")
-TREE = "referee_tree_sha256"  # tohum/26c: the key a transfer row of ``setup/imports.jsonl`` carries
+TREE = counter.TREE  # tohum/26c: the key a transfer row of ``setup/imports.jsonl`` carries
 
 
 class Unusable(ValueError):
@@ -124,22 +126,19 @@ def _is_merge(row: dict) -> bool:
 def old_before(rows: list[dict], imports: bytes | None) -> str | None:
     """The ``ts`` a revert row without ``head_sha`` must be strictly before to be read as written, or ``None``
     when no row of ``rows`` (a ledger's parsed rows, not yet judged) is old; "The old revert row", rules a-d."""
-    if imports is None or not chain.verify_bytes(imports)["valid"]:
-        return None
+    transfers = None if imports is None else counter.transfers(imports)
     genesis = last_genesis(rows)
-    if genesis is None:
+    if transfers is None or genesis is None:
         return None
     named = rows[genesis]["payload"].get("import_line_sha256")
-    lines = chain._lines(imports)
-    at = [i for i, line in enumerate(lines) if hashlib.sha256(line).hexdigest() == named]
+    at = [i for i, (_, line) in enumerate(transfers) if hashlib.sha256(line).hexdigest() == named]
     if not isinstance(named, str) or not at:
         return None
-    counter = [chain.parse_row(line.decode("utf-8")) for line in lines[at[0]:]]
-    tree = counter[0].get(TREE)
+    tree = transfers[at[0]][0][TREE]
     if not (isinstance(tree, str) and chain.HEX64.match(tree)):
         return None
-    for row in counter[1:]:
-        if TREE in row and row[TREE] != tree:
+    for row, _ in transfers[at[0] + 1:]:
+        if row[TREE] != tree:
             ok = isinstance(row[TREE], str) and chain.HEX64.match(row[TREE]) and not schema.timestamp(row.get("ts"), "")
             return row["ts"] if ok else None
     return None

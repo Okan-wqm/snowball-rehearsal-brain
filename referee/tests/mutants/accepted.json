@@ -813,8 +813,8 @@
   {
    "id": "ac_imports_verify",
    "file": "loop/accepted.py",
-   "old": "    if not C.verify_bytes(data)[\"valid\"]:\n        raise StateError(\"imports_broken\")\n",
-   "new": "",
+   "old": "    if transfers is None:\n        raise StateError(\"imports_broken\")\n",
+   "new": "    transfers = transfers or []\n",
    "tests": [
     "test_accepted.Imports.test_broken_none_invalid"
    ]
@@ -830,9 +830,9 @@
   },
   {
    "id": "ac_imports_key",
-   "file": "loop/accepted.py",
-   "old": "if \"referee_tree_sha256\" in row]",
-   "new": "if row.get(\"referee_tree_sha256\")]",
+   "file": "ledger/counter.py",
+   "old": "for row, line in rows if TREE in row]",
+   "new": "for row, line in rows if row.get(TREE)]",
    "tests": [
     "test_accepted.Imports.test_broken_none_invalid"
    ]

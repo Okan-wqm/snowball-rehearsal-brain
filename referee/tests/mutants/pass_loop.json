@@ -3,8 +3,8 @@
   {
    "id": "already_passed_not_checked",
    "file": "loop/job.py",
-   "old": " or not PR.gate_opened(ledger) or PR.passed(ledger):",
-   "new": " or not PR.gate_opened(ledger):",
+   "old": " or not PR.gate_opened(ledger, counter) or PR.passed(ledger, counter):",
+   "new": " or not PR.gate_opened(ledger, counter):",
    "tests": [
     "test_loop_write.Pass"
    ]
@@ -12,8 +12,8 @@
   {
    "id": "pass_before_the_gate",
    "file": "loop/job.py",
-   "old": " or not PR.gate_opened(ledger) or PR.passed(ledger):",
-   "new": " or PR.passed(ledger):",
+   "old": " or not PR.gate_opened(ledger, counter) or PR.passed(ledger, counter):",
+   "new": " or PR.passed(ledger, counter):",
    "tests": [
     "test_loop_write.Pass"
    ]
@@ -103,8 +103,8 @@
   {
    "id": "passed_reads_the_gate",
    "file": "harness/pass_row.py",
-   "old": "    return _held(ledger, PASS_ROW)",
-   "new": "    return _held(ledger, GATE_ROW)",
+   "old": "    return _held(ledger, PASS_ROW, imports)",
+   "new": "    return _held(ledger, GATE_ROW, imports)",
    "tests": [
     "test_pass_row.py"
    ]

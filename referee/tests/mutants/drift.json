@@ -202,8 +202,8 @@
   {
    "id": "yaz_drift_repo_unchecked",
    "file": "loop/job.py",
-   "old": "                           _previous_start(art), repo)\n        except",
-   "new": "                           _previous_start(art))\n        except",
+   "old": "                           _previous_start(art, environ), repo)\n        except",
+   "new": "                           _previous_start(art, environ))\n        except",
    "tests": [
     "test_drift.Yaz.test_the_check_is_of_the_repository_d6_writes_to"
    ]
@@ -1879,8 +1879,8 @@
   {
    "id": "act_last_start_any_part",
    "file": "ledger/serial.py",
-   "old": "    starts = [row[\"ts\"] for row in _rows(ledger) if _type(row) == CYCLE_START]",
-   "new": "    starts = [row[\"ts\"] for row in _rows(ledger) if row.get(\"kind\") == CYCLE_START[1]]",
+   "old": "    starts = [row[\"ts\"] for row in _rows(ledger, imports) if _type(row) == CYCLE_START]",
+   "new": "    starts = [row[\"ts\"] for row in _rows(ledger, imports) if row.get(\"kind\") == CYCLE_START[1]]",
    "tests": [
     "test_drift.Activity.test_the_last_start_of_a_ledger"
    ]
@@ -1888,8 +1888,8 @@
   {
    "id": "act_last_start_any_row",
    "file": "ledger/serial.py",
-   "old": "    starts = [row[\"ts\"] for row in _rows(ledger) if _type(row) == CYCLE_START]",
-   "new": "    starts = [row[\"ts\"] for row in _rows(ledger)]",
+   "old": "    starts = [row[\"ts\"] for row in _rows(ledger, imports) if _type(row) == CYCLE_START]",
+   "new": "    starts = [row[\"ts\"] for row in _rows(ledger, imports)]",
    "tests": [
     "test_drift.Activity.test_the_last_start_of_a_ledger"
    ]
@@ -1897,7 +1897,7 @@
   {
    "id": "act_last_start_unchecked",
    "file": "ledger/serial.py",
-   "old": "    starts = [row[\"ts\"] for row in _rows(ledger) if _type(row) == CYCLE_START]",
+   "old": "    starts = [row[\"ts\"] for row in _rows(ledger, imports) if _type(row) == CYCLE_START]",
    "new": "    starts = [row[\"ts\"] for row in map(chain.parse_row, ledger.decode().splitlines()) if _type(row) == CYCLE_START]",
    "tests": [
     "test_drift.Activity.test_the_last_start_of_a_ledger"
@@ -1906,7 +1906,7 @@
   {
    "id": "yaz_activity_no_previous",
    "file": "loop/job.py",
-   "old": "                           _previous_start(art), repo)",
+   "old": "                           _previous_start(art, environ), repo)",
    "new": "                           None, repo)",
    "tests": [
     "test_drift.YazActivity"
@@ -1933,8 +1933,8 @@
   {
    "id": "yaz_previous_fault_raises",
    "file": "loop/job.py",
-   "old": "        return SE.last_start(art.state[B.STATE_LEDGER])\n    except SE.Unusable:",
-   "new": "        return SE.last_start(art.state[B.STATE_LEDGER])\n    except KeyError:",
+   "old": "        return SE.last_start(art.state[B.STATE_LEDGER], _counter(environ))\n    except SE.Unusable:",
+   "new": "        return SE.last_start(art.state[B.STATE_LEDGER], _counter(environ))\n    except KeyError:",
    "tests": [
     "test_drift.YazActivity"
    ]
@@ -1942,7 +1942,7 @@
   {
    "id": "yaz_previous_never",
    "file": "loop/job.py",
-   "old": "        return SE.last_start(art.state[B.STATE_LEDGER])\n    except SE.Unusable:",
+   "old": "        return SE.last_start(art.state[B.STATE_LEDGER], _counter(environ))\n    except SE.Unusable:",
    "new": "        return None\n    except SE.Unusable:",
    "tests": [
     "test_drift.YazActivity"

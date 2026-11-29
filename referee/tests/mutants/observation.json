@@ -48,7 +48,7 @@
   {
    "id": "obs_cycle_always_publishes",
    "file": "loop/write_cycle.py",
-   "old": "if serial.observed(art.state[B.STATE_LEDGER]) != base_lint[\"base_run_sha256\"]:",
+   "old": "if serial.observed(art.state[B.STATE_LEDGER], imports) != base_lint[\"base_run_sha256\"]:",
    "new": "if True:",
    "tests": [
     "test_loop_write.D8.test_each_planted_cause_is_reverted_with_the_keys_cause_and_judged_pass"

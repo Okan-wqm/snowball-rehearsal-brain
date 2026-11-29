@@ -623,8 +623,8 @@
   {
    "id": "decide_genesis_judged_too",
    "file": "loop/decide.py",
-   "old": "rows = None if P.genesis(art) else serial.rows(art.state[B.STATE_LEDGER])",
-   "new": "rows = serial.rows(art.state[B.STATE_LEDGER])",
+   "old": "rows = None if P.genesis(art) else serial.rows(art.state[B.STATE_LEDGER], imports)",
+   "new": "rows = serial.rows(art.state[B.STATE_LEDGER], imports)",
    "tests": [
     "test_loop_yaz.ClosedGate.test_the_genesis_cycle_keeps_stage_0_s_rule"
    ]

@@ -30,7 +30,7 @@
   {
    "id": "serial_not_read",
    "file": "harness/pass_row.py",
-   "old": "        serial.unfinished(ledger)  # its refusals; a merge it counts unfinished has no end row below",
+   "old": "        serial.unfinished(ledger, imports)  # its refusals; a merge it counts unfinished has no end row below",
    "new": "        pass",
    "tests": [
     "test_pass_row.py"

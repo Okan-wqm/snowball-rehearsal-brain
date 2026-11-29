@@ -246,8 +246,8 @@
   {
    "id": "watch_lint_before_other_merge",
    "file": "loop/watch.py",
-   "old": "serial.lint_before(ledger, sentinel[\"merge_sha\"])",
-   "new": "serial.lint_before(ledger, None)",
+   "old": "serial.lint_before(ledger, sentinel[\"merge_sha\"], imports)",
+   "new": "serial.lint_before(ledger, None, imports)",
    "tests": [
     "test_watch.Facts.test_impact_build_and_lint"
    ]

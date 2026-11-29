@@ -336,6 +336,20 @@ class OldBefore(unittest.TestCase):
     def test_the_first_transfer_of_another_tree_after_the_named_import(self):
         self.assertEqual(self.point(OR.counter()), OR.AFTER)
 
+    def test_the_counter_s_transfer_rows_are_read_in_one_place(self):
+        """``ledger.counter.transfers``: the rows with the key, in file order, each with its line; ``None`` for
+        bytes that are no chain. ``old_before`` and ``loop.accepted.last_import`` read the counter through it."""
+        from ledger import counter
+        from loop import accepted
+        imports = OR.counter(OR.transfer(tree=OR.TREE), {"ts": OR.AFTER, "restart": True}, OR.transfer())
+        lines = imports.split(b"\n")
+        got = counter.transfers(imports)
+        self.assertEqual([(row["referee_tree_sha256"], line) for row, line in got],
+                         [(OR.TREE, lines[1]), (OR.TREE, lines[2]), (OR.OTHER_TREE, lines[4])])
+        self.assertEqual((counter.transfers(b""), counter.transfers(b"not a chain\n")), ([], None))
+        self.assertEqual(accepted.last_import(imports), got[-1])
+        self.assertIs(SE.TREE, counter.TREE)
+
     def test_rule_a_the_counter_is_given_and_a_chain(self):
         imports = OR.counter()
         self.assertIsNone(self.point(None))

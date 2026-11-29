@@ -48,18 +48,19 @@
   },
   {
    "id": "counter_chain_not_verified",
-   "file": "ledger/serial.py",
-   "old": "if imports is None or not chain.verify_bytes(imports)[\"valid\"]:",
-   "new": "if imports is None:",
+   "file": "ledger/counter.py",
+   "old": "    if not chain.verify_bytes(data)[\"valid\"]:\n        return None\n",
+   "new": "",
    "tests": [
-    "test_serial.py"
+    "test_serial.py",
+    "test_accepted.py"
    ]
   },
   {
    "id": "transfer_of_the_same_tree_counts",
    "file": "ledger/serial.py",
-   "old": "if TREE in row and row[TREE] != tree:",
-   "new": "if TREE in row:",
+   "old": "        if row[TREE] != tree:",
+   "new": "        if True:",
    "tests": [
     "test_serial.py"
    ]
@@ -67,8 +68,8 @@
   {
    "id": "transfer_before_the_named_import",
    "file": "ledger/serial.py",
-   "old": "for row in counter[1:]:\n        if TREE in row and",
-   "new": "for row in [chain.parse_row(x.decode(\"utf-8\")) for x in lines]:\n        if TREE in row and",
+   "old": "for row, _ in transfers[at[0] + 1:]:",
+   "new": "for row, _ in transfers:",
    "tests": [
     "test_serial.py"
    ]
@@ -76,8 +77,8 @@
   {
    "id": "last_transfer_not_first",
    "file": "ledger/serial.py",
-   "old": "for row in counter[1:]:\n        if TREE in row and",
-   "new": "for row in reversed(counter[1:]):\n        if TREE in row and",
+   "old": "for row, _ in transfers[at[0] + 1:]:",
+   "new": "for row, _ in reversed(transfers[at[0] + 1:]):",
    "tests": [
     "test_serial.py"
    ]
@@ -85,8 +86,8 @@
   {
    "id": "named_tree_not_judged",
    "file": "ledger/serial.py",
-   "old": "if not (isinstance(tree, str) and chain.HEX64.match(tree)):\n        return None\n    for row in counter",
-   "new": "if False:\n        return None\n    for row in counter",
+   "old": "if not (isinstance(tree, str) and chain.HEX64.match(tree)):\n        return None\n    for row, _ in transfers",
+   "new": "if False:\n        return None\n    for row, _ in transfers",
    "tests": [
     "test_serial.py"
    ]
@@ -112,8 +113,8 @@
   {
    "id": "first_genesis_names_the_import",
    "file": "ledger/serial.py",
-   "old": "    genesis = last_genesis(rows)\n    if genesis is None:\n        return None\n    named",
-   "new": "    genesis = next((i for i, r in enumerate(rows) if isinstance(r, dict) and r.get(\"kind\") == \"genesis\"), None)\n    if genesis is None:\n        return None\n    named",
+   "old": "    genesis = last_genesis(rows)\n    if transfers is None",
+   "new": "    genesis = next((i for i, r in enumerate(rows) if isinstance(r, dict) and r.get(\"kind\") == \"genesis\"), None)\n    if transfers is None",
    "tests": [
     "test_serial.py"
    ]
@@ -381,6 +382,25 @@
    "new": "return _held(ledger, PASS_ROW, None)",
    "tests": [
     "test_pass_row.OldRevertRow"
+   ]
+  },
+  {
+   "id": "every_row_a_transfer",
+   "file": "ledger/counter.py",
+   "old": "return [(row, line) for row, line in rows if TREE in row]",
+   "new": "return rows",
+   "tests": [
+    "test_serial.py",
+    "test_accepted.py"
+   ]
+  },
+  {
+   "id": "transfers_out_of_order",
+   "file": "ledger/counter.py",
+   "old": "return [(row, line) for row, line in rows if TREE in row]",
+   "new": "return [(row, line) for row, line in reversed(rows) if TREE in row]",
+   "tests": [
+    "test_serial.py"
    ]
   }
  ]

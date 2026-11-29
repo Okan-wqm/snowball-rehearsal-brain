@@ -48,7 +48,7 @@
   {
    "id": "tip_names_the_reverted_merge",
    "file": "ledger/serial.py",
-   "old": "\"kind\": \"revert\", \"sha\": row[\"payload\"][\"head_sha\"]}",
+   "old": "\"kind\": \"revert\", \"sha\": row[\"payload\"].get(\"head_sha\")}",
    "new": "\"kind\": \"revert\", \"sha\": row[\"payload\"][\"merge_sha\"]}",
    "tests": [
     "test_serial.py"

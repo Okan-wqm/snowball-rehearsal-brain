@@ -30,7 +30,7 @@
   {
    "id": "head_not_compared",
    "file": "loop/integration.py",
-   "old": "return [] if head == tip[\"sha\"] else [\"head_not_named\"]",
+   "old": "return [] if tip[\"sha\"] is not None and head == tip[\"sha\"] else [\"head_not_named\"]",
    "new": "return []",
    "tests": [
     "test_loop_integration.py"
@@ -93,8 +93,8 @@
   {
    "id": "cek_judges_another_head",
    "file": "loop/job.py",
-   "old": "named = _cek_integration(commit, chains[B.STATE_LEDGER])",
-   "new": "named = _cek_integration(heads[B.STATE], chains[B.STATE_LEDGER])",
+   "old": "named = _cek_integration(commit, chains[B.STATE_LEDGER], files[IMPORTS])",
+   "new": "named = _cek_integration(heads[B.STATE], chains[B.STATE_LEDGER], files[IMPORTS])",
    "tests": [
     "test_loop_cek.CekJob.test_the_job_runs_d1_and_hands_pulled_to_the_upload"
    ]

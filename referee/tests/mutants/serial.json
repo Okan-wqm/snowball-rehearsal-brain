@@ -30,7 +30,7 @@
   {
    "id": "schema_not_checked",
    "file": "ledger/serial.py",
-   "old": "    reasons = schema.ledger_reasons(ledger)\n",
+   "old": "    reasons = ledger_reasons(ledger, imports)\n",
    "new": "    reasons = []\n",
    "tests": [
     "test_serial.py"
@@ -75,7 +75,7 @@
   {
    "id": "job_ignores_state",
    "file": "loop/job.py",
-   "old": "        return SE.unfinished(art.state[B.STATE_LEDGER]), None",
+   "old": "        return SE.unfinished(art.state[B.STATE_LEDGER], _counter(environ)), None",
    "new": "        return [], None",
    "tests": [
     "test_loop_yaz.py",
