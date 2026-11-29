@@ -1189,10 +1189,11 @@ class ClosedPulls(unittest.TestCase):
                      "git/refs?state=closed&%s&%s&per_page=100" % (h, b)):
             self.assertEqual(check("GET", rest), (["route_not_allowed"], []), rest)
         self.assertEqual(check("GET", self.ROUTE, prefix="/repos/acme/other/"), (["route_not_allowed"], []))
-        for cid in ("k0-17", "a.b_c", "k" * 128):
+        for cid in ("k0-17", "a_b-C9", "k" * 128):
             self.assertEqual(check("GET", guard.closed_route("brain/c/" + cid, "brain/integration")), ([], []), cid)
-        # tohum/29u:50: <id> is a candidate id; a valid branch name that is none, and an id that makes no branch name
-        for cid in ("-x", "_x", ".x", "k" * 129, "a..b", "a.", "a.lock", "a~b", "a b"):
+        # tohum/29u:50, 63-68: <id> is a candidate id, without a dot; a valid branch name that is none (a dotted one
+        # too), and an id that makes no branch name
+        for cid in ("-x", "_x", ".x", "k" * 129, "a.b_c", "1.2", "a..b", "a.", "a.lock", "a~b", "a b"):
             self.assertEqual(check("GET", guard.closed_route("brain/c/" + cid, "brain/integration")),
                              (["route_not_allowed"], []), cid)
 

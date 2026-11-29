@@ -33,9 +33,11 @@ and its three files stand under ``r/<id>/`` (``RUNS``) as a ready candidate's st
 index's ``reruns`` holds the entries.
 
 **The id** (``ID``; tohum/26p "Çalışma-zamanı adayının yeniden koşusu" (1)): a run-time candidate's id is
-``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (the id is the name of the branch ``brain/c/<id>`` too). This
-is the run-time candidate's rule alone: a ready candidate's id, a target's, an organ's and a mutation's are read
-by ``runner.kos.CANDIDATE_ID``, where a dot may stand (tohum/26r:15-17 says so of the organ id).
+``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (the id is the name of the branch ``brain/c/<id>`` too). It
+is the one form of every candidate that can land on ``brain/c/<id>`` (tohum/29u:63-68): ``runner.kos`` reads a
+ready candidate's id by it and ``target.write``'s guard the closed read's. A target's id, an organ's and a
+mutation's are read by ``runner.kos.CANDIDATE_ID``, where a dot may stand (tohum/26r:15-17 says so of the organ
+id).
 
 **Before the gate** (``reran(index, cid, read)``; ``yaz``'s side; tohum/26p (5)). The package and the gate's three
 files of a run-time candidate (``FILES``) are handed out by this function and it hands them out only for a rerun:
@@ -76,7 +78,7 @@ from runner import organ_output as OO
 RUNS = "r"
 FILES = ("cand.jsonl", "checks.json", "hashes.json")
 PACKAGE = re.compile(r"candidates/([^/]+)/package\.json\Z")
-ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")     # a run-time candidate's id ("The id")
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")     # a candidate's id ("The id")
 UNUSABLE = "package_unusable"
 TWICE = "package_id_twice"
 

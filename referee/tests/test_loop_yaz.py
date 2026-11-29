@@ -406,6 +406,21 @@ class YazBase(Cycle):
 class YazJob(YazBase):
     listed = True
 
+    def test_a_dotted_ready_candidate_is_refused_alone(self):
+        """tohum/29u:63-68: a ready candidate whose id has a dot reaches ``kos`` and is refused there
+        (``candidate_id_invalid``), nothing run or written for it; ``yaz`` rejects it and merges the one beside it."""
+        self.kos({"good": candidate(GOOD), "a.b": candidate(GOOD)})
+        with open(self.results("index.json")) as fh:
+            self.assertEqual(json.load(fh)["candidates"]["a.b"],
+                             {"verdict": "refused", "reasons": ["candidate_id_invalid"]})
+        self.assertEqual(os.listdir(self.results("c")), ["good"])
+        self.control(OPEN)
+        self.github()
+        out = self.line(self.run_yaz())
+        self.assertEqual((out["ok"], out["merge"]), (True, "good"))
+        self.assertEqual(self.reasons(out)["good"], [])
+        self.assertIn("kos:candidate_id_invalid", self.reasons(out)["a.b"])
+
     def test_the_job_runs_d5_with_criterion_8_from_the_state(self):
         self.kos({"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)})
         self.control(OPEN)

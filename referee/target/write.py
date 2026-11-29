@@ -16,7 +16,7 @@ no other repository):
 - ``GET pulls?state=closed&head=<owner>:brain/c/<id>&base=brain/integration&per_page=100`` (a read, the one route
   with a query, taken only in this spelling, ``Guard.closed_route``'s, tohum/29u:47-53: ``<owner>`` is the
   configured repository's, the head is a candidate's branch, ``brain/c/<id>`` with ``<id>`` a candidate id
-  (``runner.kos.CANDIDATE_ID``) that makes a valid branch name, the base is ``brain/integration`` and no other;
+  (``runner.candidate_rerun.ID``, without a dot; tohum/29u:63-68), the base is ``brain/integration`` and no other;
   "Closed pull" below);
 - ``POST git/refs`` ``{ref, sha}``: ``ref`` under ``refs/heads/brain/``;
 - ``PATCH git/refs/heads/<branch>`` ``{sha, force?}``: branch under ``brain/``, ``force`` absent or false;
@@ -134,9 +134,9 @@ Outside, stated: a pull request closed from a fork's branch of the same name is 
 ``head`` filter (an item's repository is not read here); a pull request the writer's own earlier merge closed is
 merged and is not counted; who closed it and when is not read, so one that GitHub closed because its branch was
 deleted (tohum/25a's deletion before a genesis) counts like a person's, also after that genesis (tohum/29u:57-61:
-no bound of time, the built refusal stands). The guard judges ``<id>`` by the widest form a candidate id has,
-a ready candidate's (``runner.kos.CANDIDATE_ID``, where a dot may stand), and by the branch name it makes; that
-the id is the cycle's decided candidate is the caller's (``target.land``).
+no bound of time, the built refusal stands). The guard judges ``<id>`` by the one form a candidate id has
+(``runner.candidate_rerun.ID``, without a dot; tohum/29u:63-68: a ready candidate's and a run-time candidate's
+alike; every id of that form makes a valid branch name); that the id is the cycle's decided candidate is the caller's (``target.land``).
 
 Known limits, stated: the base of a pull request is checked from the response the guard saw; GitHub's merge
 endpoint pins the head (``sha``), not the base, so a base changed between that response and the merge is not
@@ -248,7 +248,7 @@ import urllib.request
 from typing import Any, Callable
 
 from gate import secrets
-from runner import kos
+from runner import candidate_rerun
 from target import branches
 import cli
 import httpbody
@@ -392,8 +392,8 @@ class Guard:
         if not m or m.group(1) != self.owner or m.group(3) != branches.INTEGRATION:
             return False
         head = m.group(2)
-        return head.startswith(branches.CANDIDATE_PREFIX) and not branch_reasons(head) \
-            and bool(kos.CANDIDATE_ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))
+        return head.startswith(branches.CANDIDATE_PREFIX) \
+            and bool(candidate_rerun.ID.fullmatch(head[len(branches.CANDIDATE_PREFIX):]))
 
     def _rest(self, path: Any) -> str | None:
         if not isinstance(path, str) or not path.startswith(self.prefix):

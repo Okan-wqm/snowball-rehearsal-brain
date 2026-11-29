@@ -248,7 +248,7 @@ class Unit(unittest.TestCase):
                 self.assertEqual(CR.kos_reasons(entry), reasons)
 
     def test_a_run_time_candidate_s_id_has_no_dot(self):
-        # tohum/26p (1): the id is a branch's name too; runner.kos.CANDIDATE_ID (a ready candidate's, an organ's)
+        # tohum/26p (1): the id is a branch's name too; runner.kos.CANDIDATE_ID (an organ's id, a target's)
         # takes a dot, this rule does not
         good = ("a", "A", "0", "a-b", "a_b", "0-", "x" * 128, "lint-fix_2")
         dotted = ("a.b", "a..b", "a.", "a.lock", "1.2", "a.b-c")

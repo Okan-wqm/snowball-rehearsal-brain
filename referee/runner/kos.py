@@ -99,7 +99,8 @@ image is a choice made here (the organ runs in the unit's toolchain image); no s
 (reports/seed-074).
 
 **A candidate** ``cid`` (a directory holding ``diff.patch``; only that file is read). ``cid`` is
-``[A-Za-z0-9][A-Za-z0-9._-]{0,127}`` (else ``candidate_id_invalid``, nothing written for it). Its worktree is a
+a candidate id, ``candidate_rerun.ID``: ``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (tohum/29u:63-68; else
+``candidate_id_invalid`` for that candidate alone, nothing written for it). Its worktree is a
 fresh copy of the base worktree (symlinks copied as symlinks), so no candidate sees another's change. The diff is
 parsed by ``gate.diffguard.parse`` (``patch_unusable``); every block must change one file in place
 (``patch_not_in_place``), whose path is relative and normal (``patch_path_invalid``), not under ``.snowball``, the
@@ -116,7 +117,7 @@ an organ's kept output holds at ``candidates/<id>/package.json``). Every package
 is rerun, in the order of the ids, through ``candidate_rerun.rerun``: the outputs are read back from ``o/`` by the
 hashes the organs' entries name (one not read back is unusable input: the store this process wrote does not hold
 what it hashed). An ``<id>`` two outputs hold with different bytes is ``refused`` ``package_id_twice`` and one that
-is no run-time candidate id (``candidate_rerun.ID``: no dot, tohum/26p) ``candidate_id_invalid``, and nothing is written for either. Else the package is written
+is no candidate id (``candidate_rerun.ID``: no dot, tohum/26p) ``candidate_id_invalid``, and nothing is written for either. Else the package is written
 at ``candidates/<id>/package.json`` of ``OUT`` (tohum/26a: the package stands there in ``koş``'s output tree). A
 package without a diff is ``refused`` ``package_unusable``; without ``base.jsonl`` nothing runs
 (``base_unavailable``); otherwise the diff is given to the code of "A candidate" above, the same function with
@@ -129,7 +130,7 @@ them through ``loop.candidates`` (P1 MF12).
 **A mutation** ``mid`` (asama-1/13a: the tool runs on the tree with the mutation, in ``koş``; ``mutations``:
 ``{mid: diff bytes}``, ``cases.build``'s proposal as ``loop.job``'s ``kos`` reads it from ``pulled``). After the
 candidates, in the order of the ids, each is treated as a candidate's diff up to its lint runs, by the same
-code: ``mid`` is a candidate id (``candidate_id_invalid``), without ``base.jsonl`` nothing runs
+code: ``mid`` is read by ``CANDIDATE_ID``, where a dot may stand (``candidate_id_invalid``), without ``base.jsonl`` nothing runs
 (``base_unavailable``), the worktree is a fresh copy of the base worktree, the diff must apply in place (the
 candidate's reasons above), then ``lint_cmd`` three times, each in its own contained run. No test runs: a
 mutation is judged by the tool's output alone (13a). When every run ended ``ok``, exited 0 or 1 and converted and
@@ -484,7 +485,7 @@ def results(recipe: Any, tree: str, policy: Any, red_control: Any, candidates: d
             index["sentinel"] = ({"merge_sha": watch, "verdict": None, "reasons": bad, "sha256": None} if bad else
                                  _sentinel(watch, recipe, red_control["cmd"], ctx["staging"], ctx, runner, root, out))
         for cid in sorted(candidates):
-            if not CANDIDATE_ID.fullmatch(cid):
+            if not CR.ID.fullmatch(cid):
                 got = _verdict(["candidate_id_invalid"])
             elif index["base_run_sha256"] is None:
                 got = _verdict(["base_unavailable"])

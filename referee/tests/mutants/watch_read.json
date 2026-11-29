@@ -287,6 +287,15 @@
    "tests": [
     "test_watch.Facts.test_a_side_that_names_no_tool_is_unread"
    ]
+  },
+  {
+   "id": "watch_lint_empty_not_null",
+   "file": "loop/watch.py",
+   "old": "for tool in sorted(set(before) | set(after[\"counts\"]))} or None",
+   "new": "for tool in sorted(set(before) | set(after[\"counts\"]))}",
+   "tests": [
+    "test_watch.Facts.test_a_side_that_names_no_tool_is_unread"
+   ]
   }
  ]
 }

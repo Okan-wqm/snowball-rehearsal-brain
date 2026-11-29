@@ -8,7 +8,7 @@
   "answered_by": [
     "29u:63-72"
   ],
-  "check": "sed -n 63,72p spec/tohum/29u-cikistan-sonra.md | grep -q candidate_id_invalid",
-  "check_kind": "read",
-  "update_2026_11_29_session_5": "Answered by seed epoch AR (delivery commit 34b90c8, spec/tohum/CHANGELOG-26.md:19) at 29u:63-72, and confirmed: one form for every candidate that can land on brain/c/<id>, 26p:38's without a dot; a ready candidate whose <cid> has another form is refused at koş with candidate_id_invalid, that candidate alone; the guard takes the closed read only for such an id. Not built at this push (check_kind read): runner.kos.CANDIDATE_ID and the guard still hold the wider form; the build is the next push's first job (ledger: the blocked row of session 20261129T123159Z)."
+  "check": "cd referee && python -m unittest discover -s tests -p 'test_kos.py' -k dotted_candidate_id && python -m unittest discover -s tests -p 'test_write.py' -k one_spelling_only",
+  "check_kind": "test",
+  "update_2026_11_29_session_5": "Answered by seed epoch AR (delivery commit 34b90c8, spec/tohum/CHANGELOG-26.md:19) at 29u:63-72, and confirmed: one form for every candidate that can land on brain/c/<id>, 26p:38's without a dot; a ready candidate whose <cid> has another form is refused at koş with candidate_id_invalid, that candidate alone; the guard takes the closed read only for such an id. Built at this push: runner.kos reads a ready candidate's id by runner.candidate_rerun.ID (test_kos.Candidates.test_a_dotted_candidate_id_is_refused_and_the_candidate_beside_it_runs; through the loop, test_loop_yaz.YazJob.test_a_dotted_ready_candidate_is_refused_alone), and target.write's guard the closed read's <id> by the same (test_write.ClosedPulls.test_the_route_is_taken_in_one_spelling_only). Not changed, as 29u:70-71 says: an organ's id, and with it a target's and a mutation's, are still read by runner.kos.CANDIDATE_ID, where a dot may stand."
 }

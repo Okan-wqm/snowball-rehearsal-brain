@@ -63,8 +63,8 @@ one is ``null`` here and in ``yaz``'s line), each rule exact and stated, since n
 - ``lint``: per tool in either, in sorted order, ``{before, after}``: ``before`` the tool's count in the ratchet
   base of the merge's cycle (``ledger.serial.lint_before`` of ``brain/state``'s ledger), ``after`` its count in
   ``base_lint``'s counts; a tool one of the two does not name has ``None`` on that side (29j:67: a missing tool
-  or side is unread, it does not count 0); the whole is ``None`` when either of the two is missing. A ratchet
-  base or a base run that names no tool gives ``{}`` or sides of ``None``: unread too.
+  or side is unread, it does not count 0); the whole is ``None`` when either of the two is missing, and when neither names a tool (29j:67: an empty
+  mapping is unread; 29j:78: unread is ``null`` in the line).
 
 Caller: ``loop.job``'s ``yaz`` (D7, before D6's writes); the revert itself and its row are ``loop.write_cycle``'s.
 Out of scope, stated: the drill's merges (D8).
@@ -182,5 +182,5 @@ def facts(sentinel: dict, ledger: bytes, after: dict | None, build_ok: bool | No
     lint = None
     if before is not None and after is not None:
         lint = {tool: {"before": before.get(tool), "after": after["counts"].get(tool)}
-                for tool in sorted(set(before) | set(after["counts"]))}
+                for tool in sorted(set(before) | set(after["counts"]))} or None
     return {"impact": impact, "build_ok": build_ok, "lint": lint}

@@ -565,6 +565,14 @@ class Candidates(Base):
             self.assertEqual(index["candidates"][cid]["reasons"], ["candidate_id_invalid"])
         self.assertEqual(sorted(os.listdir(self.out)), ["base.jsonl", "index.json"])
 
+    def test_a_dotted_candidate_id_is_refused_and_the_candidate_beside_it_runs(self):
+        # tohum/29u:63-68: a ready candidate's id has no dot; the refusal is that candidate's alone
+        index = self.results({"a.b": GOOD, "1.2": GOOD, "a_b-C9": GOOD})
+        for cid in ("a.b", "1.2"):
+            self.assertEqual(index["candidates"][cid], {"verdict": "refused", "reasons": ["candidate_id_invalid"]})
+        self.assertNotEqual(index["candidates"]["a_b-C9"]["verdict"], "refused")
+        self.assertEqual(os.listdir(os.path.join(self.out, "c")), ["a_b-C9"])
+
 
 MERGE = "c" * 40
 AFFECTED = ["python", "pkg/affected.py"]

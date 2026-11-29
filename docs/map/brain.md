@@ -487,7 +487,7 @@ flowchart LR
   n94 --> n5
   n94 --> n17
   n94 --> n29
-  n94 --> n78
+  n94 --> n75
   n94 --> n92
   classDef live fill:#d8f0d8,stroke:#2e7d32
   classDef off fill:#eeeeee,stroke:#9e9e9e,color:#616161
@@ -572,10 +572,10 @@ flowchart LR
 | profile.unit_verify | profile/unit_verify.py | yes | yes | cli, policy.reads, profile.derive, runner.contained, runner.deps_npm, runner.lint_record | loop.decide, loop.job, profile.fit, runner.kos |  |
 | profile.yamlblock | profile/yamlblock.py | no |  |  | status.depmap | session_tool: a reader of the YAML of CI and container files (block and flow collections, scalars, anchors and merge keys), used by profile.ghactions for status.depmap (a session tool) only; run by tests 42 and 47 (tests/test_depmap.py, tests/test_profile_yamlblock.py) |
 | runner | runner/__init__.py | yes |  |  |  |  |
-| runner.candidate_rerun | runner/candidate_rerun.py | yes |  | cli, runner.organ_output | cases.build, loop.candidates, loop.decide, loop.job, runner.kos |  |
+| runner.candidate_rerun | runner/candidate_rerun.py | yes |  | cli, runner.organ_output | cases.build, loop.candidates, loop.decide, loop.job, runner.kos, target.write |  |
 | runner.contained | runner/contained.py | yes | yes | cli | profile.nx, profile.unit_verify, runner.kos, runner.organs |  |
 | runner.deps_npm | runner/deps_npm.py | yes | yes | cli, httpbody, policy.reads | loop.job, profile.fit, profile.unit_verify |  |
-| runner.kos | runner/kos.py | yes | yes | cli, gate.diffguard, gate.sentinel, profile.derive, profile.unit_verify, runner.candidate_rerun, runner.contained, runner.lint_record, runner.organ_output, runner.organs, runner.test_results | loop.candidates, loop.cek, loop.job, loop.pulled, loop.watch, target.write |  |
+| runner.kos | runner/kos.py | yes | yes | cli, gate.diffguard, gate.sentinel, profile.derive, profile.unit_verify, runner.candidate_rerun, runner.contained, runner.lint_record, runner.organ_output, runner.organs, runner.test_results | loop.candidates, loop.cek, loop.job, loop.pulled, loop.watch |  |
 | runner.lint_record | runner/lint_record.py | yes | yes | cli, profile.derive | loop.watch, profile.unit_verify, runner.kos, runner.test_results |  |
 | runner.organ_output | runner/organ_output.py | yes |  | cli | loop.job, runner.candidate_rerun, runner.kos |  |
 | runner.organs | runner/organs.py | yes |  | profile.derive, runner.contained | gate.allowlist, loop.cek, runner.kos |  |
@@ -591,4 +591,4 @@ flowchart LR
 | target.app_jwt | target/app_jwt.py | yes |  |  | loop.job |  |
 | target.branches | target/branches.py | yes |  |  | activate, drift.check, harness.pass_row, ledger.anchor, ledger.append, ledger.cycle, ledger.schema, loop.cagir, loop.cek, loop.decide, loop.job, loop.pulled, loop.state, loop.write_cycle, snapshot.make, status.block, target.land, target.write |  |
 | target.land | target/land.py | yes |  | gate.diffguard, gate.revert, ledger.append, profile.derive, target.branches, target.write | activate, harness.revert_drill, loop.drill, loop.job, loop.write_cycle |  |
-| target.write | target/write.py | yes | yes | cli, gate.secrets, httpbody, runner.kos, target.branches | activate, drift.check, harness.revert_drill, loop.job, loop.write_cycle, target.land |  |
+| target.write | target/write.py | yes | yes | cli, gate.secrets, httpbody, runner.candidate_rerun, target.branches | activate, drift.check, harness.revert_drill, loop.job, loop.write_cycle, target.land |  |

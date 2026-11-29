@@ -16,9 +16,10 @@ facts of a red (asama-0/01 D7, tohum/07, tohum/29j).
   ``runner.kos`` really writes in ``test_kos.Sentinel``);
 - ``facts``: the impact set is every id the runs report; ``build_ok`` is the one given; lint per tool in either side,
   tools in sorted order, a tool one side does not name ``None`` on that side (an empty ratchet base or base run
-  too; tohum/29j:67); ``None`` lint when the merge's cycle has no ratchet base or the base lint is unreadable;
+  too; tohum/29j:67); ``None`` lint when the merge's cycle has no ratchet base, the base lint is unreadable or neither side names a tool;
   ``gate.revert.assess`` then gives ``build_break``, ``test_regression``, ``lint_regression`` or ``unknown``
-  (``unknown`` whenever ``build_ok`` is ``None`` or a total is unread and no read tool rose).
+  (``build_break`` first, whatever is unread; ``unknown`` when ``build_ok`` is ``None``, and when it is true, a
+  total is unread and no read tool rose).
 """
 
 from __future__ import annotations
@@ -306,7 +307,7 @@ class Facts(unittest.TestCase):
         got = WT.facts(self.red(), ledger_with(cycle(M, {"eslint": 3})), dict(after, counts={}), True)
         self.assertEqual(got["lint"], {"eslint": {"before": 3, "after": None}})
         got = WT.facts(self.red(), ledger_with(cycle(M, {})), dict(after, counts={}), True)
-        self.assertEqual(got["lint"], {})
+        self.assertIsNone(got["lint"])  # an empty mapping is unread, and unread is null (tohum/29j:67, 78)
         self.assertEqual((R.assess([FAIL] * 4, got)["cause"], R.assess([PASS], got)["undecided"]), ("unknown", True))
 
     def test_lint_none_without_before_or_after(self):
