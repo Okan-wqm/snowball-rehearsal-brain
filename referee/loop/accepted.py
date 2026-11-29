@@ -34,7 +34,7 @@ https://token.actions.githubusercontent.com <dir>/result.json`` runs (``<repo>``
 ``run.id`` is absent, empty or not only digits (``local``) is still a state, it only cannot back an ``accept`` row
 (``gate.allowlist`` rule 12 makes the cycle unusable when the entry names an organ). A ``run`` whose ``attempt`` is
 absent or no such string is read the same way (this module's reading: the page's refusal names ``run.id`` alone,
-and a ``run`` of another form is not the one it describes); the attempt's value goes to no row.
+and says both are such strings); the attempt's value goes to no row, and no other key of ``run`` is read.
 Only bytes that passed the verifier are parsed.
 
 **The import** (``last_import``, the one reader of the file's last transfer row: D1 here and genesis in ``activate``;

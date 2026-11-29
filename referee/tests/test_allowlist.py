@@ -31,7 +31,7 @@ The wiring, from the entry request to the written row:
   ``brain/state`` commit under its signed root, after the cycle's own rows and before its cost rows; the next
   cycle's same entry writes none; an entry that names an organ without a run id writes nothing at all; without
   an entry there is no row.
-- the run id (``RunId``, tohum/26j (ii)): one rule, ``ledger.schema.run_id``, at every place a run id is read.
+- the run id (``RunId``, tohum/26j (ii)): one rule, ``ledger.schema.run_id``, at the places the class names.
 
 The run id's reading from the signed result is ``test_accepted``'s, the job's passing of it to ``çek``
 ``test_loop_cek``'s. Not proven here because it is not wired: D5 does not call ``reasons`` yet (the stage 0
@@ -665,8 +665,8 @@ class AcceptRows(TW.StateBase):
 
 
 class RunId(LK.Base):
-    """tohum/26j (ii): a run id is a string of decimal digits. One rule (``ledger.schema.run_id``) at every place
-    a run id is read: the signed result (``loop.accepted.open_state``), ``pulled``'s entry, the entry ``yaz``
+    """tohum/26j (ii): a run id is a string of decimal digits. One rule (``ledger.schema.run_id``) at each place
+    the signed result's run id is read: the signed result (``loop.accepted.open_state``), ``pulled``'s entry, the entry ``yaz``
     writes rows from (``gate.allowlist.rows``) and the ``accept`` row (``ledger.schema.ACCEPT``, ``listed``)."""
 
     GOOD = ("0", "7", RUN, "007")

@@ -44,8 +44,16 @@
    "old": "_IDS = S.list_of(S.text, unique=True)",
    "new": "_IDS = S.list_of(S.text)",
    "tests": [
-    "test_allowlist.Decision.test_a_package_of_another_shape_is_unusable",
-    "test_allowlist.Listed.test_an_accept_row_of_another_shape_lists_nothing"
+    "test_allowlist.Rows.test_unusable_input_gives_no_row_for_any_organ"
+   ]
+  },
+  {
+   "id": "package_ids_may_repeat",
+   "file": "gate/allowlist.py",
+   "old": "_ORGAN_IDS = S.list_of(S.organ_id, unique=True)",
+   "new": "_ORGAN_IDS = S.list_of(S.organ_id)",
+   "tests": [
+    "test_allowlist.Decision.test_a_package_of_another_shape_is_unusable"
    ]
   },
   {
@@ -64,7 +72,15 @@
    "old": "_IDS = S.list_of(S.text, unique=True)",
    "new": "_IDS = S.list_of(S.text, non_empty=True, unique=True)",
    "tests": [
-    "test_allowlist.Listed.test_only_accept_rows_are_read",
+    "test_allowlist.Rows.test_no_entry_and_an_entry_that_writes_nothing"
+   ]
+  },
+  {
+   "id": "package_ids_non_empty",
+   "file": "gate/allowlist.py",
+   "old": "_ORGAN_IDS = S.list_of(S.organ_id, unique=True)",
+   "new": "_ORGAN_IDS = S.list_of(S.organ_id, non_empty=True, unique=True)",
+   "tests": [
     "test_allowlist.Decision.test_a_package_that_names_no_organ_is_refused"
    ]
   },

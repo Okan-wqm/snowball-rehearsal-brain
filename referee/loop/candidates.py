@@ -28,7 +28,8 @@ lowercase hex strings (read by nothing: the gate hashes the definitions itself, 
 ``findings.write.proposal_reasons`` accepts. Anything else is ``Refused`` ``package_invalid``: that candidate's
 reject, no other candidate's and not the cycle's.
 
-**The finding.** No page gives the form of a package's ``finding`` (reports/seed-100); this brain's reading: it
+**The finding.** tohum/26q (1) gives the form of a package's ``finding`` (this brain's reading of
+reports/seed-100, adopted as built): it
 is the finding as an adapter proposes it (tohum/26's fields, ``findings.write``'s rule 5), the one the fix is
 for. From it, and from nothing the package says about itself:
 

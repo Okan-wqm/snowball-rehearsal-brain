@@ -124,8 +124,9 @@ def hex40(value: Any, where: str) -> list[str]:
 
 
 def run_id(value: Any, where: str) -> list[str]:
-    """tohum/26j (ii)'s run id, the one rule of that kind of value (``_one_run`` below, ``loop.accepted``,
-    ``loop.pulled``, ``gate.allowlist``): a string of one or more of the ten ASCII digits and nothing else."""
+    """tohum/26j (ii)'s run id, the one rule of the bootstrap result's run id (``_one_run`` below, ``loop.accepted``,
+    ``loop.pulled``, ``gate.allowlist``; the loop's own cycle id ``<run id>-<attempt>`` is ``loop.drill.CYCLE_ID``'s,
+    another value): a string of one or more of the ten ASCII digits and nothing else."""
     return [] if isinstance(value, str) and RUN_ID.match(value) else _bad(where, "not a run id")
 
 
