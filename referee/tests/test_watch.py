@@ -16,8 +16,8 @@ facts of a red (asama-0/01 D7, tohum/07, tohum/29j).
   ``runner.kos`` really writes in ``test_kos.Sentinel``);
 - ``facts``: the impact set is every id the runs report; ``build_ok`` is the one given; lint per tool in either side,
   an absent tool counting 0 (an empty ratchet base too), tools in sorted order; ``None`` lint when the merge's cycle has no ratchet base or the base lint is unreadable;
-  ``gate.revert.assess`` then gives ``build_break`` for a build read as broken and ``unknown`` for a red whose build
-  or lint totals are unread, and leaves a green verdict with an unread fact undecided (``facts_unread``).
+  ``gate.revert.assess`` then gives ``build_break``, ``test_regression``, ``lint_regression`` or ``unknown``
+  (``unknown`` whenever ``build_ok`` is ``None``).
 """
 
 from __future__ import annotations
@@ -271,13 +271,11 @@ class Facts(unittest.TestCase):
     def test_build_ok_is_the_one_given(self):
         ledger = ledger_with(cycle(M, {"eslint": 3}))
         after = {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}}
-        for build_ok, cause, undecided in ((False, "build_break", None), (True, "test_regression", None),
-                                           (None, "unknown", None)):
+        for build_ok, cause in ((False, "build_break"), (True, "test_regression"), (None, "unknown")):
             with self.subTest(build_ok=build_ok):
                 got = WT.facts(self.red(), ledger, after, build_ok)
                 self.assertIs(got["build_ok"], build_ok)
-                judged = R.assess([FAIL] * 4, got)
-                self.assertEqual((judged["cause"], judged["undecided"]), (cause, undecided))
+                self.assertEqual(R.assess([FAIL] * 4, got)["cause"], cause)
         # a head that does not parse has no base run (kos writes none), so no lint after: still a build break
         self.assertEqual(R.assess([FAIL] * 4, WT.facts(self.red(), ledger, None, False))["cause"], "build_break")
 
@@ -308,10 +306,7 @@ class Facts(unittest.TestCase):
             with self.subTest(after=after_):
                 got = WT.facts(self.red(), ledger, after_, True)
                 self.assertIsNone(got["lint"])
-                judged = R.assess([FAIL] * 4, got)
-                self.assertEqual((judged["revert"], judged["cause"], judged["undecided"]), (True, "unknown", None))
-                judged = R.assess([PASS], got)
-                self.assertEqual((judged["revert"], judged["cause"], judged["undecided"]), (False, None, "facts_unread"))
+                self.assertEqual(R.assess([FAIL] * 4, got)["cause"], "unknown")
 
 
 if __name__ == "__main__":

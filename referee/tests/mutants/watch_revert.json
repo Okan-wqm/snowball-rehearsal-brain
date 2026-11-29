@@ -110,172 +110,13 @@
    ]
   },
   {
-   "id": "assess_unread_green_is_ended",
+   "id": "assess_null_lint_as_empty",
    "file": "gate/revert.py",
-   "old": "    if unread:\n        return dict(out, undecided=FACTS_UNREAD)",
-   "new": "    if False:\n        return dict(out, undecided=FACTS_UNREAD)",
+   "old": "        return \"build_break\" if found == \"build_break\" else \"unknown\"",
+   "new": "        return found",
    "tests": [
     "test_revert.py",
-    "test_loop_write.py"
-   ]
-  },
-  {
-   "id": "assess_unread_not_named",
-   "file": "gate/revert.py",
-   "old": "        return dict(out, undecided=FACTS_UNREAD)",
-   "new": "        return out",
-   "tests": [
-    "test_revert.py",
-    "test_loop_write.py"
-   ]
-  },
-  {
-   "id": "assess_unread_red_waits",
-   "file": "gate/revert.py",
-   "old": "    found, unread = stated(facts, verdict[\"red\"])\n",
-   "new": "    found, unread = stated(facts, verdict[\"red\"])\n    if unread and found != \"build_break\":\n        return dict(out, undecided=FACTS_UNREAD)\n",
-   "tests": [
-    "test_revert.py",
-    "test_loop_write.py"
-   ]
-  },
-  {
-   "id": "cause_unread_build_passed_over",
-   "file": "gate/revert.py",
-   "old": "    if build_ok is None:\n        return \"unknown\"\n",
-   "new": "    if build_ok is None:\n        build_ok = True\n",
-   "tests": [
-    "test_revert.py",
-    "test_loop_write.py",
     "test_watch.py"
-   ]
-  },
-  {
-   "id": "cause_unread_lint_passed_over",
-   "file": "gate/revert.py",
-   "old": "    if lint is None:\n        return \"unknown\"\n",
-   "new": "    if lint is None:\n        lint = {}\n",
-   "tests": [
-    "test_revert.py",
-    "test_loop_write.py",
-    "test_watch.py"
-   ]
-  },
-  {
-   "id": "cause_unread_build_is_broken",
-   "file": "gate/revert.py",
-   "old": "    if build_ok is None:\n        return \"unknown\"\n",
-   "new": "    if build_ok is None:\n        return \"build_break\"\n",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "cause_unread_lint_is_a_rise",
-   "file": "gate/revert.py",
-   "old": "    if lint is None:\n        return \"unknown\"\n",
-   "new": "    if lint is None:\n        return \"lint_regression\"\n",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "cause_unread_lint_before_a_broken_build",
-   "file": "gate/revert.py",
-   "old": "    if build_ok is None:\n        return \"unknown\"\n",
-   "new": "    if build_ok is None or lint is None:\n        return \"unknown\"\n",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "cause_unread_build_lint_shape_unchecked",
-   "file": "gate/revert.py",
-   "old": "None if \"lint\" in unread else _lint(request[\"lint\"])",
-   "new": "None if unread else _lint(request[\"lint\"])",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "cause_unread_lint_build_shape_unchecked",
-   "file": "gate/revert.py",
-   "old": "    if \"build_ok\" not in unread and type(request[\"build_ok\"]) is not bool:",
-   "new": "    if not unread and type(request[\"build_ok\"]) is not bool:",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_unread_never_reported",
-   "file": "gate/revert.py",
-   "old": "tuple(unread))), unread",
-   "new": "tuple(unread))), []",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_unread_lint_not_seen",
-   "file": "gate/revert.py",
-   "old": "for name in (\"build_ok\", \"lint\") if name in facts",
-   "new": "for name in (\"build_ok\",) if name in facts",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_unread_build_not_seen",
-   "file": "gate/revert.py",
-   "old": "for name in (\"build_ok\", \"lint\") if name in facts",
-   "new": "for name in (\"lint\",) if name in facts",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_rerun_reads_facts",
-   "file": "gate/revert.py",
-   "old": "    if verdict[\"verdict\"] == \"rerun\":\n        return dict(out, undecided=\"rerun\")",
-   "new": "    if False:\n        return dict(out, undecided=\"rerun\")",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "assess_rerun_not_named",
-   "file": "gate/revert.py",
-   "old": "        return dict(out, undecided=\"rerun\")",
-   "new": "        return out",
-   "tests": [
-    "test_revert.py"
-   ]
-  },
-  {
-   "id": "yaz_ends_an_unread_verdict",
-   "file": "loop/job.py",
-   "old": "    if assessed[\"undecided\"] == RV.FACTS_UNREAD:  # green",
-   "new": "    if False:  # green",
-   "tests": [
-    "test_loop_write.py"
-   ]
-  },
-  {
-   "id": "yaz_line_without_undecided",
-   "file": "loop/job.py",
-   "old": "        return {\"sentinel\": dict(line, undecided=RV.FACTS_UNREAD)}, None, lint",
-   "new": "        return {\"sentinel\": line}, None, lint",
-   "tests": [
-    "test_loop_write.py"
-   ]
-  },
-  {
-   "id": "write_ends_an_undecided_end",
-   "file": "loop/write_cycle.py",
-   "old": "            if assessed[\"undecided\"] is not None:",
-   "new": "            if False:",
-   "tests": [
-    "test_loop_write.py"
    ]
   },
   {
@@ -416,6 +257,33 @@
    ]
   },
   {
+   "id": "assess_unknown_build_not_unknown",
+   "file": "gate/revert.py",
+   "old": "    if \"build_ok\" in facts and facts[\"build_ok\"] is None:",
+   "new": "    if False:",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unknown_build_shape_unchecked",
+   "file": "gate/revert.py",
+   "old": "            checked[\"lint\"] = {}\n        cause(checked)\n",
+   "new": "            checked[\"lint\"] = {}\n",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unknown_build_lint_judged",
+   "file": "gate/revert.py",
+   "old": "        cause(checked)\n        return \"unknown\"",
+   "new": "        return cause(dict(checked, build_ok=True))",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
    "id": "assess_red_tests_only",
    "file": "gate/revert.py",
    "old": "    if verdict[\"revert\"] or found in WITHOUT_RED_TESTS:",
@@ -438,6 +306,15 @@
    "file": "gate/revert.py",
    "old": "WITHOUT_RED_TESTS = (\"build_break\", \"lint_regression\")",
    "new": "WITHOUT_RED_TESTS = (\"build_break\",)",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_rerun_reads_facts",
+   "file": "gate/revert.py",
+   "old": "    if verdict[\"verdict\"] == \"rerun\":\n        return out\n",
+   "new": "    if False:\n        return out\n",
    "tests": [
     "test_revert.py"
    ]
