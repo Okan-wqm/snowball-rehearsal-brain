@@ -30,9 +30,12 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   has no ready candidates. ``candidates/<id>`` is walked whole (``loop.gitobj.walk``). A ``loop.gitobj`` reason
   of a brain read (the commit, the trees on the way, the walk) is listed as ``brain:<reason>``, e.g.
   ``brain:commit_unreadable``, ``brain:tree_submodule:<cid>/x``, so it is not taken for the target's.
-  ``candidate_invalid:<name>``: an entry of ``candidates/<id>`` whose name is not a candidate id
-  (``runner.kos.CANDIDATE_ID``), that is not a tree, or that does not hold exactly the three entries, each a file.
-  Every candidate directory is taken; none is skipped.
+  ``candidate_invalid:<name>``: an entry of ``candidates/<id>`` whose name ``runner.kos.CANDIDATE_ID`` does not
+  take, that is not a tree, or that does not hold exactly the three entries, each a file.
+  Every candidate directory is taken; none is skipped. ``runner.kos.CANDIDATE_ID`` is wider than a candidate id
+  (``runner.candidate_rerun.ID``, without a dot, which ``koş`` holds a ready candidate to). Against
+  tohum/29u:66-68, not built: a name of yet another form (``.hidden``, ``-x``) refuses the target's whole pull
+  here, where the page refuses that candidate alone, in ``koş`` (reports/seed-109's last note).
 - **Entry** (tohum/26j "İzin listesi, MF9": the entry trigger is data committed at the brain SHA the bootstrap
   referee accepted, the entry request ``{organ_ids}``). At ``brain_commit`` the request is the file
   ``accept.json`` of the brain's root, a JSON document ``gate.allowlist.request`` takes (exactly ``{organ_ids}``,
@@ -43,8 +46,8 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   choice: 26j names the request, no page where it is kept (reports/seed-087). Not judged here: ``brain_commit``
   as a SHA and ``run_id`` (``loop.pulled`` refuses an artifact whose entry has another form).
 - **Organs** (asama-1/05 step 1 and 2, asama-1/06 item 6: the organs ``koş`` may call are those of the brain SHA
-  the bootstrap referee accepted). At ``brain_commit``, an organ is a file ``organs/<oid>.json``, ``<oid>`` a
-  candidate id (``runner.kos.CANDIDATE_ID``), holding a JSON object of exactly ``entry`` and ``files``:
+  the bootstrap referee accepted). At ``brain_commit``, an organ is a file ``organs/<oid>.json``, ``<oid>``
+  read by ``runner.kos.CANDIDATE_ID`` (a dot may stand), holding a JSON object of exactly ``entry`` and ``files``:
   ``files`` a list of distinct paths, each a file entry of that commit reached through trees only
   (``loop.gitobj.lookup``, as ``units.json``); the organ's definition is ``{entry, files: {path: the blob's
   bytes}}`` and must be a ``runner.organs`` definition (its docstring's shape: the entry a non-empty list of
