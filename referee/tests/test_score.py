@@ -360,7 +360,8 @@ class RefLength(Base):
 
 
 class Composed(Base):
-    """``harness.score.params`` of a policy and ``cases.census.rules`` of a target kind as ``report``'s arguments
+    """``harness.score.params`` of a policy and ``cases.census.rules`` and ``units`` of a target kind as
+    ``report``'s arguments
     (no job composes them today: ``Live``)."""
 
     K3 = {"class_level": "K3", "property": "p"}
@@ -1027,6 +1028,16 @@ class Report(Base):
         for where, misplaced in ((["pkg"], ["r1"]), (["lib"], ["r1"]), (["pkg", "lib"], [])):
             out = self.report(self.full_hit(), [FULL[0], both, FULL[2]], enabled_in=units(no_var=where))
             self.assertEqual((out["hits"], out["misplaced_cases"]), (3, misplaced), where)
+        # the paths are the ones the hit rule reads: a case with none is placed nowhere, an entry that is no
+        # touched path is none
+        for touched, misplaced in (([], ["r1"]), (None, ["r1"]), ([{"path": "pkg/a.js"}], ["r1"]), ("pkg/a.js", ["r1"]),
+                                   (FULL[1]["touched_paths"] + [{"path": "lib/c.js"}, None], [])):
+            bare = dict(FULL[1], touched_paths=touched)
+            if touched is None:
+                del bare["touched_paths"]
+            for given in (None, units()):
+                out = self.report(self.full_hit(), [FULL[0], bare, FULL[2]], enabled_in=given)
+                self.assertEqual((out["hits"], out["misplaced_cases"]), (2 + (not misplaced), given and misplaced), touched)
         # a case of a rule outside the set has no units and is not named; a misplaced case that is missed is a miss
         beside = self.report(self.full_hit() + [finding("e", 5, rule="no-eval")], FULL + [case("c9", 5, rule="no-eval")],
                              enabled_in=units())

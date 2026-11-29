@@ -610,8 +610,8 @@
   {
    "id": "placed_by_one_touched_path",
    "file": "harness/score.py",
-   "old": "    return all(any(touched[\"path\"] == unit or",
-   "new": "    return any(any(touched[\"path\"] == unit or",
+   "old": "    return bool(paths) and all(any(path == unit or",
+   "new": "    return bool(paths) and any(any(path == unit or",
    "tests": [
     "test_score.Report"
    ]
@@ -619,8 +619,8 @@
   {
    "id": "placed_by_a_name_s_beginning",
    "file": "harness/score.py",
-   "old": "touched[\"path\"].startswith(unit + \"/\") for unit in units)",
-   "new": "touched[\"path\"].startswith(unit) for unit in units)",
+   "old": "path.startswith(unit + \"/\") for unit in units) for path in paths)",
+   "new": "path.startswith(unit) for unit in units) for path in paths)",
    "tests": [
     "test_score.Report"
    ]
@@ -628,8 +628,8 @@
   {
    "id": "placed_under_a_unit_only",
    "file": "harness/score.py",
-   "old": "touched[\"path\"] == unit or touched[\"path\"].startswith(unit + \"/\")",
-   "new": "touched[\"path\"].startswith(unit + \"/\")",
+   "old": "any(path == unit or path.startswith(unit + \"/\")",
+   "new": "any(path.startswith(unit + \"/\")",
    "tests": [
     "test_score.Report"
    ]
@@ -684,6 +684,24 @@
    "file": "harness/score.py",
    "old": "isinstance(unit, str) and unit for unit in units)",
    "new": "isinstance(unit, str) for unit in units)",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "a_case_of_no_path_placed",
+   "file": "harness/score.py",
+   "old": "    return bool(paths) and all(",
+   "new": "    return all(",
+   "tests": [
+    "test_score.Report"
+   ]
+  },
+  {
+   "id": "placed_reads_the_case_s_list_itself",
+   "file": "harness/score.py",
+   "old": "    paths = [touched[\"path\"] for touched in CB._touched(case)]",
+   "new": "    paths = [touched[\"path\"] for touched in case[\"touched_paths\"]]",
    "tests": [
     "test_score.Report"
    ]

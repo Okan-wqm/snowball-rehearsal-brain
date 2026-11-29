@@ -46,10 +46,12 @@ findings nor on that of the cases. Which of several largest sets is returned is 
 **The cases** are a list of objects with a ``case_id`` (strings, no two the same), a ``class_level`` and a
 ``group`` (strings), all of one ``class_level``; else ``Unusable`` (``cases_invalid``, ``case_invalid:<index>``,
 ``case_id_twice:<index>``, ``cases_mixed_class``). The cases are the referee's own product
-(``cases.build``); their other fields are read by the hit rule only.
+(``cases.build``); their other fields are read by the hit rule, and ``touched_paths`` by the census with
+``enabled_in`` too, through the hit rule's reader (``cases.build._touched``: an entry it cannot read is none).
 
-**The report** (``report(findings, cases, snapshot, read, alpha, window, meta, ref_max_lines, census)``) is
-``{report, hits, matched, missed_rules, uncased_rules, outside_rules, refused, counts, verdict_reason}``.
+**The report** (``report(findings, cases, snapshot, read, alpha, window, meta, ref_max_lines, census,
+enabled_in)``) is ``{report, hits, matched, missed_rules, uncased_rules, outside_rules, misplaced_cases,
+refused, counts, verdict_reason}``.
 
 ``findings`` is **the observation list of one run** (tohum/26q: a run is one hunter organ's run on one
 snapshot, and referee code writes its list: every observation in the organ's order, re-observations and
@@ -89,10 +91,10 @@ without them is read as an observation whatever else it holds. ``report`` holds 
   a rule's cases are asked for in the units the rule is enabled in; the caller's, ``cases.census.units`` gives
   a target kind's: a dict of exactly the set's pairs, each to a non-empty list, tuple, set or frozenset of
   unit paths, a path a non-empty string, else ``census_invalid``; so is one given without a set) a case of a
-  rule of the set is *placed* when every one of its ``touched_paths`` is a unit of its rule or lies under
-  one (``unit/...``), and only a placed case makes its rule cased or covered: a case that is not placed is
-  named in ``misplaced_cases`` and is a case everywhere else, as a case of a rule outside the set is.
-  Without ``enabled_in`` every case of a rule of the set is placed;
+  rule of the set is *placed* when it has a touched path the hit rule reads and every such path is a unit of
+  its rule or lies under one (``unit/...``), and only a placed case makes its rule cased or covered: a case
+  that is not placed is named in ``misplaced_cases`` and is a case everywhere else, as a case of a rule
+  outside the set is. Without ``enabled_in`` every case of a rule of the set is placed;
 - ``clean_findings``: with no case (the snapshot is a clean one: nothing was planted), the findings counted, each
   identity once and **every refused finding too** (13e: none is left out of the count); ``null`` with cases;
 - ``precision``, ``precision_lb``, ``unresolved``, ``cost_usd``, ``value_per_usd``: ``null`` (below);
@@ -301,9 +303,10 @@ def _units(enabled_in: Any, counted: "set[tuple[str, str]] | None") -> "dict[tup
 
 
 def _placed(case: dict, units: "frozenset[str]") -> bool:
-    """Whether every touched path of the case is one of ``units`` or lies under one."""
-    return all(any(touched["path"] == unit or touched["path"].startswith(unit + "/") for unit in units)
-               for touched in case["touched_paths"])
+    """Whether the case has a touched path the hit rule reads and every such path is one of ``units`` or lies
+    under one."""
+    paths = [touched["path"] for touched in CB._touched(case)]
+    return bool(paths) and all(any(path == unit or path.startswith(unit + "/") for unit in units) for path in paths)
 
 
 def match(accepted: list[dict], cases: list[dict], window: int | None = None) -> dict[str, int]:
