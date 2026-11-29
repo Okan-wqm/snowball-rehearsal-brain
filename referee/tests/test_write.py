@@ -516,6 +516,14 @@ class WriterLoop(unittest.TestCase):
         gh.merge_lag[second] = 1
         wr.merge(second, other)
         self.assertEqual(wr.merge_sends(), [{"pull": n, "sends": W.MERGE_SENDS}, {"pull": second, "sends": 2}])
+        late = W.Writer(REPO, gh, pause=pauses.append)  # a writer whose first send is the higher number's
+        third, third_sha = candidate(gh, late, cid="brain/c/3", tree="t3")
+        late.check(third_sha, GATE, "success")
+        late.merge(third, third_sha)
+        with self.assertRaises(W.ApiError):  # the first pull again: no longer mergeable on the moved base or merged
+            late.merge(n, sha)
+        self.assertGreater(third, n)
+        self.assertEqual([s["pull"] for s in late.merge_sends()], [third, n])
         answer = wr.transport
 
         def silent(method, path, body):

@@ -36,13 +36,13 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   the next candidate; a standing revert (tohum/07:66-80; cycle 10-1's revert ended on its merge, 405 to every
   send): a cycle whose sentinel of the same merge is green or flaky (a sentinel a file outside the tree turns)
   ends the merge and sends no request naming the revert's branch, commit or pull request, which stand, the pull
-  request open; the one revert row carries the cause of the cycle whose merge landed (``unknown`` decided first,
+  request open; the one revert row carries the cause of the cycle whose merge landed (``build_break`` decided first,
   ``test_regression`` after, the commit taken up keeping the first text); the line's ``merge_sends`` names every
   merge the cycle's writer sent with its count (a candidate's one, a revert's two after one 405, the
   ``MERGE_SENDS`` of a revert that never merged on the failed write's line, a hard stop's and the genesis cycle's,
   ``[]`` with no merge, no key on a refusal before a write) and ``written.revert.taken_up`` which of the commit
   and the pull request stood (both, the commit alone after its pull request was closed, neither), none of it in
-  a row; a sentinel file that is missing, changed or not its index's hash is refused before any
+  a row and no line holding a total over cycles (two cycles' lines add up to the revert's sends); a sentinel file that is missing, changed or not its index's hash is refused before any
   write; ``loop.write_cycle.write`` given an end whose runs do not give its verdict (a green claimed of failing runs,
   a red claimed of passing runs, runs that ask for a rerun, a flaky list that differs) or of another merge than the
   head writes nothing; ``target.land.revert`` of runs that are not red (green, too few, flaky) writes nothing;
@@ -1380,18 +1380,18 @@ class D7(Watching):
     def standing_revert(self, cause: str = "test_regression") -> tuple[str, int, dict]:
         """Cycle 10-1's revert of a red merge ends on its merge, 405 to every send (a failed write): its branch,
         commit and open pull request stand and no ``brain/state`` commit is made. The sentinel is
-        ``marked_sentinel``; with ``cause`` ``unknown`` cycle 10-1's ``yaz`` does not read the base's lint
-        (``loop.watch.base_lint`` answers ``None``, as for results with no base run). Returns ``(the merge, the
-        standing pull's number, cycle 10-1's line)``."""
+        ``marked_sentinel``; with ``cause`` ``build_break`` cycle 10-1's ``yaz`` reads the head as one that did not
+        build (``loop.watch.base_build`` replaced there to answer ``False``). Returns ``(the merge, the standing
+        pull's number, cycle 10-1's line)``."""
         self.mark = os.path.join(self.base, "sentinel-fails")
         write_tree(self.src, {"pkg/sentinel.py": marked_sentinel(self.mark)})
         first, heads = self.merged_then_watched(RED_AT_HEAD)
         merge_sha = first["merge"]["merge_sha"]
         pull = len(self.gh.pulls) + 1
         self.gh.merge_lag[pull] = W.MERGE_SENDS
-        unread = mock.patch.object(J.WT, "base_lint", lambda results: None)
+        broken = mock.patch.object(J.WT, "base_build", lambda results: False)
         with mock.patch.object(W.Writer.__init__, "__defaults__", ([].append,)), \
-                unread if cause == "unknown" else contextlib.nullcontext():
+                broken if cause == "build_break" else contextlib.nullcontext():
             out = self.run_yaz(GITHUB_RUN_ID="10")
         self.assertEqual((out["ok"], out["reason"], out["sentinel"]["cause"], out["written"]),
                          (False, "write_failed", cause, ["refs/heads/brain/revert/" + merge_sha]), out)
@@ -1437,29 +1437,31 @@ class D7(Watching):
                                  ([], []))
 
     def test_the_row_s_cause_is_the_decision_of_the_cycle_whose_merge_landed(self):
-        """tohum/07:72-73: cycle 10-1's ``gate.revert`` decision is ``unknown`` (``loop.watch.base_lint`` replaced
-        there to answer ``None``, its answer for results with no usable base run, so ``loop.watch.facts`` has no
-        lint) and its revert stands unmerged with that cause in the commit's message; cycle 11-1 reads the base
-        run and decides ``test_regression``. The one revert row is
+        """tohum/07:72-73: cycle 10-1's ``gate.revert`` decision is ``build_break`` (``loop.watch.base_build``
+        replaced there to answer ``False``; how a real head's build reads differently in two cycles is not
+        modelled) and its revert stands unmerged with that cause in the commit's message; cycle 11-1 reads the
+        head as built and decides ``test_regression``. The one revert row is
         cycle 11-1's with cycle 11-1's cause; the standing commit, taken up, keeps cycle 10-1's text."""
-        merge_sha, pull, failed = self.standing_revert("unknown")
+        merge_sha, pull, failed = self.standing_revert("build_break")
         standing = self.gh.refs["brain/revert/" + merge_sha]
-        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: unknown" % merge_sha)
+        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: build_break" % merge_sha)
         self.next_cycle({}, "11", units=SENTINEL_UNITS)
         out = self.run_yaz(GITHUB_RUN_ID="11")
         self.assertEqual((out["ok"], out["sentinel"]["cause"]), (True, "test_regression"), out)
         revert = out["written"]["revert"]
         self.assertEqual((revert["cause"], revert["commit"], revert["pull"]), ("test_regression", standing, pull))
-        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: unknown" % merge_sha)
+        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: build_break" % merge_sha)
         [row] = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "revert"]
         self.assertEqual((row["row_id"], row["cause"], row["payload"]),
                          ("11-1:revert", "test_regression",
                           {"merge_sha": merge_sha, "head_sha": self.gh.refs[B.INTEGRATION]}))
 
     def test_the_line_says_what_a_revert_took_up_and_how_often_each_merge_was_sent(self):
-        """tohum/07:76-77: how many sends a revert took is on the ``yaz`` job's line, not in the ledger. The cycle
-        whose revert's merge never landed names its ``MERGE_SENDS`` sends; the cycle that finishes it names its
-        one send and that it took the commit and the pull request up; the rows of that cycle name neither."""
+        """tohum/07:76-77: how many cycles or sends a revert took is not in the ledger. Each ``yaz`` job's line
+        holds its own part: the cycle whose revert's merge never landed names its ``MERGE_SENDS`` sends; the
+        cycle that finishes it names its one send and that it took the commit and the pull request up; the rows
+        of that cycle name neither. No line holds the total: the two lines, each naming the merge and the pull
+        request, add up to it."""
         merge_sha, pull, failed = self.standing_revert()
         self.assertEqual(failed["merge_sends"], [{"pull": pull, "sends": W.MERGE_SENDS}])
         self.next_cycle({}, "11", units=SENTINEL_UNITS)
@@ -1469,6 +1471,9 @@ class D7(Watching):
         added = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["row_id"].startswith("11-1:")]
         self.assertNotIn(b"taken_up", json.dumps(added).encode())
         self.assertNotIn(b"sends", json.dumps(added).encode())
+        lines = [line for line in (failed, out) if line["sentinel"]["merge_sha"] == merge_sha]
+        self.assertEqual((len(lines), sum(s["sends"] for line in lines for s in line["merge_sends"] if s["pull"] == pull)),
+                         (2, W.MERGE_SENDS + 1))
 
     def test_a_standing_revert_whose_pull_request_was_closed_is_named_on_the_line(self):
         """The standing commit is taken up and a new pull request opened (tohum/01b:78-79): ``taken_up`` says so."""

@@ -65,10 +65,19 @@
    ]
   },
   {
-   "id": "merge_sends_sorted_by_pull",
+   "id": "merge_sends_sorted_by_pull_downwards",
    "file": "target/write.py",
    "old": "for number, sends in counts.items()]",
    "new": "for number, sends in sorted(counts.items(), reverse=True)]",
+   "tests": [
+    "test_write.py"
+   ]
+  },
+  {
+   "id": "merge_sends_sorted_by_pull_upwards",
+   "file": "target/write.py",
+   "old": "for number, sends in counts.items()]",
+   "new": "for number, sends in sorted(counts.items())]",
    "tests": [
     "test_write.py"
    ]

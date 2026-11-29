@@ -297,13 +297,18 @@ refused tree is ``pulled_invalid``). Then:
   runs in one ``yaz`` job, is the job's: ``run`` keeps one list of the job's runs and every signer ``_signer``
   makes in the job counts in it (``loop.sign`` "The job's count"), so the ``sign_calls`` of a job's target lines
   hold at most ``loop.sign.RUNS`` entries between them; a signer passed in counts in its own list. The same
-  three lines (written, ``hard_stop``, ``write_failed``; the genesis cycle's two) carry ``merge_sends``
-  (tohum/07:76-77: how many sends a revert took is on this job's line, not in the ledger):
+  three lines (written, ``hard_stop``, ``write_failed``; the genesis cycle's two) carry ``merge_sends``, this
+  job's own part of what tohum/07:76-77 keeps out of the ledger (how many cycles or sends a revert took):
   ``target.write.Writer.merge_sends`` of the writer that wrote the cycle, ``[{pull, sends}]`` for every pull
   request whose merge it sent (a candidate's, a revert's, D8's plant's), ``[]`` when it sent none; a refusal before
   any write has no such key. A written cycle that reverted says in ``written.revert.taken_up`` (``{commit, pull}``)
-  which of the revert's commit and pull request it found standing from an earlier cycle and made none of. How
-  many cycles a revert took is on no one line: each cycle's line says its own sends and what it took up. Not on the line, stated: what a cycle
+  which of the revert's commit and pull request it found standing from an earlier cycle and made none of. No
+  line holds a total over cycles, neither the number of sends nor of cycles: nothing is kept between jobs (the
+  ledger is not to hold it) and no route of the writer reads a pull request's earlier attempts. The totals are
+  read by adding up the jobs' lines that name the merge (``sentinel.merge_sha``) and the revert's pull request
+  (shown for two cycles: five sends on a failed write's line and one on the finishing cycle's); a cycle of the
+  revert that ended before its merge was sent names the merge and no send, and a pull request opened anew
+  has another number (the lines then join by the merge alone). Not on the line, stated: what a cycle
   whose write failed took up (its line has ``written`` and ``merge_sends`` only), what a candidate's or a plant's
   landing took up (``target.land.pull_merge``), and anything about a standing revert in a cycle whose sentinel
   is green or flaky (it does not read it). On success the line
