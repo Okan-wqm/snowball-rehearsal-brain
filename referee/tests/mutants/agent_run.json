@@ -157,8 +157,8 @@
   {
    "id": "run_file_not_checked",
    "file": "tests/agent_run.py",
-   "old": "    check_run2(run, written=True)\n    return _append(pack",
-   "new": "    return _append(pack",
+   "old": "    check_run2(run, written=True)\n    check_shown(run[\"findings\"], root)\n    return _append(pack",
+   "new": "    check_shown(run[\"findings\"], root)\n    return _append(pack",
    "tests": [
     "test_agent_run.py"
    ]
@@ -589,8 +589,8 @@
   {
    "id": "amend_findings_not_checked",
    "file": "tests/agent_run.py",
-   "old": "    check_findings2(run[\"findings\"], written=True)\n    text = FORM2",
-   "new": "    text = FORM2",
+   "old": "    check_findings2(run[\"findings\"], written=True)\n    check_shown(run[\"findings\"], root)\n    text = FORM2",
+   "new": "    check_shown(run[\"findings\"], root)\n    text = FORM2",
    "tests": [
     "test_agent_run.py"
    ]

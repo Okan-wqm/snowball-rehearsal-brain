@@ -241,6 +241,28 @@ class Walk(unittest.TestCase):
             "tree_duplicate:dup", "tree_mode:malformed:1006x4", "tree_submodule:mod", "tree_link:odd",
             "tree_name:sub/..", "tree_unreadable:%s" % broken, "object_missing:%s" % ("c" * 40)]))
 
+    def test_the_children_of_one_tree(self):
+        """``children`` lists one tree's entries by name, kind and id and reads no entry's object."""
+        objects: dict = {}
+        blob = S.put(objects, "blob", b"x")
+        sub = S.tree(objects, [(b"100644", b"..", blob)])       # a tree ``walk`` refuses: not read here
+        entries = [(b"100755", b"a.b", blob), (b"40000", b"dir", sub), (b"40000", b"gone", "c" * 40),
+                   (b"120000", b"link", blob), (b"160000", b"mod", "d" * 40)]
+        root = S.tree(objects, entries)
+        del objects[blob], objects[sub]
+        self.assertEqual(G.children(objects.__getitem__, root),
+                         [("a.b", "file", blob), ("dir", "dir", sub), ("gone", "dir", "c" * 40), ("link", "link", blob),
+                          ("mod", "submodule", "d" * 40)])
+        bad = S.tree(objects, entries + [(b"100644", b".git", blob), (b"100644", b"\xfe", blob),
+                                         (b"100644", b"link", blob), (b"1006x4", b"odd", blob)])
+        with self.assertRaises(P.PulledError) as ctx:
+            G.children(objects.__getitem__, bad)
+        self.assertEqual(ctx.exception.reasons, sorted(["tree_name:.git", "tree_name:\ufffd", "tree_duplicate:link",
+                                                        "tree_mode:odd:1006x4"]))
+        with self.assertRaises(P.PulledError) as ctx:
+            G.children(objects.__getitem__, blob)
+        self.assertEqual(ctx.exception.reasons, ["object_missing:%s" % blob])
+
     def test_entries_need_their_own_type(self):
         objects: dict = {}
         blob = S.put(objects, "blob", b"x")

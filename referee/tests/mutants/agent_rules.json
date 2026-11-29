@@ -787,8 +787,8 @@
   {
    "id": "a_carried_finding_in_the_diff_does_not_refute",
    "file": "tests/agent_rules.py",
-   "old": "REFUTED if unstated or carried else HELD",
-   "new": "REFUTED if unstated else HELD",
+   "old": "REFUTED if unstated or carried or unshown else HELD",
+   "new": "REFUTED if unstated or unshown else HELD",
    "tests": [
     "test_agent_rules.py"
    ]

@@ -165,7 +165,7 @@ class Base(unittest.TestCase):
 
     def write_pulled(self, cands=None, units=None, tree_tar=None, policy=None, target=None, heads=None,
                      state=None, status=None, accepted=None, organs=None, snapshot=OWN_SNAPSHOT,
-                     mutations=None, accept=None) -> dict:
+                     mutations=None, accept=None, refused=None) -> dict:
         served = os.path.dirname(self.pulled)
         if not os.path.exists(os.path.join(served, P.SERVED)):
             os.makedirs(served, exist_ok=True)
@@ -179,7 +179,7 @@ class Base(unittest.TestCase):
                        cands if cands is not None else {}, HEADS if heads is None else heads,
                        state, status, accepted, organs,
                        snapshot_of(self.src, target or TARGET) if snapshot is OWN_SNAPSHOT else snapshot,
-                       mutations, accept)
+                       mutations, accept, refused)
 
     def write_pulled_as(self, tid: str, **kw) -> dict:
         """``write_pulled`` into ``in/pulled/<tid>`` with the target id ``tid`` (unless ``target`` is given); the
@@ -214,7 +214,7 @@ class Layout(Base):
         self.assertEqual(sorted(manifest["files"]), ["accept.json", "candidates/good/diff.patch",
                                                      "candidates/good/expect.json",
                                                      "candidates/good/finding.json", "mutations.json", "organs.json",
-                                                     "policy.json", "snapshot.json", "state/chain/root.jsonl", "state/heads.json",
+                                                     "policy.json", "refused.json", "snapshot.json", "state/chain/root.jsonl", "state/heads.json",
                                                      "state/ledger.jsonl", "tree.tar", "units.json"])
         with open(got.tree_tar, "rb") as fh:
             self.assertEqual(fh.read(), tar_of(self.src))
@@ -223,6 +223,66 @@ class Layout(Base):
         with open(os.path.join(self.pulled, "organs.json"), "rb") as fh:
             self.assertEqual(json.load(fh), {})
         self.assertEqual((got.accepted, got.organs), ({}, {}))
+
+    def test_the_refused_names_are_carried_as_given(self):
+        """``refused.json``: the names of the ready candidates whose name is no candidate id, always listed."""
+        self.write_pulled({"good": candidate(GOOD)})
+        self.assertEqual(P.read(self.pulled).refused, ())
+        with open(os.path.join(self.pulled, "refused.json"), "rb") as fh:
+            self.assertEqual(json.load(fh), [])
+        shutil.rmtree(self.pulled)
+        names = ["a.b", ".hidden", "-x", "x" * 129, "bad name\n"]
+        self.write_pulled({"good": candidate(GOOD)}, refused=names)
+        got = P.read(self.pulled)
+        self.assertEqual((got.refused, sorted(got.candidates)), (tuple(names), ["good"]))
+
+    BAD_REFUSED = (("no list", {"a.b": 1}), ("a name that is no string", [1]), ("an empty name", [""]),
+                   ("a name twice", ["a.b", "a.b"]), ("a candidate id", ["a.b", "good"]),
+                   ("the longest candidate id", ["x" * 128]))
+
+    def test_refused_names_of_another_form_are_not_written(self):
+        for name, doc in self.BAD_REFUSED:
+            with self.subTest(name):
+                with self.assertRaises(P.PulledError) as ctx:
+                    self.write_pulled(refused=doc)
+                self.assertEqual(ctx.exception.reasons, ["refused_invalid"])
+                self.assertFalse(os.path.lexists(self.pulled))
+
+    def test_refused_names_of_another_form_are_refused_at_the_read(self):
+        self.write_pulled(refused=["a.b"])
+        manifest = self.manifest()
+        for name, doc in self.BAD_REFUSED + (("not JSON", ...),):
+            with self.subTest(name):
+                data = b"[" if doc is ... else json.dumps(doc).encode()
+                with open(os.path.join(self.pulled, P.REFUSED), "wb") as fh:
+                    fh.write(data)
+                manifest["files"][P.REFUSED] = hashlib.sha256(data).hexdigest()
+                self.set_manifest(manifest)
+                self.assertEqual(self.reasons(), ["json_unreadable:refused.json" if doc is ... else "refused_invalid"])
+        del manifest["files"][P.REFUSED]            # refused.json is always listed
+        os.remove(os.path.join(self.pulled, P.REFUSED))
+        self.set_manifest(manifest)
+        self.assertEqual(self.reasons(), ["missing:refused.json"])
+
+    def test_a_candidate_s_files_stand_under_a_candidate_id_only(self):
+        """No file of a candidate whose name is no candidate id is in the layout: not written, and refused at the
+        read when listed."""
+        for cid in ("a.b", ".hidden", "-x", "x" * 129):
+            with self.subTest(cid):
+                with self.assertRaises(P.PulledError) as ctx:
+                    self.write_pulled({cid: candidate(GOOD)})
+                self.assertEqual(ctx.exception.reasons, ["path_not_in_layout:candidates/%s/%s" % (cid, f)
+                                                         for f in sorted(candidate(GOOD))])
+                self.assertFalse(os.path.lexists(self.pulled))
+        self.write_pulled({"good": candidate(GOOD)})
+        manifest = self.manifest()
+        os.makedirs(os.path.join(self.pulled, "candidates", "a.b"))
+        for f, data in candidate(GOOD).items():
+            with open(os.path.join(self.pulled, "candidates", "a.b", f), "wb") as fh:
+                fh.write(data)
+            manifest["files"]["candidates/a.b/" + f] = hashlib.sha256(data).hexdigest()
+        self.set_manifest(manifest)
+        self.assertEqual(self.reasons(), ["path_not_in_layout:candidates/a.b/%s" % f for f in sorted(candidate(GOOD))])
 
     def test_organs_are_carried_as_given(self):
         """The accepted set and each organ's entry and files come back as written, under the layout's paths; an

@@ -53,6 +53,13 @@ is the one the cycle started from: the id of the merge this cycle chooses is use
   candidate in ``unfinished_sentinels`` (its merge is written in D6 and its sentinel runs in the next cycle's D7),
   so it carries ``sentinel_pending``.
 
+**A ready candidate whose name is no candidate id** (tohum/29u:66-68; ``art.refused``, ``loop.pulled``'s
+``refused.json``: its directory's name, none of its files) is a reject with ``koş``'s reasons for that name
+alone (``kos:candidate_id_invalid``; ``kos:missing`` when the index has no entry for it), and
+``candidate_id_invalid`` itself when the index calls such a name verified. Nothing else is judged for it: it has
+no diff here. The reject is that candidate's alone; the candidates beside it are judged as above. No run-time
+candidate has such a name (``loop.candidates.ids``).
+
 **A run-time candidate** (P1 MF12, tohum/26j "Aday yolu", test 58; ``loop.candidates``), in every cycle but the
 genesis cycle (where none is read): each id of ``loop.candidates.ids`` is judged in the same order, among the
 ready ones.
@@ -121,6 +128,7 @@ from target import branches as B
 
 READY = {"organ_ids": []}   # a ready candidate's package: it is the output of no organ (tohum/26j MF9)
 TWICE = "candidate_id_twice"
+NO_ID = "candidate_id_invalid"
 USED = "candidate_id_used"  # the key of the used ids in the answer and on the target's line (tohum/26p:76-80)
 NOT_RERUN = object()    # a run-time candidate that does not reach the gate: no decision (tohum/26p (5))
 DECIDED = "finding_decided"
@@ -239,13 +247,16 @@ def decide(art: P.Pulled, recipe: Any, tree: str, results: str, control: Any,
     except (AL.Unusable, serial.Unusable) as exc:
         raise Unusable("decide: allowlist: %s" % cli.cause(exc)) from None
     runtime, registry = _runtime(art, tree, results, read, whole)
-    offered = sorted(set(art.candidates) | set(runtime))
+    offered = sorted(set(art.candidates) | set(art.refused) | set(runtime))
     for cid in offered:
         if cid in used:
             continue
         cand = runtime.get(cid)
         if cand is not None and cid in art.candidates:
             decisions[cid] = {"decision": "reject", "reasons": [TWICE]}
+            continue
+        if cid in art.refused:
+            decisions[cid] = {"decision": "reject", "reasons": sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}
             continue
         if cand is NOT_RERUN:
             continue

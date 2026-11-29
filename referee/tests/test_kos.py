@@ -573,6 +573,34 @@ class Candidates(Base):
         self.assertNotEqual(index["candidates"]["a_b-C9"]["verdict"], "refused")
         self.assertEqual(os.listdir(os.path.join(self.out, "c")), ["a_b-C9"])
 
+    def test_a_named_candidate_is_refused_by_its_name_and_the_candidate_beside_it_runs(self):
+        # a ready candidate that reaches kos by its name alone (loop.pulled's refused.json): no diff to read
+        names = ["a.b", ".hidden", "-x", "x" * 129, "bad name\n", "../x", ""]
+        docker = FakeDocker()
+        index = K.results(recipe(), self.tree, {"operating": operating()}, RED, {"ok": GOOD}, self.out,
+                          runner=docker, base=self.runs, named=names)
+        self.assertEqual(sorted(index["candidates"]), sorted(names + ["ok"]))
+        for name in names:
+            self.assertEqual(index["candidates"][name], {"verdict": "refused", "reasons": ["candidate_id_invalid"]})
+        self.assertNotEqual(index["candidates"]["ok"]["verdict"], "refused")
+        self.assertEqual(os.listdir(os.path.join(self.out, "c")), ["ok"])
+        with open(os.path.join(self.out, "index.json")) as fh:
+            self.assertEqual(json.load(fh)["candidates"], index["candidates"])
+        alone = FakeDocker()
+        shutil.rmtree(self.out)
+        K.results(recipe(), self.tree, {"operating": operating()}, RED, {"ok": GOOD}, self.out, runner=alone,
+                  base=self.runs)
+        self.assertEqual(len(docker.calls), len(alone.calls))   # nothing is run for a name
+
+    def test_what_is_named_is_no_candidate_id_and_no_key_of_the_candidates(self):
+        for name, cands, named in (("a candidate id", {}, ["a.b", "ok"]), ("a key of candidates", {"a.b": GOOD}, ["a.b"]),
+                                   ("no name", {}, [1]), ("no list", {}, "a.b")):
+            with self.subTest(name):
+                with self.assertRaisesRegex(K.KosError, "named must be names"):
+                    K.results(recipe(), self.tree, {"operating": operating()}, RED, cands, self.out,
+                              runner=FakeDocker(), base=self.runs, named=named)
+                self.assertFalse(os.path.exists(self.out))
+
 
 MERGE = "c" * 40
 AFFECTED = ["python", "pkg/affected.py"]

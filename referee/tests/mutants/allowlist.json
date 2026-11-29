@@ -418,8 +418,8 @@
   {
    "id": "pulled_accept_not_required",
    "file": "loop/pulled.py",
-   "old": "TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT) + STATE_FILES",
-   "new": "TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS) + STATE_FILES",
+   "old": "TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT, REFUSED) + STATE_FILES",
+   "new": "TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, REFUSED) + STATE_FILES",
    "tests": [
     "test_allowlist.Carried.test_none_is_written_as_no_entry_and_the_file_is_required"
    ]

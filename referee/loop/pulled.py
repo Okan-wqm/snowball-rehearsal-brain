@@ -29,6 +29,8 @@ another job's output only by artifact and hash; the workflow's download checks t
     snapshot.json               the ``snapshot.make`` document of the tree's clean snapshot ("Snapshot" below)
     mutations.json              {mutation id: mutation}: ``cases.build``'s proposal ("Mutations" below)
     accept.json                 the organ entry of the accepted SHA, or ``null`` ("Entry" below)
+    refused.json                [name, ...]: the candidate directories whose name is no candidate id
+                                  ("Refused names" below)
 
 **Organs** (asama-1/05 step 2, asama-1/13 P1 row 1: ``koş`` calls only accepted organs, through
 ``runner.organs``). ``organs.json`` is what ``çek`` found accepted: the ``runner.organs`` hash of each organ
@@ -70,7 +72,17 @@ without its directory, a link included; ``unlisted:<name>`` for any other entry)
 one ``<id>/`` per served target the same way (``out/deps/<id>/``, ``out/results/<id>/``, ``out/response/<id>/``).
 
 ``target`` is the ``targets[]`` entry of ``setup/summary.json`` for this target, as read (an object with a string
-``id``; its lists are checked by ``profile.derive`` where they are used). ``<cid>`` is ``runner.kos``'s candidate id.
+``id``; its lists are checked by ``profile.derive`` where they are used). ``<cid>`` is a candidate id,
+``runner.candidate_rerun.ID`` (without a dot, tohum/29u:63-68): a candidate under another name is no path of
+the layout.
+
+**Refused names** (tohum/29u:66-68: a ready candidate whose ``<cid>`` has another form is refused in ``koş``
+with ``candidate_id_invalid``, that candidate alone). ``refused.json`` is always listed: the list of the names
+of ``candidates/<target>/``'s directories that are no candidate id, as ``çek`` read them; no file of such a
+directory is carried, so its name is all the later jobs have of it (``Pulled.refused``; ``koş`` gives each its
+entry of the index and ``yaz`` its reject). It must be a list of distinct non-empty strings, none a candidate
+id, else ``refused_invalid`` (``write`` refuses it the same way). A name is carried as JSON text and is never a
+path of the artifact.
 ``state/`` is what the jobs after D1 know of the cycle's state: the ledger the stage brake sums (D4) and that D6
 extends, the ``status.md`` whose block D6 regenerates, the heads D6 writes on and D7 watches; a job reads it here,
 never from the target.
@@ -85,11 +97,11 @@ combination is ``heads_invalid`` (``write`` refuses it the same way). Every othe
 regular file holding a JSON object with exactly those three keys (``manifest_unreadable``), the schema
 (``schema_unknown``), the target (``target_invalid``); ``files`` maps each path to 64 lowercase hex
 (``files_invalid``); every path is one of the layout's (``path_not_in_layout:<path>``); ``tree.tar``,
-``units.json``, ``policy.json``, ``organs.json``, ``snapshot.json``, ``mutations.json``, ``accept.json`` and the ``state/`` files but ``state/status.md`` are listed (``missing:<path>``) and every listed candidate has its three files
+``units.json``, ``policy.json``, ``organs.json``, ``snapshot.json``, ``mutations.json``, ``accept.json``, ``refused.json`` and the ``state/`` files but ``state/status.md`` are listed (``missing:<path>``) and every listed candidate has its three files
 (``candidate_incomplete:<cid>``) and every listed organ its ``entry.json`` (``organ_incomplete:<oid>``); every listed file is a regular file, no symlink on its way, with the listed
 sha256 (``file_missing:<path>``, ``hash_mismatch:<path>``); no other file or directory is in the artifact
-(``unlisted:<path>``). ``units.json``, ``policy.json``, ``organs.json``, ``snapshot.json``, ``mutations.json``, ``accept.json``, ``state/heads.json`` and every ``entry.json`` must be JSON
-(``json_unreadable:<path>``), ``mutations.json`` an object (``mutations_invalid``), ``accept.json`` an entry or ``null`` (``accept_invalid``), and ``state/heads.json`` an object of exactly ``brain/state`` and ``brain/integration``, each 40 lowercase hex,
+(``unlisted:<path>``). ``units.json``, ``policy.json``, ``organs.json``, ``snapshot.json``, ``mutations.json``, ``accept.json``, ``refused.json``, ``state/heads.json`` and every ``entry.json`` must be JSON
+(``json_unreadable:<path>``), ``mutations.json`` an object (``mutations_invalid``), ``accept.json`` an entry or ``null`` (``accept_invalid``), ``refused.json`` a list of names (``refused_invalid``), and ``state/heads.json`` an object of exactly ``brain/state`` and ``brain/integration``, each 40 lowercase hex,
 ``brain/state`` ``null`` only in the genesis cycle's form above (``heads_invalid``). The chained files are not judged here: their reader verifies what it uses (the stage brake's
 ``llm_call.CostBook`` verifies the ledger as a chain).
 
@@ -117,6 +129,7 @@ from typing import Any, NamedTuple
 
 import cli
 from profile import derive as D
+from runner import candidate_rerun as CR
 from runner import kos as K
 from target import branches as B
 
@@ -142,7 +155,8 @@ ACCEPTED = "organs.json"
 SNAPSHOT = "snapshot.json"
 MUTATIONS = "mutations.json"
 ACCEPT = "accept.json"
-TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT) + STATE_FILES   # always listed
+REFUSED = "refused.json"
+TOP = (TREE, UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT, REFUSED) + STATE_FILES   # always listed
 LAYOUT = TOP + (STATUS,) + REGISTER_FILES + (CASES,)   # each of these listed when the head has the file
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 CANDIDATES = "candidates"
@@ -179,6 +193,7 @@ class Pulled(NamedTuple):
     snapshot: Any                           # snapshot.json parsed: the snapshot.make document
     mutations: dict                         # mutations.json parsed: {mutation id: mutation} (cases.build)
     accept: dict | None = None              # accept.json parsed: {brain_sha, run_id, organ_ids}, None for no entry
+    refused: tuple[str, ...] = ()           # refused.json: the names of candidate directories that are no candidate id
 
 
 def _sha(data: bytes) -> str:
@@ -197,6 +212,12 @@ def _accept_valid(doc: Any) -> bool:
         and isinstance(ids, list) and all(isinstance(i, str) and i for i in ids) and len(set(ids)) == len(ids)
 
 
+def _refused_valid(doc: Any) -> bool:
+    """Whether ``doc`` is ``refused.json``'s (see "Refused names")."""
+    return isinstance(doc, list) and all(isinstance(n, str) and n and not CR.ID.fullmatch(n) for n in doc) \
+        and len(set(doc)) == len(doc)
+
+
 def _dump(obj: Any) -> bytes:
     return (json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
@@ -204,7 +225,7 @@ def _dump(obj: Any) -> bytes:
 def _candidate_of(path: str) -> str | None:
     """The cid of a candidate file's path in the layout, else None."""
     parts = path.split("/")
-    if len(parts) == 3 and parts[0] == CANDIDATES and K.CANDIDATE_ID.fullmatch(parts[1]) \
+    if len(parts) == 3 and parts[0] == CANDIDATES and CR.ID.fullmatch(parts[1]) \
             and parts[2] in CANDIDATE_FILES:
         return parts[1]
     return None
@@ -231,7 +252,7 @@ def _in_layout(path: str) -> bool:
 def write(out: str, target: dict, tree_tar: bytes, units: bytes, policy: bytes,
           candidates: dict[str, dict[str, bytes]], heads: dict[str, str], state: dict[str, bytes],
           status: bytes | None, accepted: Any = None, organs: dict[str, dict] | None = None,
-          snapshot: Any = None, mutations: Any = None, accept: Any = None) -> dict:
+          snapshot: Any = None, mutations: Any = None, accept: Any = None, refused: Any = None) -> dict:
     """Write the layout into ``out`` (which must not exist); returns the manifest. ``state`` maps each path of
     ``STATE_CHAINS``, and any of ``STATE_CARRIED`` (the registers and the dev case set: the ones the head has), to its bytes; ``status`` is ``status.md``'s bytes or ``None`` (not written); ``accepted`` is
     ``organs.json``'s document (``None``: ``{}``) and ``organs`` maps each carried organ's id to ``{entry, files:
@@ -240,7 +261,8 @@ def write(out: str, target: dict, tree_tar: bytes, units: bytes, policy: bytes,
     ``snapshot.json``'s document, written as given (one json cannot write is ``snapshot_invalid``); ``mutations``
     is ``mutations.json``'s object (``None``: ``{}``; anything else that is no object json can write is
     ``mutations_invalid``); ``accept`` is ``accept.json``'s document (``None``: no entry; anything that is not
-    an entry is ``accept_invalid``)."""
+    an entry is ``accept_invalid``); ``refused`` is ``refused.json``'s list (``None``: none; anything that is not
+    such a list is ``refused_invalid``)."""
     if not set(B.STATE_CHAINS) <= set(state) <= set(B.STATE_CHAINS + B.STATE_CARRIED) \
             or not all(isinstance(d, bytes) for d in state.values()) \
             or not (status is None or isinstance(status, bytes)):
@@ -269,6 +291,10 @@ def write(out: str, target: dict, tree_tar: bytes, units: bytes, policy: bytes,
     if not _accept_valid(accept):
         raise PulledError(["accept_invalid"])
     files[ACCEPT] = _dump(accept)
+    refused = [] if refused is None else refused
+    if not _refused_valid(refused):
+        raise PulledError(["refused_invalid"])
+    files[REFUSED] = _dump(refused)
     try:
         files[ACCEPTED] = _dump({} if accepted is None else accepted)
         for oid, organ in (organs or {}).items():
@@ -410,7 +436,7 @@ def read(root: str) -> Pulled:
     reasons += ["unlisted:%s" % p for p in sorted(_present(root)) if p != MANIFEST and p not in files]
     parsed = {}
     contents.update({"%s/%s/%s" % (ORGANS, o, ORGAN_ENTRY): d for o, d in entries.items()})
-    for path in (UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT, HEADS) + tuple("%s/%s/%s" % (ORGANS, o, ORGAN_ENTRY) for o in sorted(entries)):
+    for path in (UNITS, POLICY, ACCEPTED, SNAPSHOT, MUTATIONS, ACCEPT, REFUSED, HEADS) + tuple("%s/%s/%s" % (ORGANS, o, ORGAN_ENTRY) for o in sorted(entries)):
         if path in contents:
             try:
                 parsed[path] = cli.loads(contents[path].decode("utf-8"))
@@ -424,13 +450,15 @@ def read(root: str) -> Pulled:
         reasons.append("mutations_invalid")
     if ACCEPT in parsed and not _accept_valid(parsed[ACCEPT]):
         reasons.append("accept_invalid")
+    if REFUSED in parsed and not _refused_valid(parsed[REFUSED]):
+        reasons.append("refused_invalid")
     if reasons:
         raise PulledError(reasons)
     organs = {o: {"entry": parsed["%s/%s/%s" % (ORGANS, o, ORGAN_ENTRY)], "files": organ_files.get(o, {})}
               for o in listed_oids}
     return Pulled(target, parsed[UNITS], parsed[POLICY], os.path.join(root, TREE), candidates, parsed[HEADS], state,
                   contents[POLICY], contents.get(STATUS), parsed[ACCEPTED], organs, parsed[SNAPSHOT], parsed[MUTATIONS],
-                  parsed[ACCEPT])
+                  parsed[ACCEPT], tuple(parsed[REFUSED]))
 
 
 def extract_tree(tar_path: str, dest: str) -> None:

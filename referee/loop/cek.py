@@ -30,12 +30,19 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   has no ready candidates. ``candidates/<id>`` is walked whole (``loop.gitobj.walk``). A ``loop.gitobj`` reason
   of a brain read (the commit, the trees on the way, the walk) is listed as ``brain:<reason>``, e.g.
   ``brain:commit_unreadable``, ``brain:tree_submodule:<cid>/x``, so it is not taken for the target's.
-  ``candidate_invalid:<name>``: an entry of ``candidates/<id>`` whose name ``runner.kos.CANDIDATE_ID`` does not
-  take, that is not a tree, or that does not hold exactly the three entries, each a file.
-  Every candidate directory is taken; none is skipped. ``runner.kos.CANDIDATE_ID`` is wider than a candidate id
-  (``runner.candidate_rerun.ID``, without a dot, which ``koş`` holds a ready candidate to). Against
-  tohum/29u:66-68, not built: a name of yet another form (``.hidden``, ``-x``) refuses the target's whole pull
-  here, where the page refuses that candidate alone, in ``koş`` (reports/seed-109's last note).
+  The entries of ``candidates/<id>`` are read from its one tree object (``loop.gitobj.children``), then:
+  a directory whose name is a candidate id (``runner.candidate_rerun.ID``, without a dot) is walked whole and
+  is a candidate when it holds exactly the three entries, each a file, else ``candidate_invalid:<name>``;
+  a directory whose name is no candidate id (``a.b``, ``.hidden``, ``-x``, a name of 129 characters) is
+  carried by its name alone, in ``pulled``'s ``refused.json``: nothing under it is read, so nothing under it
+  can refuse the pull, and ``koş`` refuses that candidate alone with ``candidate_id_invalid`` while the
+  candidates beside it run (tohum/29u:66-68); an entry that is no directory (a file, a link) is
+  ``candidate_invalid:<name>`` whatever its name, and a gitlink ``brain:tree_submodule:<name>``: the page
+  speaks of a candidate's directory, and a stray entry beside them still refuses the target's pull, which is
+  this module's choice. Every entry is taken; none is skipped. Not reached, stated: a name the tree reader
+  itself refuses (not UTF-8, ``.git`` in any case, a duplicate: ``brain:tree_name``, ``brain:tree_duplicate``)
+  refuses the whole pull, since such a name cannot be carried as text; and a name's length has no bound here
+  but git's and the artifact's.
 - **Entry** (tohum/26j "İzin listesi, MF9": the entry trigger is data committed at the brain SHA the bootstrap
   referee accepted, the entry request ``{organ_ids}``). At ``brain_commit`` the request is the file
   ``accept.json`` of the brain's root, a JSON document ``gate.allowlist.request`` takes (exactly ``{organ_ids}``,
@@ -116,6 +123,7 @@ from gate import allowlist as AL
 from harness import params as HP
 from loop import gitobj as G
 from loop import pulled as P
+from runner import candidate_rerun as CR
 from runner import kos as K
 from profile import derive as D
 from runner import organs as O
@@ -167,25 +175,39 @@ def targets(summary: bytes) -> tuple[list[dict], list[str]]:
     return ([], reasons) if reasons else (entries, [])
 
 
-def _candidates(brain: G.Source, commit: str, target_id: str) -> tuple[dict[str, dict[str, bytes]], list[str]]:
+def _candidates(brain: G.Source, commit: str,
+                target_id: str) -> tuple[dict[str, dict[str, bytes]], list[str], list[str]]:
+    """``(the candidates, the names carried alone, the reasons)`` of ``candidates/<target_id>`` (see the module)."""
     for path in ("candidates", "candidates/%s" % target_id):
         found = G.lookup(brain, commit, path)
         if found is None:
-            return {}, []
+            return {}, [], []
         if found[0] != "dir":
-            return {}, ["candidates_not_directory"]
-    entries = G.walk(brain, found[1])
-    top = sorted({e.path.split("/", 1)[0] for e in entries})
+            return {}, [], ["candidates_not_directory"]
     out: dict[str, dict[str, bytes]] = {}
-    reasons = []
-    for name in top:
-        kinds = {e.path: e.kind for e in entries if e.path == name or e.path.startswith(name + "/")}
-        want = {name: "dir", **{"%s/%s" % (name, f): "file" for f in P.CANDIDATE_FILES}}
-        if K.CANDIDATE_ID.fullmatch(name) and kinds == want:
-            out[name] = {f: e.data for e in entries for f in P.CANDIDATE_FILES if e.path == "%s/%s" % (name, f)}
-        else:
+    refused: list[str] = []
+    reasons: list[str] = []
+    broken: list[str] = []
+    for name, kind, sha in sorted(G.children(brain, found[1])):
+        if kind == "submodule":
+            broken.append("tree_submodule:%s" % name)
+        elif kind != "dir":
             reasons.append("candidate_invalid:%s" % name)
-    return out, reasons
+        elif not CR.ID.fullmatch(name):
+            refused.append(name)
+        else:
+            try:
+                under = G.walk(brain, sha, name + "/")
+            except P.PulledError as exc:
+                broken += exc.reasons
+                continue
+            if {e.path: e.kind for e in under} == {"%s/%s" % (name, f): "file" for f in P.CANDIDATE_FILES}:
+                out[name] = {e.path.split("/", 1)[1]: e.data for e in under}
+            else:
+                reasons.append("candidate_invalid:%s" % name)
+    if broken:
+        raise P.PulledError(sorted(set(broken)))
+    return out, refused, reasons
 
 
 ORGANS = "organs"
@@ -302,7 +324,7 @@ def assemble(brain: G.Source, brain_commit: str, summary: bytes, policy: bytes, 
     except P.PulledError as exc:
         reasons += ["brain:%s" % r for r in exc.reasons]
     try:
-        candidates, bad = _candidates(brain, brain_commit, target_id)
+        candidates, named, bad = _candidates(brain, brain_commit, target_id)
         reasons += bad
     except P.PulledError as exc:
         reasons += ["brain:%s" % r for r in exc.reasons]
@@ -333,7 +355,7 @@ def assemble(brain: G.Source, brain_commit: str, summary: bytes, policy: bytes, 
         raise P.PulledError(list(dict.fromkeys(reasons)))
     manifest = P.write(out, target, tree, units, policy, candidates, {B.STATE: state_head, B.INTEGRATION: commit},
                        state, status, {oid: O.definition_sha256(d) for oid, d in organs.items()}, organs, snapshot,
-                       mutations, {"brain_sha": brain_commit, "run_id": run_id, "organ_ids": entering})
+                       mutations, {"brain_sha": brain_commit, "run_id": run_id, "organ_ids": entering}, named)
     try:
         P.read(out)
     except P.PulledError:

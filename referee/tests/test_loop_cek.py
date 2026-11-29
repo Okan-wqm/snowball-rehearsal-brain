@@ -278,8 +278,10 @@ class Brain(unittest.TestCase):
         cases.append(("a file missing", "good"))
         self.brain[root + "loose.patch"] = b"x"
         cases.append(("a file in candidates/<id>", "loose.patch"))
-        self.brain.update({root + ".hidden/" + f: data for f, data in breaks.items()})
-        cases.append(("not a candidate id", ".hidden"))
+        self.brain[root + ".keep"] = b""
+        cases.append(("a file whose name is no candidate id", ".keep"))
+        self.brain[root + "a.link"] = ("120000", b"breaks")
+        cases.append(("a link whose name is no candidate id", "a.link"))
         self.brain[root + "linked"] = ("120000", b"breaks")
         cases.append(("a linked candidate", "linked"))
         self.brain.update({root + "filelink/" + f: data for f, data in breaks.items()})
@@ -292,6 +294,58 @@ class Brain(unittest.TestCase):
         self.brain[root + "extra/notes.md"] = b"x"
         cases.append(("a fourth file", "extra"))
         self.assertEqual(self.refused(), sorted("candidate_invalid:%s" % name for _, name in cases))
+
+    NO_ID = (".hidden", "-x", "_x", "a.b", "1.2", "x" * 129, "bad name", "good\n", "caf\u00e9")
+
+    def test_a_directory_whose_name_is_no_candidate_id_is_carried_by_its_name_alone(self):
+        """tohum/29u:66-68: such a ready candidate is refused in ``koş``, that candidate alone, so ``çek`` hands on
+        its name and the candidates beside it."""
+        root = "candidates/t1/"
+        breaks = {f: self.brain[root + "breaks/" + f] for f in P.CANDIDATE_FILES}
+        for name in self.NO_ID:
+            self.brain.update({root + name + "/" + f: data for f, data in breaks.items()})
+        self.brain[root + "x" * 128 + "/x"] = b""     # the longest candidate id: judged as a candidate
+        self.assertEqual(self.refused(), ["candidate_invalid:" + "x" * 128])
+        self.brain.update({root + "x" * 128 + "/" + f: data for f, data in breaks.items()})
+        del self.brain[root + "x" * 128 + "/x"]
+        self.assemble()
+        got = P.read(self.out)
+        self.assertEqual(sorted(got.candidates), ["breaks", "good", "x" * 128])
+        self.assertEqual(got.candidates["x" * 128], breaks)
+        self.assertEqual(got.refused, tuple(sorted(self.NO_ID)))
+        with open(os.path.join(self.out, P.MANIFEST), "rb") as fh:
+            listed = json.load(fh)["files"]
+        self.assertEqual(sorted({p.split("/")[1] for p in listed if p.startswith("candidates/")}),
+                         ["breaks", "good", "x" * 128])
+
+    def test_nothing_under_such_a_directory_is_read(self):
+        root = "candidates/t1/"
+        # what refuses a candidate (an entry too many, none at all) and what refuses the walk (a gitlink, a mode
+        # that is none, a name git refuses) refuse nothing under a name that is no candidate id
+        self.brain[root + "a.b/notes.md"] = b"x"
+        self.brain[root + ".hidden/sub"] = ("160000", b"x")
+        self.brain[root + "-x/deep/odd"] = ("1x", b"x")
+        self.brain[root + "_x/.GIT/x"] = b"x"
+        self.assemble()
+        self.assertEqual(P.read(self.out).refused, ("-x", ".hidden", "_x", "a.b"))
+        self.assertEqual(sorted(P.read(self.out).candidates), ["breaks", "good"])
+        shutil.rmtree(self.out)
+        # the same under a candidate id is that directory's reason, as before
+        self.brain[root + "good/sub"] = ("160000", b"x")
+        self.assertEqual(self.refused(), ["brain:tree_submodule:good/sub"])
+
+    def test_an_entry_of_candidates_the_tree_reader_refuses_refuses_the_pull(self):
+        root = "candidates/t1/"
+        for name, change, reason in (
+                ("a gitlink", {root + "a.b": ("160000", b"x")}, "brain:tree_submodule:a.b"),
+                ("a gitlink named as a candidate", {root + "sub": ("160000", b"x")}, "brain:tree_submodule:sub"),
+                ("a mode that is none", {root + "a.b": ("1x", b"x")}, "brain:tree_mode:a.b:1x"),
+                ("a name git refuses", {root + ".GIT/x": b"x"}, "brain:tree_name:.GIT")):
+            with self.subTest(name):
+                kept = dict(self.brain)
+                self.brain.update(change)
+                self.assertEqual(self.refused(), [reason])
+                self.brain = kept
 
     def test_candidates_must_be_trees(self):
         cands = {p: v for p, v in self.brain.items() if p.startswith("candidates/")}
@@ -732,7 +786,7 @@ class CekJob(unittest.TestCase):
                                             "refs/heads/brain/integration"])
         self.assertEqual(line["heads"], {"brain/state": self.state_head, "brain/integration": self.target_commit})
         self.assertEqual(line["assembled"], {"target": "t1", "commit": self.target_commit, "candidates": ["good"],
-                                             "organs": [], "snapshot_id": self.snapshot_id,
+                                             "organs": [], "refused": [], "snapshot_id": self.snapshot_id,
                                              "mutations": MUTATION_IDS})
         # the artifact assembled in the job's work directory is moved, not copied, to out/pulled/t1, next to
         # served.json naming it, and loop.pulled reads it there: the target's tree at brain/integration's head, the
@@ -1381,6 +1435,7 @@ class CekJob(unittest.TestCase):
                                                     "target"])
                     self.assertEqual(line["assembled"], {"target": line["target"], "commit": self.target_commit,
                                                          "candidates": cands[line["target"]], "organs": [],
+                                                         "refused": [],
                                                          "snapshot_id": self.snapshot_id,
                                                          "mutations": MUTATION_IDS})
                 # served.json lists them in that order, each in its own directory, read by loop.pulled as its own
@@ -1632,13 +1687,25 @@ class CekJob(unittest.TestCase):
                 self.assertEqual(out, want)
                 self.assertEqual(self.served(), ["t1", "t2"])
 
+    def test_a_candidate_directory_whose_name_is_no_candidate_id_is_named_on_the_line_and_the_job_goes_on(self):
+        brain = dict(self.BRAIN)
+        brain["candidates/t1/a.b/notes.md"] = b"x"
+        brain["candidates/t1/.hidden/diff.patch"] = b"x"
+        self.BRAIN = brain
+        out, _, _ = self.run_cek()
+        self.assertTrue(out["ok"], out)
+        [line] = out["targets"]
+        self.assertEqual((line["assembled"]["candidates"], line["assembled"]["refused"]), (["good"], [".hidden", "a.b"]))
+        got = P.read(os.path.join(self.temp, "out", "pulled", "t1"))
+        self.assertEqual((sorted(got.candidates), got.refused), (["good"], (".hidden", "a.b")))
+
     def test_what_assemble_refuses_is_a_refusal(self):
         brain = {p: d for p, d in self.BRAIN.items() if p != "targets/t1/units.json"}
-        brain["candidates/t1/bad name/x"] = b""
+        brain["candidates/t1/loose.patch"] = b""
         self.BRAIN = brain
         out, _, _ = self.run_cek()
         self.assertEqual((out["reason"], out["reasons"]), ("pulled_refused", ["units_missing",
-                                                                               "candidate_invalid:bad name"]))
+                                                                               "candidate_invalid:loose.patch"]))
         self.assertEqual(self.stopped(out)["heads"]["brain/integration"], self.target_commit)
         self.assertEqual(self.assembled(), [])
 

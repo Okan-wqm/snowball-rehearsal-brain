@@ -407,19 +407,42 @@ class YazJob(YazBase):
     listed = True
 
     def test_a_dotted_ready_candidate_is_refused_alone(self):
-        """tohum/29u:63-68: a ready candidate whose id has a dot reaches ``kos`` and is refused there
-        (``candidate_id_invalid``), nothing run or written for it; ``yaz`` rejects it and merges the one beside it."""
-        self.kos({"good": candidate(GOOD), "a.b": candidate(GOOD)})
+        """tohum/29u:63-68: a ready candidate whose name is no candidate id (a dot, or any other form) reaches
+        ``kos`` by its name and is refused there (``candidate_id_invalid``), nothing run or written for it;
+        ``yaz`` rejects it and merges the one beside it."""
+        names = ["a.b", ".hidden", "-x", "x" * 129, "bad name\n"]
+        self.kos({"good": candidate(GOOD)}, refused=names)
         with open(self.results("index.json")) as fh:
-            self.assertEqual(json.load(fh)["candidates"]["a.b"],
-                             {"verdict": "refused", "reasons": ["candidate_id_invalid"]})
+            index = json.load(fh)["candidates"]
+        self.assertEqual(sorted(index), sorted(names + ["good"]))
+        for name in names:
+            self.assertEqual(index[name], {"verdict": "refused", "reasons": ["candidate_id_invalid"]})
         self.assertEqual(os.listdir(self.results("c")), ["good"])
         self.control(OPEN)
         self.github()
         out = self.line(self.run_yaz())
         self.assertEqual((out["ok"], out["merge"]), (True, "good"))
-        self.assertEqual(self.reasons(out)["good"], [])
-        self.assertIn("kos:candidate_id_invalid", self.reasons(out)["a.b"])
+        self.assertEqual(self.reasons(out), dict({name: ["kos:candidate_id_invalid"] for name in names}, good=[]))
+        rows = [json.loads(line) for line in self.gh.read_file(B.STATE, B.STATE_LEDGER).splitlines()]
+        rejects = {r["payload"]["candidate"]: r["payload"]["reasons"] for r in rows
+                   if r["kind"] == "decision" and r["payload"]["decision"] == "reject"}
+        self.assertEqual(rejects, {name: ["kos:candidate_id_invalid"] for name in names})
+
+    def test_a_ready_candidate_whose_name_is_no_id_is_rejected_whatever_the_index_says_of_it(self):
+        """D5 reads ``koş``'s entry for such a name and judges nothing else: no entry is ``kos:missing``, and an
+        entry that calls the name verified is ``candidate_id_invalid`` by D5 itself."""
+        self.kos({"good": candidate(GOOD)}, refused=["a.b", "c.d", "e.f"])
+        with open(self.results("index.json")) as fh:
+            index = json.load(fh)
+        index["candidates"]["c.d"] = index["candidates"]["good"]
+        del index["candidates"]["e.f"]
+        with open(self.results("index.json"), "w") as fh:
+            json.dump(index, fh)
+        got = self.decide()
+        self.assertEqual(got["merge"], "good")
+        self.assertEqual(self.reasons(got), {"a.b": ["kos:candidate_id_invalid"], "c.d": ["candidate_id_invalid"],
+                                             "e.f": ["kos:missing"], "good": []})
+        self.assertEqual({d["decision"] for cid, d in got["decisions"].items() if cid != "good"}, {"reject"})
 
     def test_the_job_runs_d5_with_criterion_8_from_the_state(self):
         self.kos({"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)})

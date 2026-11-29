@@ -1,0 +1,184 @@
+{
+ "mutants": [
+  {
+   "id": "cek_a_name_that_is_no_id_is_a_candidate",
+   "file": "loop/cek.py",
+   "old": "        elif not CR.ID.fullmatch(name):\n            refused.append(name)\n",
+   "new": "",
+   "tests": [
+    "test_loop_cek.Brain"
+   ]
+  },
+  {
+   "id": "cek_a_name_that_is_no_id_is_dropped",
+   "file": "loop/cek.py",
+   "old": "            refused.append(name)\n",
+   "new": "            pass\n",
+   "tests": [
+    "test_loop_cek.Brain"
+   ]
+  },
+  {
+   "id": "cek_reads_under_a_name_that_is_no_id",
+   "file": "loop/cek.py",
+   "old": "            refused.append(name)\n",
+   "new": "            refused.append(name)\n            G.walk(brain, sha, name + \"/\")\n",
+   "tests": [
+    "test_loop_cek.Brain"
+   ]
+  },
+  {
+   "id": "cek_a_gitlink_among_the_candidates_passes",
+   "file": "loop/cek.py",
+   "old": "            broken.append(\"tree_submodule:%s\" % name)\n",
+   "new": "            pass\n",
+   "tests": [
+    "test_loop_cek.Brain"
+   ]
+  },
+  {
+   "id": "cek_names_not_handed_to_the_artifact",
+   "file": "loop/cek.py",
+   "old": "\"organ_ids\": entering}, named)",
+   "new": "\"organ_ids\": entering})",
+   "tests": [
+    "test_loop_cek.CekJob.test_a_candidate_directory_whose_name_is_no_candidate_id_is_named_on_the_line_and_the_job_goes_on"
+   ]
+  },
+  {
+   "id": "children_reasons_not_raised",
+   "file": "loop/gitobj.py",
+   "old": "    if reasons:\n        raise PulledError(sorted(set(reasons)))\n    return [(name, kind, sha)",
+   "new": "    return [(name, kind, sha)",
+   "tests": [
+    "test_gitobj.Walk"
+   ]
+  },
+  {
+   "id": "refused_may_hold_a_candidate_id",
+   "file": "loop/pulled.py",
+   "old": "isinstance(n, str) and n and not CR.ID.fullmatch(n) for n in doc",
+   "new": "isinstance(n, str) and n for n in doc",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "refused_may_hold_an_empty_name",
+   "file": "loop/pulled.py",
+   "old": "isinstance(n, str) and n and not CR.ID.fullmatch(n) for n in doc",
+   "new": "isinstance(n, str) and not CR.ID.fullmatch(n) for n in doc",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "refused_may_hold_a_name_twice",
+   "file": "loop/pulled.py",
+   "old": "\n        and len(set(doc)) == len(doc)\n",
+   "new": "\n",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "refused_not_checked_at_the_write",
+   "file": "loop/pulled.py",
+   "old": "    if not _refused_valid(refused):\n",
+   "new": "    if False:\n",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "refused_not_checked_at_the_read",
+   "file": "loop/pulled.py",
+   "old": "    if REFUSED in parsed and not _refused_valid(parsed[REFUSED]):\n",
+   "new": "    if False:\n",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "candidate_files_under_any_name",
+   "file": "loop/pulled.py",
+   "old": "parts[0] == CANDIDATES and CR.ID.fullmatch(parts[1]) \\\n",
+   "new": "parts[0] == CANDIDATES and K.CANDIDATE_ID.fullmatch(parts[1]) \\\n",
+   "tests": [
+    "test_loop_kos.Layout"
+   ]
+  },
+  {
+   "id": "kos_named_not_refused",
+   "file": "runner/kos.py",
+   "old": "for cid in sorted({*candidates, *named}):",
+   "new": "for cid in sorted(candidates):",
+   "tests": [
+    "test_kos.Candidates"
+   ]
+  },
+  {
+   "id": "kos_named_may_be_a_candidate_id",
+   "file": "runner/kos.py",
+   "old": " and not CR.ID.fullmatch(n) for n in named)",
+   "new": " for n in named)",
+   "tests": [
+    "test_kos.Candidates"
+   ]
+  },
+  {
+   "id": "kos_named_may_be_a_key_of_candidates",
+   "file": "runner/kos.py",
+   "old": "\n            and not set(named) & set(candidates)):",
+   "new": "):",
+   "tests": [
+    "test_kos.Candidates"
+   ]
+  },
+  {
+   "id": "job_names_not_handed_to_kos",
+   "file": "loop/job.py",
+   "old": "named=art.refused)",
+   "new": "named=())",
+   "tests": [
+    "test_loop_yaz.YazJob"
+   ]
+  },
+  {
+   "id": "job_line_names_no_refused",
+   "file": "loop/job.py",
+   "old": "\"refused\": sorted(P.read(out).refused),",
+   "new": "\"refused\": [],",
+   "tests": [
+    "test_loop_cek.CekJob.test_a_candidate_directory_whose_name_is_no_candidate_id_is_named_on_the_line_and_the_job_goes_on"
+   ]
+  },
+  {
+   "id": "decide_leaves_out_the_refused_names",
+   "file": "loop/decide.py",
+   "old": "set(art.candidates) | set(art.refused) | set(runtime)",
+   "new": "set(art.candidates) | set(runtime)",
+   "tests": [
+    "test_loop_yaz.YazJob"
+   ]
+  },
+  {
+   "id": "decide_trusts_a_verified_entry_of_a_refused_name",
+   "file": "loop/decide.py",
+   "old": "sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}",
+   "new": "sorted(set(CR.kos_reasons(index.get(cid))))}",
+   "tests": [
+    "test_loop_yaz.YazJob"
+   ]
+  },
+  {
+   "id": "decide_does_not_read_kos_for_a_refused_name",
+   "file": "loop/decide.py",
+   "old": "sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}",
+   "new": "[NO_ID]}",
+   "tests": [
+    "test_loop_yaz.YazJob"
+   ]
+  }
+ ]
+}

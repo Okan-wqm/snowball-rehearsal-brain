@@ -386,7 +386,7 @@ refused tree is ``pulled_invalid``). Then:
   and ``assembled``. When all of it holds, the line's ``accepted`` has ``brain_sha`` (the accepted commit: ``candidates/`` and ``targets/`` are read there),
   ``transfer_sha`` (the transfer row's commit) and ``referee_tree_sha256`` (the ``referee/`` hash of
   ``transfer_sha``, equal to the row's), ``result_sha256``, ``artifact_id``; each target's line has ``heads`` (branch to commit), ``state`` (``head``, ``previous``, ``rows``),
-  ``root`` (``root``, ``rekor_uuid``), ``integration`` (``row_id``, ``kind``, ``sha``: the row of the ledger that names ``brain/integration``'s commit; ``None`` in a genesis cycle), ``assembled`` (``target``, ``commit``, ``candidates``, ``organs``: the ids of the organs carried, ``loop.cek`` "Organs", ``snapshot_id``: the clean snapshot's, ``snapshot.make``, and ``mutations``: the ids ``cases.build`` proposed), ``profile``
+  ``root`` (``root``, ``rekor_uuid``), ``integration`` (``row_id``, ``kind``, ``sha``: the row of the ledger that names ``brain/integration``'s commit; ``None`` in a genesis cycle), ``assembled`` (``target``, ``commit``, ``candidates``, ``organs``: the ids of the organs carried, ``loop.cek`` "Organs", ``refused``: the names of the candidate directories that are no candidate id, carried by name alone, ``snapshot_id``: the clean snapshot's, ``snapshot.make``, and ``mutations``: the ids ``cases.build`` proposed), ``profile``
   (``unit_id``); the job's ``checked`` is ``CEK_CHECKED``: every check of D1's row has run. When every target
   holds, each served target's assembled directory, the bytes MF4 judged, is moved to ``$RUNNER_TEMP/out/pulled/<id>``
   and ``served.json`` written (``_hand_over``; ``out/pulled`` must not exist before, else exit 2), the line has ``ok`` true and ``done`` ``["D1"]``, exit 0, so the upload step runs and ``getir``, ``kos``,
@@ -878,7 +878,8 @@ def kos_d3(environ: dict[str, str], tid: str, runner: Any = None,
                           mutations={mid: m["diff"].encode("utf-8", "surrogateescape")
                                      for mid, m in art.mutations.items()
                                      if isinstance(m, dict) and isinstance(m.get("diff"), str)},
-                          organs={"accepted": art.accepted, "definitions": art.organs, "tree": snapshot})
+                          organs={"accepted": art.accepted, "definitions": art.organs, "tree": snapshot},
+                          named=art.refused)
     except K.UNUSABLE as exc:
         raise Unusable("kos: %s" % cli.cause(exc)) from None
     return {"index": index, "done": ["D3", "D7"] if watch else ["D3"],
@@ -1557,6 +1558,7 @@ def _cek_target(environ: dict[str, str], files: dict[str, bytes], target: dict, 
     assembled = {"target": target_id, "commit": commit,
                  "candidates": sorted({p.split("/")[1] for p in manifest["files"] if p.startswith(P.CANDIDATES + "/")}),
                  "organs": sorted({p.split("/")[1] for p in manifest["files"] if p.startswith(P.ORGANS + "/")}),
+                 "refused": sorted(P.read(out).refused),
                  "snapshot_id": P.read(out).snapshot["snapshot_id"],
                  "mutations": sorted(P.read(out).mutations)}
     # MF4's judgement (D1): the brain's proposal (units.json, its one unit) against the referee's own derivation

@@ -100,7 +100,8 @@ image is a choice made here (the organ runs in the unit's toolchain image); no s
 
 **A candidate** ``cid`` (a directory holding ``diff.patch``; only that file is read). ``cid`` is
 a candidate id, ``candidate_rerun.ID``: ``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (tohum/29u:63-68; else
-``candidate_id_invalid`` for that candidate alone, nothing written for it). Its worktree is a
+``candidate_id_invalid`` for that candidate alone, nothing written for it: a key of ``candidates`` of another
+form, whose diff is not read, or a name of ``named``, which has none). Its worktree is a
 fresh copy of the base worktree (symlinks copied as symlinks), so no candidate sees another's change. The diff is
 parsed by ``gate.diffguard.parse`` (``patch_unusable``); every block must change one file in place
 (``patch_not_in_place``), whose path is relative and normal (``patch_path_invalid``), not under ``.snowball``, the
@@ -441,8 +442,10 @@ def _candidate(cid: str, diff: bytes, recipe: dict, red: list, staging: str, ctx
 def results(recipe: Any, tree: str, policy: Any, red_control: Any, candidates: dict[str, bytes], out: str,
             deps: str | None = None, target: Any = None, runner: C.Runner | None = None,
             base: str | None = None, watch: str | None = None, organs: Any = None,
-            mutations: dict[str, bytes] | None = None) -> dict:
+            mutations: dict[str, bytes] | None = None, named: Any = ()) -> dict:
     """Write OUT (see the module docstring) and return the index. ``candidates``: ``{cid: diff.patch bytes}``;
+    ``named``: the names of the ready candidates that have no diff here because the name is no candidate id
+    (``loop.pulled``'s ``refused.json``), each refused as such a key of ``candidates`` is;
     ``watch``: the merge SHA whose sentinel runs, or ``None``; ``organs``: ``{accepted, definitions, tree}`` or
     ``None``; ``mutations``: ``{mid: diff bytes}`` or ``None`` (none)."""
     runner = runner or C.docker_runner
@@ -451,6 +454,9 @@ def results(recipe: Any, tree: str, policy: Any, red_control: Any, candidates: d
     if not isinstance(candidates, dict) or not all(isinstance(k, str) and isinstance(v, bytes)
                                                    for k, v in candidates.items()):
         raise KosError("candidates must map ids to diff bytes")
+    if not (isinstance(named, (list, tuple)) and all(isinstance(n, str) and not CR.ID.fullmatch(n) for n in named)
+            and not set(named) & set(candidates)):
+        raise KosError("named must be names that are no candidate id and no key of candidates")
     mutations = {} if mutations is None else mutations
     if not isinstance(mutations, dict) or not all(isinstance(k, str) and isinstance(v, bytes)
                                                   for k, v in mutations.items()):
@@ -484,7 +490,7 @@ def results(recipe: Any, tree: str, policy: Any, red_control: Any, candidates: d
         if watch is not None:
             index["sentinel"] = ({"merge_sha": watch, "verdict": None, "reasons": bad, "sha256": None} if bad else
                                  _sentinel(watch, recipe, red_control["cmd"], ctx["staging"], ctx, runner, root, out))
-        for cid in sorted(candidates):
+        for cid in sorted({*candidates, *named}):
             if not CR.ID.fullmatch(cid):
                 got = _verdict(["candidate_id_invalid"])
             elif index["base_run_sha256"] is None:
