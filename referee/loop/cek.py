@@ -51,9 +51,10 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   distinct non-empty strings): no such entry is a request naming no organ; an entry that is no file or another
   document is ``accept_invalid``; an id that is no organ of that commit (below) is ``accept_unknown:<id>``. The
   artifact's ``accept.json`` is ``{brain_sha: brain_commit, run_id, organ_ids}`` (``loop.pulled``, "Entry"),
-  from which ``yaz`` writes the ``accept`` rows (``gate.allowlist.rows``). The file's path is this module's
-  choice: 26j names the request, no page where it is kept (reports/seed-087). Not judged here: ``brain_commit``
-  as a SHA and ``run_id`` (``loop.pulled`` refuses an artifact whose entry has another form).
+  from which ``yaz`` writes the ``accept`` rows (``gate.allowlist.rows``). The file's path is tohum/26j (i)'s
+  (``accept.json`` at the brain's root; tohum/26r "Taşınma": ``çek`` reads it from the accepted SHA's git
+  objects). Not judged here: ``brain_commit`` as a SHA and ``run_id`` (``loop.pulled`` refuses an artifact whose
+  entry has another form; that a named organ needs a run id is ``gate.allowlist`` rule 12's, in ``yaz``).
 - **Organs** (asama-1/05 step 1 and 2, asama-1/06 item 6: the organs ``koş`` may call are those of the brain SHA
   the bootstrap referee accepted). At ``brain_commit``, an organ is a file ``organs/<oid>.json``, ``<oid>``
   read by ``runner.kos.CANDIDATE_ID`` (a dot may stand), holding a JSON object of exactly ``entry`` and ``files``:
@@ -65,10 +66,10 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   name, a document of another shape, a path that is no file); ``organs_not_directory`` when ``organs`` is an
   entry that is not a tree; no ``organs`` entry is no organ. The artifact's ``organs.json`` maps each ``<oid>``
   to ``runner.organs.definition_sha256`` of its definition, and the definitions are carried
-  (``loop.pulled``, "Organs"). This layout is this module's choice: no seed page says where the brain keeps an
-  organ's entry and files (reports/seed-073); tohum/24a puts player code under ``adapters/``, ``fixers/`` and
-  the like, so a definition names its files by their brain paths and they reach the container under those
-  paths. Every organ carried from here is a key of ``organs.json`` with its own hash, so ``runner.organs``'
+  (``loop.pulled``, "Organs"). This layout is tohum/26r's ("Organın dosyası" and "Taşınma", which adopt it as
+  built): the organ is ``organs/<organ_id>.json`` at the brain's root, player code stays where tohum/24a puts it
+  (``adapters/``, ``fixers/`` and the like), so a definition names its files by their brain paths and they
+  reach the container under those paths. Every organ carried from here is a key of ``organs.json`` with its own hash, so ``runner.organs``'
   refusals are reached in ``koş`` only by an artifact not written by this module. Not checked: which directories the paths are in (a file under ``referee/`` can be named), and a
   file's executable bit (not part of a definition).
 - The tree: ``loop.gitobj.tree_tar(objects, commit)``, the commit's tree read object by object with every id

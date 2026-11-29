@@ -57,7 +57,7 @@ judged where it is used (``loop.job``'s ``kos`` runs the entries that carry a di
 
 **Entry** (tohum/26j "İzin listesi, MF9": the entry trigger is data committed at the brain SHA the bootstrap
 referee accepted). ``accept.json`` is always listed and must be ``null`` (no entry) or an object of exactly
-``brain_sha`` (40 lowercase hex), ``run_id`` (a non-empty string or ``null``) and ``organ_ids`` (a list of
+``brain_sha`` (40 lowercase hex), ``run_id`` (a run id, ``ledger.schema.run_id``, or ``null``) and ``organ_ids`` (a list of
 distinct non-empty strings), else ``accept_invalid``; ``çek`` writes there the accepted SHA, the run id of the
 signed result it verified and the organ ids of that SHA's entry request (``loop.cek``). This module carries it:
 the ``accept`` rows are ``gate.allowlist.rows``' (in ``yaz``), which refuses an entry it cannot write.
@@ -128,6 +128,7 @@ import tarfile
 from typing import Any, NamedTuple
 
 import cli
+from ledger import schema as S
 from profile import derive as D
 from runner import candidate_rerun as CR
 from runner import kos as K
@@ -208,7 +209,7 @@ def _accept_valid(doc: Any) -> bool:
         return False
     ids = doc["organ_ids"]
     return isinstance(doc["brain_sha"], str) and SHA40.fullmatch(doc["brain_sha"]) is not None \
-        and (doc["run_id"] is None or (isinstance(doc["run_id"], str) and doc["run_id"] != "")) \
+        and (doc["run_id"] is None or not S.run_id(doc["run_id"], "run_id")) \
         and isinstance(ids, list) and all(isinstance(i, str) and i for i in ids) and len(set(ids)) == len(ids)
 
 

@@ -268,10 +268,12 @@ class Verify(unittest.TestCase):
         self.assertEqual(files, {"result.json": GOOD_ZIP["result.json"], "result.json.sigstore.json": b"B"})
         self.assertFalse(os.path.exists(os.path.dirname(argv[-1])))  # the directory is removed after
 
-    def test_the_run_id_is_the_results_run_id_when_a_non_empty_string(self):
-        """``run_id``: the result's ``run.id`` as the bootstrap referee writes it; anything else is ``None`` and
-        refuses nothing (tohum/26j MF9: the reader that needs it, ``gate.allowlist.rows``, refuses then)."""
+    def test_the_run_id_is_the_results_run_id_when_a_string_of_digits(self):
+        """``run_id``: the result's ``run.id`` as the bootstrap referee writes it (tohum/26j (ii)); anything else
+        is ``None`` and refuses nothing (the reader that needs it, ``gate.allowlist.rows``, refuses then; the
+        values that are no run id: test_allowlist's ``RunId``)."""
         for run, want in ((..., RUN_ID), ({"id": "7"}, "7"), (None, None), ({}, None), ({"id": ""}, None),
+                          ({"id": "local"}, None), ({"id": "7", "attempt": "x"}, "7"),
                           ({"id": 7}, None), ({"id": None}, None), ({"id": ["7"]}, None), ("7", None), (["7"], None),
                           ({"attempt": "7"}, None)):
             with self.subTest(run=run):

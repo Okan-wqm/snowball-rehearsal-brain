@@ -42,7 +42,10 @@ Caller: ``runner.kos.results`` (``koş``; ``loop.job``'s ``kos`` passes ``pulled
 every organ ``pulled`` carries through ``call`` and starts an organ's files by no other way. ``accepted`` and the
 definitions are ``pulled``'s (``loop.pulled``, "Organs"): ``çek`` (``loop.cek``) reads them from the git objects
 of the brain SHA the bootstrap referee accepted. Where the brain keeps a definition and which image the entry
-runs in are choices of ``loop.cek`` and ``runner.kos``, stated there; no seed page fixes them (reports/seed-073).
+runs in are tohum/26r's ("Organın dosyası", "İmaj"), read by ``loop.cek`` and ``runner.kos`` and stated there.
+Not built, open (reports/seed-111): 26r "İmaj" says the run of an organ whose language the image lacks is not
+valid; here an entry docker could not start ends like any command (``result.exit`` 126 or 127, ``valid`` as the
+run's status says).
 Out of scope, stated: what the entry point does inside the container; an organ's ``state`` (tohum/26b: a
 ``RETIRED`` organ is not told from an ``ACTIVE`` one here); the gate's allowlist of ``accept`` rows (asama-1/06
 item 6, written by ``yaz``: another reader, of candidates, not of calls); whether the host holds the image (the

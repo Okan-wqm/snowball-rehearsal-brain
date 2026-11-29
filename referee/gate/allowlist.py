@@ -23,7 +23,7 @@ function in the referee: ``runner.organs.definition_sha256``), tohum/12 "İzin l
    listed for one organ is not listed for another (26j).
 3. An accept row whose ``kind`` is not ``accept`` or whose payload is not ``ledger.schema.ACCEPT`` (26b's four
    keys and no other: ``organ_id`` a non-empty string, ``definition_sha256`` 64 lowercase hex, ``brain_sha`` 40
-   lowercase hex, ``evidence_run_ids`` a list of exactly one non-empty string) is ``Unusable``, as are rows
+   lowercase hex, ``evidence_run_ids`` a list of exactly one run id, ``ledger.schema.run_id``) is ``Unusable``, as are rows
    that are not a list of objects: nothing is listed from such a ledger and no candidate is judged against it,
    one that names no organ included.
 
@@ -61,9 +61,11 @@ the request's organ ids at that SHA; ``None`` is no entry), the definitions of t
     twice writes once.
 12. An entry that is not ``None`` nor exactly those three keys, organ ids not a list of distinct non-empty
     strings, an id the definitions do not hold, a definition without a hash, a ledger of rule 3: ``Unusable``,
-    and there is no row for any organ. ``brain_sha`` (40 lowercase hex) and ``run_id`` (a non-empty string) are
-    judged only when a row would be written: an entry naming no organ, or only listed ones, writes nothing
-    whatever they are.
+    and there is no row for any organ. An entry that names an organ, listed or not, with a ``run_id`` that is no
+    run id (``ledger.schema.run_id``: a string of decimal digits) is ``Unusable`` too (tohum/26j (ii): a result
+    without a digit ``run.id`` cannot back an ``accept`` row, "giriş isteği bir organ adlandırıyorsa devir
+    kullanılamaz"; ``loop.accepted`` hands ``None`` for such a result). An entry naming no organ writes nothing
+    whatever its ``run_id`` is. ``brain_sha`` (40 lowercase hex) is judged only when a row would be written.
 
 Nothing here writes or chains: the rows enter the ledger in the cycle's one plan (``loop.write_cycle``), and a
 candidate is judged against the ledger the cycle started from, so an entry opens the gate from the next cycle.
@@ -169,7 +171,10 @@ def rows(cycle: dict, entry: Any, definitions: Any, ledger_rows: Any) -> list[di
     if not (isinstance(entry, dict) and set(entry) == ENTRY_KEYS):
         raise Unusable("the entry is not {brain_sha, run_id, organ_ids}")
     payloads = []
-    for organ_id in _ids(entry["organ_ids"], "entry.organ_ids"):
+    organ_ids = _ids(entry["organ_ids"], "entry.organ_ids")
+    if organ_ids and S.run_id(entry["run_id"], "entry.run_id"):
+        raise Unusable("the entry names an organ and its run_id is not a run id (tohum/26j ii)")
+    for organ_id in organ_ids:
         own = _hash(definitions, organ_id)
         if own is None:
             raise Unusable("organ %s: not an organ of the accepted SHA" % organ_id)

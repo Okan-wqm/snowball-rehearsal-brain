@@ -50,7 +50,7 @@ three of the freeze it lifts; the lift's time is the row's ``ts``). No page give
 these are tohum/28's four words and the least that names one freeze. That a lift's freeze is in the ledger is
 not a rule of one row: ``gozcu.watch`` reads it. The ``accept`` part has one type, ``accept`` (tohum/26b's
 ``{organ_id, definition_sha256, brain_sha, evidence_run_ids}``, ``ACCEPT``; ``evidence_run_ids`` a list of
-exactly one non-empty string, tohum/26j MF9), ``gate.allowlist``'s, written by D6. Kinds no writer here produces
+exactly one run id, a string of decimal digits, tohum/26j MF9 and (ii): ``run_id``), ``gate.allowlist``'s, written by D6. Kinds no writer here produces
 (``rival``, ``security``, ``looks``, ``founder``) are not in the table, so they are refused until a
 writer and its shape are added. The founder row is a session's, not the loop's: its shape and writer are
 ``ledger.founder``'s, built on ``ROW_FIELDS`` below.
@@ -99,6 +99,7 @@ INTEGRATION = branches.INTEGRATION
 TS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
+RUN_ID = re.compile(r"[0-9]+\Z")  # tohum/26j (ii): a run id is a string of decimal digits
 
 Check = Callable[[Any, str], "list[str]"]
 
@@ -119,6 +120,12 @@ def hex64(value: Any, where: str) -> list[str]:
 
 def hex40(value: Any, where: str) -> list[str]:
     return [] if isinstance(value, str) and HEX40.match(value) else _bad(where, "not 40 lowercase hex")
+
+
+def run_id(value: Any, where: str) -> list[str]:
+    """tohum/26j (ii)'s run id, the one rule of that kind of value (``_one_run`` below, ``loop.accepted``,
+    ``loop.pulled``, ``gate.allowlist``): a string of one or more of the ten ASCII digits and nothing else."""
+    return [] if isinstance(value, str) and RUN_ID.match(value) else _bad(where, "not a run id")
 
 
 def timestamp(value: Any, where: str) -> list[str]:
@@ -327,7 +334,7 @@ _FROZEN = {"trigger": one_of(*FREEZE_TRIGGERS), "scope": list_of(text, non_empty
 
 
 def _one_run(value: Any, where: str) -> list[str]:
-    found = list_of(text)(value, where)
+    found = list_of(run_id)(value, where)
     return found or ([] if len(value) == 1 else _bad(where, "not one run id"))
 
 

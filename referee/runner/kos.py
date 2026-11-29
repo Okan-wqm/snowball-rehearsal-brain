@@ -94,9 +94,9 @@ entry under ``/out`` that is no regular file or directory, a file whose bytes ar
 that was not called has no ``output`` key. ``loop.job``'s ``yaz`` reads each kept output by that hash
 (``yaz_organs``); the one reader of a kept output here is the rerun of its packages ("A run-time candidate"
 below, MF11), whose candidates ``loop.decide`` judges (P1 MF12); until the brain holds an organ, ``organs`` is ``{}``. The
-image is a choice made here (the organ runs in the unit's toolchain image); no seed page fixes it
-(reports/seed-073), nor how an adapter gets its tool when the snapshot has no installed directory
-(reports/seed-074).
+image is tohum/26r "İmaj"'s: the organ runs in the unit recipe's pinned ``env_image``, there is no image of an
+organ's own; an adapter reaches the unit's lint tool from the recipe by ``deps.fetch`` in the ``koş`` run
+(tohum/26m:23-24), not from the snapshot.
 
 **A candidate** ``cid`` (a directory holding ``diff.patch``; only that file is read). ``cid`` is
 a candidate id, ``candidate_rerun.ID``: ``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (tohum/29u:63-68; else

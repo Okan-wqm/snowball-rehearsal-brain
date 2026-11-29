@@ -28,8 +28,9 @@ The wiring, from the entry request to the written row:
   organ_ids}`` of the stated forms, at the write and at the read;
 - ``yaz`` (``AcceptRows``, the job on ``loop.write_cycle``): the entry's rows are in the cycle's one
   ``brain/state`` commit under its signed root, after the cycle's own rows and before its cost rows; the next
-  cycle's same entry writes none; an entry no row can be written from (no run id) writes nothing at all; without
+  cycle's same entry writes none; an entry that names an organ without a run id writes nothing at all; without
   an entry there is no row.
+- the run id (``RunId``, tohum/26j (ii)): one rule, ``ledger.schema.run_id``, at every place a run id is read.
 
 The run id's reading from the signed result is ``test_accepted``'s, the job's passing of it to ``çek``
 ``test_loop_cek``'s. Not proven here because it is not wired: D5 does not call ``reasons`` yet (the stage 0
@@ -53,6 +54,7 @@ import test_loop_cek as TC  # noqa: E402
 import test_loop_kos as LK  # noqa: E402
 import test_loop_write as TW  # noqa: E402
 from gate import allowlist as A  # noqa: E402
+from loop import accepted as AC  # noqa: E402
 from loop import cek as C  # noqa: E402
 from loop import pulled as P  # noqa: E402
 from target import branches as B  # noqa: E402
@@ -115,7 +117,7 @@ def chained(rows: list[dict], onto: bytes = b"") -> bytes:
 
 
 def accept_row(hash_: str, organ_id: str = "lint.discover", suffix: str = "a", **over) -> dict:
-    payload = {"organ_id": organ_id, "definition_sha256": hash_, "brain_sha": SHA, "evidence_run_ids": ["r1"]}
+    payload = {"organ_id": organ_id, "definition_sha256": hash_, "brain_sha": SHA, "evidence_run_ids": ["101"]}
     payload.update(over)
     return LE.row(CYCLE, suffix, "accept", {k: v for k, v in payload.items() if v is not ...}, part="accept")
 
@@ -169,7 +171,7 @@ class Listed(unittest.TestCase):
         one, two = "1" * 64, "2" * 64
         other = LE.row(CYCLE, "o", "cycle_start", {"cycle_id": "x", "definition_sha256": two})
         freeze = LE.row(CYCLE, "f", "accept", {"organ_id": "o", "definition_sha256": two, "brain_sha": SHA,
-                                               "evidence_run_ids": ["r1"]}, part="freeze")
+                                               "evidence_run_ids": ["101"]}, part="freeze")
         self.assertEqual(A.listed([]), frozenset())
         self.assertEqual(A.listed([other, freeze]), frozenset())
         self.assertEqual(A.listed([other, accept_row(one), freeze]), {("lint.discover", one)})
@@ -192,11 +194,12 @@ class Listed(unittest.TestCase):
                "sha short": accept_row(good, brain_sha="a" * 39), "sha absent": accept_row(good, brain_sha=...),
                "sha 64": accept_row(good, brain_sha="a" * 64),
                "runs absent": accept_row(good, evidence_run_ids=...),
-               "runs a string": accept_row(good, evidence_run_ids="r1"),
+               "runs a string": accept_row(good, evidence_run_ids="101"),
                "a run empty": accept_row(good, evidence_run_ids=[""]),
                "a run a number": accept_row(good, evidence_run_ids=[1]),
-               "a run twice": accept_row(good, evidence_run_ids=["r1", "r1"]),
-               "two runs": accept_row(good, evidence_run_ids=["r1", "r2"]),
+               "a run not of digits": accept_row(good, evidence_run_ids=["local"]),
+               "a run twice": accept_row(good, evidence_run_ids=["101", "101"]),
+               "two runs": accept_row(good, evidence_run_ids=["101", "102"]),
                "no run": accept_row(good, evidence_run_ids=[]),
                "a fifth key": accept_row(good, state="ACTIVE")}
         for name, row in bad.items():
@@ -207,7 +210,7 @@ class Listed(unittest.TestCase):
                     A.reasons(package("lint.discover"), definitions(), [accept_row(own("lint.discover")), row])
                 with self.assertRaises(A.Unusable):       # also a candidate that names no organ
                     A.reasons(package(), definitions(), [row])
-        self.assertEqual(A.listed([accept_row(good, evidence_run_ids=["r2"])]), {("lint.discover", good)})  # control
+        self.assertEqual(A.listed([accept_row(good, evidence_run_ids=["102"])]), {("lint.discover", good)})  # control
 
     def test_rows_that_are_no_list_of_objects_list_nothing(self):
         for rows in (None, {}, "rows", (accept_row("1" * 64),), [accept_row("1" * 64), "row"], [None], [[]]):
@@ -349,9 +352,10 @@ class Rows(unittest.TestCase):
     def test_the_schema_refuses_an_accept_row_of_another_shape(self):
         good = chained([accept_row("1" * 64)])
         self.assertEqual(SC.ledger_reasons(good), [])
-        for name, row in {"two runs": accept_row("1" * 64, evidence_run_ids=["r1", "r2"]),
+        for name, row in {"two runs": accept_row("1" * 64, evidence_run_ids=["101", "102"]),
                           "no run": accept_row("1" * 64, evidence_run_ids=[]),
                           "a run empty": accept_row("1" * 64, evidence_run_ids=[""]),
+                          "a run not of digits": accept_row("1" * 64, evidence_run_ids=["local"]),
                           "a fifth key": accept_row("1" * 64, state="ACTIVE"),
                           "no sha": accept_row("1" * 64, brain_sha=...),
                           "another kind": dict(accept_row("1" * 64), kind="accepted")}.items():
@@ -359,9 +363,9 @@ class Rows(unittest.TestCase):
                 self.assertNotEqual(SC.ledger_reasons(chained([row])), [])
 
     def test_the_sha_and_the_run_are_the_entry_s_and_the_hash_is_computed(self):
-        out = accept(b"", ["lint.discover"], sha=OTHER_SHA, run="r9")
+        out = accept(b"", ["lint.discover"], sha=OTHER_SHA, run="909")
         self.assertEqual((out.rows[0]["payload"]["brain_sha"], out.rows[0]["payload"]["evidence_run_ids"]),
-                         (OTHER_SHA, ["r9"]))
+                         (OTHER_SHA, ["909"]))
         changed = definitions()
         changed["lint.discover"]["entry"].append("--strict")
         out = accept(b"", ["lint.discover"], defs=changed)
@@ -373,7 +377,7 @@ class Rows(unittest.TestCase):
         again = accept(first.content, ["lint.discover"], cycle=dict(CYCLE, cycle_id="c-8"))
         self.assertEqual((again.rows, again.content), ([], first.content))
         # also at another SHA and with another run: the pair (organ, hash) is what is held
-        again = accept(first.content, ["lint.discover"], cycle=dict(CYCLE, cycle_id="c-8"), sha=OTHER_SHA, run="r9")
+        again = accept(first.content, ["lint.discover"], cycle=dict(CYCLE, cycle_id="c-8"), sha=OTHER_SHA, run="909")
         self.assertEqual(again.rows, [])
         # the other organ of the same entry is still written
         both = accept(first.content, ["lint.discover", "fixer.range"], cycle=dict(CYCLE, cycle_id="c-8"))
@@ -404,8 +408,9 @@ class Rows(unittest.TestCase):
                  "a sha in upper case": dict(organ_ids=["lint.discover"], sha="A1" * 20),
                  "no run": dict(organ_ids=["lint.discover"], run=None),
                  "a run empty": dict(organ_ids=["lint.discover"], run=""),
-                 "a run a list": dict(organ_ids=["lint.discover"], run=["r1"]),
+                 "a run a list": dict(organ_ids=["lint.discover"], run=["101"]),
                  "a run a number": dict(organ_ids=["lint.discover"], run=44862711957),
+                 "a run not of digits": dict(organ_ids=["lint.discover"], run="local"),
                  "the second organ's run": dict(organ_ids=["fixer.range", "lint.discover"], run=None)}
         for name, given in cases.items():
             with self.subTest(name=name):
@@ -424,11 +429,11 @@ class Rows(unittest.TestCase):
     def test_no_entry_and_an_entry_that_writes_nothing(self):
         self.assertEqual(A.rows(CYCLE, None, definitions(), []), [])
         self.assertEqual(accept(b"", []).rows, [])       # no organ named is no row, not unusable
-        # the SHA and the run are judged only when a row is written: a result without a run id enters nothing
-        # and stops nothing, as long as nothing is to enter
+        # an entry that names no organ stops nothing, whatever its SHA and run are; the SHA is judged only when
+        # a row is written (the run of an entry that names an organ: ``RunId``)
         self.assertEqual(accept(b"", [], sha=None, run=None).rows, [])
         held = accept(b"", ["lint.discover"]).content
-        self.assertEqual(accept(held, ["lint.discover"], sha=None, run=None).rows, [])
+        self.assertEqual(accept(held, ["lint.discover"], sha=None).rows, [])
 
 
 ORGAN_DOC = {"organs/lint.discover.json": json.dumps({"entry": ["python", "/in/adapter.py"],
@@ -507,6 +512,7 @@ class Carried(LK.Base):
            ("a key more", dict(GOOD, extra=1)), ("a sha in capitals", dict(GOOD, brain_sha=SHA.upper())),
            ("a short sha", dict(GOOD, brain_sha=SHA[:39])), ("a sha no string", dict(GOOD, brain_sha=None)),
            ("an empty run", dict(GOOD, run_id="")), ("a run no string", dict(GOOD, run_id=7)),
+           ("a run not of digits", dict(GOOD, run_id="local")),
            ("ids no list", dict(GOOD, organ_ids="lint.discover")), ("an empty id", dict(GOOD, organ_ids=[""])),
            ("an id no string", dict(GOOD, organ_ids=[1])), ("an id twice", dict(GOOD, organ_ids=["a", "a"])))
 
@@ -603,13 +609,25 @@ class AcceptRows(TW.StateBase):
         self.assertEqual([(r["part"], r["kind"]) for r in self.added(before)],
                          [("events", "cycle_start"), ("cost", "cost"), ("events", "status")])
 
-    def test_an_entry_no_row_can_be_written_from_writes_nothing(self):
+    NO_RUN = "yaz: accept: the entry names an organ and its run_id is not a run id (tohum/26j ii)"
+
+    def test_an_entry_that_names_an_organ_without_a_run_id_writes_nothing(self):
+        """26j (ii): "giriş isteği bir organ adlandırıyorsa devir kullanılamaz"."""
         with self.assertRaises(TW.J.Unusable) as ctx:  # as every input of yaz it cannot use (loop.job)
             self.entered(dict(entry(["lint.discover"]), run_id=None))
-        self.assertEqual(str(ctx.exception),
-                         "yaz: accept: accept lint.discover.evidence_run_ids[0]: not a non-empty string")
+        self.assertEqual(str(ctx.exception), self.NO_RUN)
         self.assertEqual(self.writes(), [])
         self.assertEqual(self.gh.refs[B.STATE], TW.HEADS[B.STATE])
+
+    def test_a_listed_organ_s_entry_without_a_run_id_makes_the_next_cycle_unusable_too(self):
+        """The request stays in the brain after its organ is listed (26j (i)); the sentence of (ii) asks only
+        whether the request names an organ, so a later result without a run id is refused with it."""
+        self.entered(entry(["lint.discover"]))
+        head, written = self.gh.refs[B.STATE], len(self.writes())
+        with self.assertRaises(TW.J.Unusable) as ctx:
+            self.entered(dict(entry(["lint.discover"]), run_id=None), run="302")
+        self.assertEqual(str(ctx.exception), self.NO_RUN)
+        self.assertEqual((self.gh.refs[B.STATE], len(self.writes())), (head, written))
 
     def test_without_an_entry_or_with_one_of_no_organ_there_is_no_row(self):
         for accept in (None, entry([]), dict(entry([]), run_id=None)):
@@ -618,6 +636,71 @@ class AcceptRows(TW.StateBase):
                 out = self.entered(accept, run=str(301 + len(self.signer.payloads)))
                 self.assertEqual(out["ok"], True, out)
                 self.assertNotIn("accept", [r["part"] for r in self.added(before)])
+
+
+class RunId(LK.Base):
+    """tohum/26j (ii): a run id is a string of decimal digits. One rule (``ledger.schema.run_id``) at every place
+    a run id is read: the signed result (``loop.accepted.open_state``), ``pulled``'s entry, the entry ``yaz``
+    writes rows from (``gate.allowlist.rows``) and the ``accept`` row (``ledger.schema.ACCEPT``, ``listed``)."""
+
+    GOOD = ("0", "7", RUN, "007")
+    BAD = ("local", "", "7a", "a7", " 7", "7 ", "7\n", "-7", "+7", "7.0", "\uff17", "\u0667", "\u00b2", 7, 7.0, True,
+           ["7"], {"id": "7"})          # a fullwidth 7, an Arabic-Indic 7 and a superscript 2 are no decimal digit here
+
+    def state_run_id(self, value):
+        doc = {"state": {"last_accepted_sha": SHA}, "run": {"id": value, "attempt": "1"}}
+        return AC.open_state(json.dumps(doc).encode(), b"B", "o/referee", ("sigstore",), lambda argv: 0)["run_id"]
+
+    def test_the_rule(self):
+        for value in self.GOOD:
+            self.assertEqual(SC.run_id(value, "w"), [], value)
+        for value in self.BAD + (None,):
+            self.assertEqual(SC.run_id(value, "w"), ["w: not a run id"], repr(value))
+
+    def test_a_run_id_is_taken_at_every_place(self):
+        for value in self.GOOD:
+            with self.subTest(value=value):
+                self.assertEqual(self.state_run_id(value), value)
+                self.write_pulled(accept=entry(["lint.discover"], run=value))
+                self.assertEqual(P.read(self.pulled).accept["run_id"], value)
+                shutil.rmtree(self.pulled)
+                out = accept(b"", ["lint.discover"], run=value)
+                self.assertEqual(out.rows[0]["payload"]["evidence_run_ids"], [value])
+                self.assertEqual(SC.ledger_reasons(out.content), [])
+                self.assertEqual(A.listed(stored(out.content)), {("lint.discover", own("lint.discover"))})
+
+    def test_what_is_no_run_id_is_taken_at_no_place(self):
+        listed = accept(b"", ["lint.discover"]).content
+        for value in self.BAD:
+            with self.subTest(value=value):
+                self.assertIsNone(self.state_run_id(value))             # still a state: nothing is refused there
+                with self.assertRaises(P.PulledError) as ctx:
+                    self.write_pulled(accept=entry(["lint.discover"], run=value))
+                self.assertEqual(ctx.exception.reasons, ["accept_invalid"])
+                for ledger in (b"", listed):                            # the organ not listed yet, and listed
+                    with self.assertRaises(A.Unusable):
+                        accept(ledger, ["lint.discover"], run=value)
+                self.assertEqual(accept(b"", [], run=value).rows, [])   # an entry that names no organ
+                row = accept_row(own("lint.discover"), evidence_run_ids=[value])
+                self.assertNotEqual(SC.row_reasons(row), [])    # (a float cannot be chained: the row's rule)
+                with self.assertRaises(A.Unusable):
+                    A.listed([row])
+
+    def test_an_absent_run_id_is_carried_and_refused_only_with_a_named_organ(self):
+        """``None`` is ``loop.accepted``'s answer for a result without a run id: ``pulled`` carries it, the rows
+        refuse it when the entry names an organ, listed or not."""
+        doc = {"state": {"last_accepted_sha": SHA}}
+        for run in (..., None, {}, {"attempt": "1"}, "7", ["7"]):
+            with self.subTest(run=run):
+                body = json.dumps(doc if run is ... else dict(doc, run=run)).encode()
+                self.assertIsNone(AC.open_state(body, b"B", "o/referee", ("sigstore",), lambda argv: 0)["run_id"])
+        self.write_pulled(accept=entry(["lint.discover"], run=None))
+        self.assertEqual(P.read(self.pulled).accept, entry(["lint.discover"], run=None))
+        for ledger in (b"", accept(b"", ["lint.discover"]).content):
+            with self.assertRaises(A.Unusable) as ctx:
+                accept(ledger, ["lint.discover"], run=None)
+            self.assertEqual(str(ctx.exception), "the entry names an organ and its run_id is not a run id (tohum/26j ii)")
+        self.assertEqual(accept(b"", [], run=None).rows, [])
 
 
 if __name__ == "__main__":

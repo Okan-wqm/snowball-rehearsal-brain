@@ -28,9 +28,11 @@ https://github.com/<repo>/.github/workflows/bootstrap.yml@refs/heads/main --cert
 https://token.actions.githubusercontent.com <dir>/result.json`` runs (``<repo>`` ``owner/name``, checked against
 ``REPO``; else ``repo_unsafe``); a non-zero exit, or a program that cannot start, is ``state_unverified``. Then
 ``result.json`` must be a JSON object whose ``state.last_accepted_sha`` is 40 lowercase hex: else ``state_invalid``.
-``run_id`` is the result's ``run.id`` when that is a non-empty string, else ``None`` (the id of the bootstrap run
-that signed it, tohum/26j MF9's ``evidence_run_ids``; no seed page gives the result this field, reports/seed-087,
-so a result without it is still a state: only an organ's entry needs it, ``gate.allowlist`` rule 12).
+``run_id`` is the result's ``run.id`` when that is a run id (``ledger.schema.run_id``: a string of decimal digits),
+else ``None``: tohum/26j (ii), the signed result carries ``run: {id, attempt}`` and ``evidence_run_ids`` is
+``[run.id]``; a result whose ``run.id`` is absent, empty or not only digits (``local``) is still a state, it only
+cannot back an ``accept`` row (``gate.allowlist`` rule 12 makes the cycle unusable when the entry names an organ).
+``run.attempt`` is not read: no row carries it.
 Only bytes that passed the verifier are parsed.
 
 **The import** (``last_import``, the one reader of the file's last transfer row: D1 here and genesis in ``activate``;
@@ -86,6 +88,7 @@ from typing import Any, Callable, Sequence
 import cli
 import httpbody
 from ledger import counter
+from ledger import schema as S
 from loop import gitobj as G
 from loop import program as PG
 from loop import treehash as T
@@ -212,7 +215,7 @@ def open_state(result: bytes, bundle: bytes, repo: str, sigstore: Sequence[str],
     run = doc.get("run")
     run_id = run.get("id") if isinstance(run, dict) else None
     return {"last_accepted_sha": sha, "result_sha256": hashlib.sha256(result).hexdigest(),
-            "run_id": run_id if isinstance(run_id, str) and run_id else None}
+            "run_id": None if S.run_id(run_id, "run.id") else run_id}
 
 
 # ---- reading the Actions API -------------------------------------------------------------------------------------
