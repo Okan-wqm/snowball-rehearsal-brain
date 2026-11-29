@@ -57,7 +57,7 @@ from profile_tree import write_tree  # noqa: E402
 from test_kos import BREAKS_TEST, GOOD, RAISES, diff, recipe  # noqa: E402
 from test_loop_kos import HEADS, TARGET, Base, RedAs, candidate, state_files  # noqa: E402
 from test_revert_drill import plant, reverted  # noqa: E402
-from test_serial import M1, START, merge, merged_rows, start  # noqa: E402
+from test_serial import M1, START, merge, merged_rows, ratchet, start  # noqa: E402
 import old_rows as OR  # noqa: E402
 from ledger import serial as SE  # noqa: E402
 from test_loop_cagir import policy  # noqa: E402
@@ -402,6 +402,9 @@ class YazBase(Cycle):
         self.github()
 
 
+BASE = ratchet("b1", {"eslint": 1})  # the ratchet base of a merge's cycle: what the toy's base lint counts
+
+
 class YazJob(YazBase):
     listed = True
 
@@ -416,18 +419,22 @@ class YazJob(YazBase):
         # kos and yaz read the same state: an unfinished merge is the head's, whose sentinel kos ran (green here)
         head = HEADS["brain/integration"]
         reverted_merge = [START, merge("c1", head), reverted("r1", head, "test_regression")]
-        for rows, want in (([START, merge("c1", head)], "sentinel_pending"),       # the activation's merge
-                           ([START, plant("p1", "i1", head)], "sentinel_pending"),  # the drill's planted merge
-                           (reverted_merge, None)):
+        # a merge's cycle holds its ratchet base, as activate and D6 write it (the lint before of D7's facts);
+        # without one the lint rule is never read and the green verdict ends nothing (gate.revert.assess)
+        for rows, want, ends in (([START, BASE, merge("c1", head)], "sentinel_pending", True),  # the activation's merge
+                                 ([START, BASE, plant("p1", "i1", head)], "sentinel_pending", True),  # the drill's
+                                 ([START, merge("c1", head)], "sentinel_pending", False),
+                                 (reverted_merge, None, False)):
             with self.subTest(rows=[r["row_id"] for r in rows]):
                 shutil.rmtree(self.pulled)
                 shutil.rmtree(self.results())
                 self.kos({"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)}, state=state_files(rows))
                 self.github()
                 out = self.line(self.run_yaz())
-                self.assertEqual(out["done"], ["D5", "D6", "D7"] if want else ["D5", "D6"])
-                self.assertEqual(out["sentinel"] and (out["sentinel"]["merge_sha"], out["sentinel"]["verdict"]),
-                                 want and (head, "green"))
+                self.assertEqual(out["done"], ["D5", "D6", "D7"] if ends else ["D5", "D6"], out)
+                self.assertEqual(out["sentinel"] and (out["sentinel"]["merge_sha"], out["sentinel"]["verdict"],
+                                                      out["sentinel"].get("undecided")),
+                                 want and (head, "green", None if ends else "facts_unread"))
                 if want:
                     self.assertEqual((out["merge"], self.reasons(out)),
                                      (None, {"good": [want], "breaks": [want, "tests_red"]}))
@@ -450,7 +457,7 @@ class YazJob(YazBase):
         self.counter(imports)
         # no merge unfinished: D5 decides and D6 writes; then the head's merge unfinished: D7 reads its facts
         for rows, done, merged in ((old, ["D5", "D6"], "good"),
-                                   (old + [start("s2"), merge("c1", head)], ["D5", "D6", "D7"], None)):
+                                   (old + [start("s2"), BASE, merge("c1", head)], ["D5", "D6", "D7"], None)):
             with self.subTest(done=done):
                 self.kos(cands, state=state_files(rows))
                 self.github()

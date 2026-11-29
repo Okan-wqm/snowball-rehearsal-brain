@@ -31,7 +31,10 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   cycle's ``kos`` watches the merge at the head and its sentinel is red; ``yaz`` reverts it (the revert commit has
   the first parent's tree, its pull request is checked and merged) and writes the ``revert`` row with the cause from
   the facts (the impact set, the lint before from the merge's ``ratchet_base`` row and after from the base run),
-  which finishes the merge; a green sentinel leaves the merge on ``brain/integration`` and writes the ``sentinel``
+  which finishes the merge; a verdict whose build or lint fact is unread (``gate.revert.assess``'s
+  ``facts_unread``; a verified red with the build unread, a green with the lint unread) is on the line as
+  ``undecided``, sends nothing naming a revert, writes no revert or end row and leaves the merge unfinished, and the
+  next cycle, reading every fact, reverts or ends it; ``loop.write_cycle`` handed such an end writes nothing; a green sentinel leaves the merge on ``brain/integration`` and writes the ``sentinel``
   end row (seed-043's draft) with the verified file's hash, which finishes the merge, so the cycle after it merges
   the next candidate; a standing revert (tohum/07:66-80; cycle 10-1's revert ended on its merge, 405 to every
   send): a cycle whose sentinel of the same merge is green or flaky (a sentinel a file outside the tree turns)
@@ -1591,6 +1594,23 @@ class D7(Watching):
                     self.assertEqual((out["ok"], out["reason"]), (False, refused), out)
                 self.assertEqual(len(self.writes()), writes)
         self.assertEqual(self.run_yaz(GITHUB_RUN_ID="10")["sentinel"]["verdict"], "green")  # unchanged, it ends
+
+    def test_an_end_whose_facts_are_unread_writes_nothing(self):
+        """``loop.write_cycle`` refuses an end the assessment leaves undecided (``yaz_d7`` hands it none; here its
+        answer is replaced after the real read): a verified red whose build is unread is neither reverted nor
+        ended."""
+        self.merged_then_watched(RED_AT_HEAD)
+        real = J.yaz_d7
+
+        def unread(*args):
+            d7, end, lint = real(*args)
+            return d7, dict(end, facts=dict(end["facts"], build_ok=None)), lint
+
+        writes = len(self.writes())
+        with mock.patch.object(J, "yaz_d7", unread), self.assertRaisesRegex(J.Unusable, "facts_unread ends nothing"):
+            self.run_yaz(GITHUB_RUN_ID="10")
+        self.assertEqual(len(self.writes()), writes)
+        self.assertEqual(self.run_yaz(GITHUB_RUN_ID="10")["sentinel"]["cause"], "test_regression")  # unchanged, it reverts
 
     def test_a_sentinel_it_cannot_verify_writes_nothing(self):
         self.merged_then_watched(RED_AT_HEAD)
