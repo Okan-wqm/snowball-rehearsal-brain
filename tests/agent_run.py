@@ -244,6 +244,7 @@ length and its name pattern are not copied).
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime
 import hashlib
 import json
@@ -573,16 +574,19 @@ def check_places(findings: list[dict], root: str, data: bytes, name: str, amends
 
 
 def check_shown(findings: list[dict], root: str) -> None:
-    """Rule 4: each ``shown_by`` of findings being written names a test file of ``root`` that defines the test."""
+    """Rule 4: each ``shown_by`` of findings being written names a test file of ``root`` that defines the test:
+    python reads the file and a function of that name stands at its top level or in a class of its top level."""
     for f in findings:
         if SHOWN_BY in f:
             path, test = SHOWN.fullmatch(f[SHOWN_BY]).groups()
             try:
-                with open(os.path.join(root, path), encoding="utf-8") as fh:
-                    text = fh.read()
-            except (OSError, UnicodeDecodeError):
-                text = ""
-            if not re.search(r"^\s*def %s\(" % test, text, re.M):
+                with open(os.path.join(root, path), "rb") as fh:
+                    module = ast.parse(fh.read())
+            except (OSError, SyntaxError, ValueError):      # no file, or one python does not read
+                raise Fault("shown_by_no_test:%d" % f["n"]) from None
+            scopes = [module] + [n for n in module.body if isinstance(n, ast.ClassDef)]
+            if not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == test
+                       for scope in scopes for n in scope.body):
                 raise Fault("shown_by_no_test:%d" % f["n"])
 
 

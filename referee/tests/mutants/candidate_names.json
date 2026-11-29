@@ -48,8 +48,8 @@
   {
    "id": "children_reasons_not_raised",
    "file": "loop/gitobj.py",
-   "old": "    if reasons:\n        raise PulledError(sorted(set(reasons)))\n    return [(name, kind, sha)",
-   "new": "    return [(name, kind, sha)",
+   "old": "    if reasons:\n        raise PulledError(sorted(set(reasons)))\n    return out\n",
+   "new": "    return out\n",
    "tests": [
     "test_gitobj.Walk"
    ]
@@ -165,8 +165,8 @@
   {
    "id": "decide_trusts_a_verified_entry_of_a_refused_name",
    "file": "loop/decide.py",
-   "old": "sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}",
-   "new": "sorted(set(CR.kos_reasons(index.get(cid))))}",
+   "old": "(CR.kos_reasons(index.get(cid)) or [NO_ID]) + closed",
+   "new": "CR.kos_reasons(index.get(cid)) + closed",
    "tests": [
     "test_loop_yaz.YazJob"
    ]
@@ -174,10 +174,55 @@
   {
    "id": "decide_does_not_read_kos_for_a_refused_name",
    "file": "loop/decide.py",
-   "old": "sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}",
-   "new": "[NO_ID]}",
+   "old": "(CR.kos_reasons(index.get(cid)) or [NO_ID]) + closed",
+   "new": "[NO_ID] + closed",
    "tests": [
     "test_loop_yaz.YazJob"
+   ]
+  },
+  {
+   "id": "decide_a_refused_name_passes_the_closed_gate",
+   "file": "loop/decide.py",
+   "old": "or [NO_ID]) + closed + list(frozen)",
+   "new": "or [NO_ID]) + list(frozen)",
+   "tests": [
+    "test_loop_yaz.ClosedGate"
+   ]
+  },
+  {
+   "id": "decide_a_refused_name_is_not_frozen",
+   "file": "loop/decide.py",
+   "old": "or [NO_ID]) + closed + list(frozen)",
+   "new": "or [NO_ID]) + closed",
+   "tests": [
+    "test_loop_yaz.ClosedGate"
+   ]
+  },
+  {
+   "id": "a_name_with_a_slash_is_shown_as_text",
+   "file": "loop/gitobj.py",
+   "old": "return name if name and \"/\" not in name else",
+   "new": "return name if name else",
+   "tests": [
+    "test_gitobj.Walk"
+   ]
+  },
+  {
+   "id": "an_empty_name_is_shown_as_text",
+   "file": "loop/gitobj.py",
+   "old": "return name if name and \"/\" not in name else",
+   "new": "return name if \"/\" not in name else",
+   "tests": [
+    "test_loop_cek.Brain"
+   ]
+  },
+  {
+   "id": "children_take_a_name_twice",
+   "file": "loop/gitobj.py",
+   "old": "        if raw in seen:\n            reasons.append(\"tree_duplicate:%s\" % shown(raw))\n        elif kind is None:",
+   "new": "        if kind is None:",
+   "tests": [
+    "test_gitobj.Walk"
    ]
   }
  ]

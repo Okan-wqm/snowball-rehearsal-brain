@@ -27,22 +27,24 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   (``loop.gitobj.lookup``: absent, a link, a tree, a gitlink, or a link or file on the way).
 - ``candidates_not_directory``: ``candidates`` or ``candidates/<id>`` is an entry that is not a tree (a link, a
   file, a gitlink, a malformed mode). When ``candidates`` or, under it, ``candidates/<id>`` is absent, the target
-  has no ready candidates. ``candidates/<id>`` is walked whole (``loop.gitobj.walk``). A ``loop.gitobj`` reason
-  of a brain read (the commit, the trees on the way, the walk) is listed as ``brain:<reason>``, e.g.
+  has no ready candidates. A ``loop.gitobj`` reason
+  of a brain read (the commit, the trees on the way, a candidate's walk) is listed as ``brain:<reason>``, e.g.
   ``brain:commit_unreadable``, ``brain:tree_submodule:<cid>/x``, so it is not taken for the target's.
   The entries of ``candidates/<id>`` are read from its one tree object (``loop.gitobj.children``), then:
   a directory whose name is a candidate id (``runner.candidate_rerun.ID``, without a dot) is walked whole and
   is a candidate when it holds exactly the three entries, each a file, else ``candidate_invalid:<name>``;
-  a directory whose name is no candidate id (``a.b``, ``.hidden``, ``-x``, a name of 129 characters) is
-  carried by its name alone, in ``pulled``'s ``refused.json``: nothing under it is read, so nothing under it
-  can refuse the pull, and ``koş`` refuses that candidate alone with ``candidate_id_invalid`` while the
-  candidates beside it run (tohum/29u:66-68); an entry that is no directory (a file, a link) is
+  a directory of any other name (``a.b``, ``.hidden``, ``-x``, a name of 129 characters, ``.git``, a name
+  that is not UTF-8) is carried by its name alone, in ``pulled``'s ``refused.json``: nothing under it is read,
+  so nothing under it can refuse the pull, and ``koş`` refuses that candidate alone with
+  ``candidate_id_invalid`` while the candidates beside it run (tohum/29u:66-68). The name is carried as
+  ``loop.gitobj.shown`` gives it: its text, and ``bytes/<hex>`` for a name with no UTF-8 reading (or empty, or
+  holding a ``/``), so each name has its own. An entry that is no directory (a file, a link) is
   ``candidate_invalid:<name>`` whatever its name, and a gitlink ``brain:tree_submodule:<name>``: the page
   speaks of a candidate's directory, and a stray entry beside them still refuses the target's pull, which is
-  this module's choice. Every entry is taken; none is skipped. Not reached, stated: a name the tree reader
-  itself refuses (not UTF-8, ``.git`` in any case, a duplicate: ``brain:tree_name``, ``brain:tree_duplicate``)
-  refuses the whole pull, since such a name cannot be carried as text; and a name's length has no bound here
-  but git's and the artifact's.
+  this module's choice. Every entry is taken; none is skipped. What still refuses the whole pull for a
+  directory's sake: a tree that lists a name twice (``brain:tree_duplicate:<name>``) and an entry whose mode is
+  none (``brain:tree_mode:<name>:<mode>``: whether it is a directory is not known). A name's length has no
+  bound here but git's and the artifact's.
 - **Entry** (tohum/26j "İzin listesi, MF9": the entry trigger is data committed at the brain SHA the bootstrap
   referee accepted, the entry request ``{organ_ids}``). At ``brain_commit`` the request is the file
   ``accept.json`` of the brain's root, a JSON document ``gate.allowlist.request`` takes (exactly ``{organ_ids}``,

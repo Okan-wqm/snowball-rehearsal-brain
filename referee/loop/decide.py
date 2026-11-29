@@ -56,8 +56,9 @@ is the one the cycle started from: the id of the merge this cycle chooses is use
 **A ready candidate whose name is no candidate id** (tohum/29u:66-68; ``art.refused``, ``loop.pulled``'s
 ``refused.json``: its directory's name, none of its files) is a reject with ``koş``'s reasons for that name
 alone (``kos:candidate_id_invalid``; ``kos:missing`` when the index has no entry for it), and
-``candidate_id_invalid`` itself when the index calls such a name verified. Nothing else is judged for it: it has
-no diff here. The reject is that candidate's alone; the candidates beside it are judged as above. No run-time
+``candidate_id_invalid`` itself when the index calls such a name verified, beside what every ready candidate
+carries whatever its diff: the closed gate's reason (``no_organ``) and each reason of ``frozen``. Nothing else
+is judged for it: it has no diff here. The reject is that candidate's alone; the candidates beside it are judged as above. No run-time
 candidate has such a name (``loop.candidates.ids``).
 
 **A run-time candidate** (P1 MF12, tohum/26j "Aday yolu", test 58; ``loop.candidates``), in every cycle but the
@@ -256,7 +257,8 @@ def decide(art: P.Pulled, recipe: Any, tree: str, results: str, control: Any,
             decisions[cid] = {"decision": "reject", "reasons": [TWICE]}
             continue
         if cid in art.refused:
-            decisions[cid] = {"decision": "reject", "reasons": sorted(set(CR.kos_reasons(index.get(cid)))) or [NO_ID]}
+            reasons = (CR.kos_reasons(index.get(cid)) or [NO_ID]) + closed + list(frozen)
+            decisions[cid] = {"decision": "reject", "reasons": sorted(set(reasons))}
             continue
         if cand is NOT_RERUN:
             continue

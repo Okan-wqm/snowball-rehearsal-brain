@@ -295,7 +295,7 @@ class Brain(unittest.TestCase):
         cases.append(("a fourth file", "extra"))
         self.assertEqual(self.refused(), sorted("candidate_invalid:%s" % name for _, name in cases))
 
-    NO_ID = (".hidden", "-x", "_x", "a.b", "1.2", "x" * 129, "bad name", "good\n", "caf\u00e9")
+    NO_ID = (".hidden", "-x", "_x", "a.b", "1.2", "x" * 129, "bad name", "good\n", "caf\u00e9", ".git", ".GIT")
 
     def test_a_directory_whose_name_is_no_candidate_id_is_carried_by_its_name_alone(self):
         """tohum/29u:66-68: such a ready candidate is refused in ``koş``, that candidate alone, so ``çek`` hands on
@@ -326,26 +326,47 @@ class Brain(unittest.TestCase):
         self.brain[root + ".hidden/sub"] = ("160000", b"x")
         self.brain[root + "-x/deep/odd"] = ("1x", b"x")
         self.brain[root + "_x/.GIT/x"] = b"x"
+        self.brain[root + ".GIT/x"] = b"x"
         self.assemble()
-        self.assertEqual(P.read(self.out).refused, ("-x", ".hidden", "_x", "a.b"))
+        self.assertEqual(P.read(self.out).refused, ("-x", ".GIT", ".hidden", "_x", "a.b"))
         self.assertEqual(sorted(P.read(self.out).candidates), ["breaks", "good"])
         shutil.rmtree(self.out)
         # the same under a candidate id is that directory's reason, as before
         self.brain[root + "good/sub"] = ("160000", b"x")
         self.assertEqual(self.refused(), ["brain:tree_submodule:good/sub"])
 
-    def test_an_entry_of_candidates_the_tree_reader_refuses_refuses_the_pull(self):
+    def test_a_gitlink_or_a_mode_that_is_none_among_the_candidates_refuses_the_pull(self):
         root = "candidates/t1/"
         for name, change, reason in (
                 ("a gitlink", {root + "a.b": ("160000", b"x")}, "brain:tree_submodule:a.b"),
                 ("a gitlink named as a candidate", {root + "sub": ("160000", b"x")}, "brain:tree_submodule:sub"),
                 ("a mode that is none", {root + "a.b": ("1x", b"x")}, "brain:tree_mode:a.b:1x"),
-                ("a name git refuses", {root + ".GIT/x": b"x"}, "brain:tree_name:.GIT")):
+                ("a file whose name git refuses", {root + ".GIT": b"x"}, "candidate_invalid:.GIT")):
             with self.subTest(name):
                 kept = dict(self.brain)
                 self.brain.update(change)
                 self.assertEqual(self.refused(), [reason])
                 self.brain = kept
+
+    def test_a_directory_name_the_walk_refuses_is_carried_too(self):
+        """Names no path can hold (not UTF-8, empty, ``.``, ``..``, one with a ``/``) are no candidate ids: each
+        is carried, by a text of its own, and the candidate beside them is read."""
+        objects: dict = {}
+        files = [(b"100644", f.encode(), S.put(objects, "blob", b"x")) for f in sorted(P.CANDIDATE_FILES)]
+        cand = S.tree(objects, files)
+        gone = "c" * 40         # nothing under such a name is read: its tree need not be there
+        names = [b"", b".", b"..", b"a/b", b"\xff", b"caf\xe9", b"bytes.ff"]
+        t1 = S.tree(objects, [(b"40000", n, gone) for n in names] + [(b"40000", b"good", cand)])
+        root = S.tree(objects, [(b"40000", b"candidates", S.tree(objects, [(b"40000", b"t1", t1)]))])
+        got, named, reasons = C._candidates(objects.__getitem__, S.commit(objects, root), "t1")
+        self.assertEqual((sorted(got), reasons), (["good"], []))
+        self.assertEqual(named, [".", "..", "bytes.ff", "bytes/", "bytes/612f62", "bytes/636166e9", "bytes/ff"])
+        self.assertTrue(P._refused_valid(named))
+        twice = S.tree(objects, [(b"40000", b"\xff", gone), (b"40000", b"\xff", gone), (b"40000", b"good", cand)])
+        root = S.tree(objects, [(b"40000", b"candidates", S.tree(objects, [(b"40000", b"t1", twice)]))])
+        with self.assertRaises(P.PulledError) as ctx:
+            C._candidates(objects.__getitem__, S.commit(objects, root), "t1")
+        self.assertEqual(ctx.exception.reasons, ["tree_duplicate:bytes/ff"])
 
     def test_candidates_must_be_trees(self):
         cands = {p: v for p, v in self.brain.items() if p.startswith("candidates/")}

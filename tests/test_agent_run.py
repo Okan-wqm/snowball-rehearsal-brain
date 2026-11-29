@@ -70,7 +70,11 @@ def shows(root: str) -> None:
     """Put the test ``SHOWS`` names into ``root``."""
     os.makedirs(os.path.join(root, "tests"), exist_ok=True)
     with open(os.path.join(root, "tests", "test_shows.py"), "w", encoding="utf-8") as f:
-        f.write("class T:\n    def test_it_is_not_there(self):\n        pass\n\n    def helper(self):\n        pass\n")
+        f.write("class T:\n    def test_it_is_not_there(self):\n        pass\n\n    def helper(self):\n        pass\n"
+                "\nX = \"\"\"\ndef test_in_a_string(self):\n    pass\n\"\"\"\n"
+                "\ndef helper():\n    def test_in_a_function():\n        pass\n")
+    with open(os.path.join(root, "tests", "test_broken.py"), "w", encoding="utf-8") as f:
+        f.write("class T:\n    def test_it_is_not_there(self):\n        pass\n  x\n")
 
 
 def finding3(n: int, verdict: str = A.UNJUDGED, evidence=None, carried_in=None, repeat_of=None) -> dict:
@@ -634,6 +638,9 @@ class Record(Base):
                 (own(shown_by="tests/test_shows.py::test_absent"), "shown_by_no_test:1"),
                 (own(shown_by="tests/test_shows.py::test_it_is_not"), "shown_by_no_test:1"),   # a prefix of a name
                 (own(shown_by="tests/test_gone.py::test_it_is_not_there"), "shown_by_no_test:1"),
+                (own(shown_by="tests/test_shows.py::test_in_a_string"), "shown_by_no_test:1"),
+                (own(shown_by="tests/test_shows.py::test_in_a_function"), "shown_by_no_test:1"),
+                (own(shown_by="tests/test_broken.py::test_it_is_not_there"), "shown_by_no_test:1"),  # no python
                 (own(shown_by="tests/test_shows.py::helper"), "bad_finding:1"),               # not a test
                 (own(shown_by="tests/shows.py::test_it_is_not_there"), "bad_finding:1"),      # not a test file
                 (own(shown_by="tests/../tests/test_shows.py::test_it_is_not_there"), "bad_finding:1"),

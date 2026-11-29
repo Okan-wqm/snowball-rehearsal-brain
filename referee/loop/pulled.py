@@ -81,8 +81,8 @@ with ``candidate_id_invalid``, that candidate alone). ``refused.json`` is always
 of ``candidates/<target>/``'s directories that are no candidate id, as ``çek`` read them; no file of such a
 directory is carried, so its name is all the later jobs have of it (``Pulled.refused``; ``koş`` gives each its
 entry of the index and ``yaz`` its reject). It must be a list of distinct non-empty strings, none a candidate
-id, else ``refused_invalid`` (``write`` refuses it the same way). A name is carried as JSON text and is never a
-path of the artifact.
+id, else ``refused_invalid`` (``write`` refuses it the same way). A name is carried as JSON text (``loop.gitobj.shown``: ``bytes/<hex>``
+for a name that has none of its own) and is never a path of the artifact.
 ``state/`` is what the jobs after D1 know of the cycle's state: the ledger the stage brake sums (D4) and that D6
 extends, the ``status.md`` whose block D6 regenerates, the heads D6 writes on and D7 watches; a job reads it here,
 never from the target.

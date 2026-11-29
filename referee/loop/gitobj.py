@@ -19,8 +19,10 @@ git's accumulation in a 32-bit ``unsigned int`` (higher digits fall off) reads t
 is real git's reading of 35 such modes.
 
 **Walk** (``entries`` from a commit, ``walk`` from a tree): each tree object, depth first, every entry read and
-verified. ``children`` reads one tree object alone: its entries' names, kinds and ids, nothing under them (the
-names, duplicates and modes judged as the walk judges them; a gitlink is an entry of kind ``submodule`` there). Reasons (``PulledError``; every one found is listed, sorted, the walk goes on past a bad entry):
+verified. ``children`` reads one tree object alone: its entries' names (``shown``), kinds and ids, nothing
+under them; there no name is refused and a gitlink is an entry of kind ``submodule``, and only the tree's own
+reasons, ``tree_duplicate`` and ``tree_mode`` are raised. Reasons (``PulledError``; every one found is listed,
+sorted, the walk goes on past a bad entry):
 
 - ``object_missing:<sha>`` (the source has no such object), ``object_mismatch:<sha>`` (its id or type is not
   the one asked for, e.g. a tree entry naming a blob), ``commit_unreadable`` (no ``tree <sha>`` first line),
@@ -157,35 +159,35 @@ def tree_of(source: Source, commit: str) -> str:
     return _tree_sha(read(source, commit, "commit"))
 
 
-def _listed(source: Source, tree: str, prefix: str) -> tuple[list[tuple[str, str, int, str]], list[str]]:
-    """``(path, kind, permission, sha)`` of each entry of the one tree ``tree`` that has a name and a mode, its
-    path ``prefix`` and its name, and the reasons of the others; no entry's own object is read."""
-    out: list[tuple[str, str, int, str]] = []
-    reasons: list[str] = []
-    seen: set[bytes] = set()
-    for mode, raw, sha in parse_tree(read(source, tree, "tree"), tree):
-        name, ok = _name(raw)
-        path = prefix + name
-        if not ok:
-            reasons.append("tree_name:%s" % path)
-        elif raw in seen:
-            reasons.append("tree_duplicate:%s" % path)
-        elif canonical(mode) is None:
-            reasons.append("tree_mode:%s:%s" % (path, mode.decode("ascii", "replace")))
-        else:
-            out.append((path, *canonical(mode), sha))
-        seen.add(raw)
-    return out, reasons
+def shown(raw: bytes) -> str:
+    """An entry's name as text, one text for each name: its UTF-8 reading when it has one that is not empty and
+    holds no ``/``, else ``bytes/`` and the name's bytes in hex (no name of the first kind holds a ``/``)."""
+    try:
+        name = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        name = ""
+    return name if name and "/" not in name else "bytes/" + raw.hex()
 
 
 def children(source: Source, tree: str) -> list[tuple[str, str, str]]:
-    """``(name, kind, sha)`` of each entry of the one tree ``tree``, in its order, ``kind`` ``canonical``'s;
-    nothing under an entry is read. ``PulledError`` with the tree's own reasons and those of its names and
-    modes (``tree_name``, ``tree_duplicate``, ``tree_mode``)."""
-    found, reasons = _listed(source, tree, "")
+    """``(shown(name), kind, sha)`` of each entry of the one tree ``tree``, in its order, ``kind``
+    ``canonical``'s; no name is refused and nothing under an entry is read. ``PulledError`` with the tree's own
+    reasons, ``tree_duplicate:<name>`` (a name listed twice) and ``tree_mode:<name>:<mode>``."""
+    out: list[tuple[str, str, str]] = []
+    reasons: list[str] = []
+    seen: set[bytes] = set()
+    for mode, raw, sha in parse_tree(read(source, tree, "tree"), tree):
+        kind = canonical(mode)
+        if raw in seen:
+            reasons.append("tree_duplicate:%s" % shown(raw))
+        elif kind is None:
+            reasons.append("tree_mode:%s:%s" % (shown(raw), mode.decode("ascii", "replace")))
+        else:
+            out.append((shown(raw), kind[0], sha))
+        seen.add(raw)
     if reasons:
         raise PulledError(sorted(set(reasons)))
-    return [(name, kind, sha) for name, kind, _, sha in found]
+    return out
 
 
 def walk(source: Source, tree: str, prefix: str = "") -> list[Entry]:
@@ -197,12 +199,22 @@ def walk(source: Source, tree: str, prefix: str = "") -> list[Entry]:
     while stack:
         prefix, tree = stack.pop()
         try:
-            listed, bad = _listed(source, tree, prefix)
+            listed = parse_tree(read(source, tree, "tree"), tree)
         except PulledError as exc:
             reasons += exc.reasons
             continue
-        reasons += bad
-        for path, kind, perm, sha in listed:
+        seen: set[bytes] = set()
+        for mode, raw, sha in listed:
+            name, ok = _name(raw)
+            path = prefix + name
+            if not ok:
+                reasons.append("tree_name:%s" % path)
+                continue
+            if raw in seen:
+                reasons.append("tree_duplicate:%s" % path)
+                continue
+            seen.add(raw)
+            kind, perm = canonical(mode) or (None, 0)
             try:
                 if kind == "dir":
                     out.append(Entry(path, "dir", perm, b""))
@@ -217,8 +229,10 @@ def walk(source: Source, tree: str, prefix: str = "") -> list[Entry]:
                         reasons.append("tree_link:%s" % path)
                         continue
                     out.append(Entry(path, "link", perm, target))
-                else:
+                elif kind == "submodule":
                     reasons.append("tree_submodule:%s" % path)
+                else:
+                    reasons.append("tree_mode:%s:%s" % (path, mode.decode("ascii", "replace")))
             except PulledError as exc:
                 reasons += exc.reasons
     if reasons:

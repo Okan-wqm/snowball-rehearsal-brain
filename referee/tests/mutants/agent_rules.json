@@ -810,15 +810,6 @@
    "tests": [
     "test_agent_rules.py"
    ]
-  },
-  {
-   "id": "an_unshown_refusal_in_the_diff_does_not_refute",
-   "file": "tests/agent_rules.py",
-   "old": "REFUTED if unstated or carried or unshown else HELD",
-   "new": "REFUTED if unstated or carried else HELD",
-   "tests": [
-    "test_agent_rules.py"
-   ]
   }
  ]
 }

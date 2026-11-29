@@ -313,6 +313,17 @@ class ClosedGate(Cycle):
         self.rewrite(state=LW.listed(state_files()), organs=LW.ORGANS)
         self.assertEqual(self.reasons(self.decide())["good"], ["no_organ"])
 
+    def test_a_ready_candidate_whose_name_is_no_id_carries_what_every_ready_candidate_carries(self):
+        """tohum/26j:33-34: after the genesis cycle a ready candidate names no organ, whatever its name; and a
+        freeze's reason is every candidate's."""
+        self.kos(self.CANDS, refused=["a.b"])
+        got = self.decide()
+        self.assertEqual((got["merge"], self.reasons(got)["a.b"]), (None, ["kos:candidate_id_invalid", "no_organ"]))
+        got = self.decide(frozen=["frozen:stage_budget"])
+        self.assertEqual(self.reasons(got), {"a.b": ["frozen:stage_budget", "kos:candidate_id_invalid", "no_organ"],
+                                             "good": ["frozen:stage_budget", "no_organ"],
+                                             "breaks": ["frozen:stage_budget", "no_organ", "tests_red"]})
+
     def test_the_genesis_cycle_keeps_stage_0_s_rule(self):
         genesis = {"heads": dict(HEADS, **{B.STATE: None}), "state": {p: b"" for p in B.STATE_CHAINS}}
         self.kos(self.CANDS, **genesis)

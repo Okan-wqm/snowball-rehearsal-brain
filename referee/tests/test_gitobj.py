@@ -253,12 +253,16 @@ class Walk(unittest.TestCase):
         self.assertEqual(G.children(objects.__getitem__, root),
                          [("a.b", "file", blob), ("dir", "dir", sub), ("gone", "dir", "c" * 40), ("link", "link", blob),
                           ("mod", "submodule", "d" * 40)])
-        bad = S.tree(objects, entries + [(b"100644", b".git", blob), (b"100644", b"\xfe", blob),
-                                         (b"100644", b"link", blob), (b"1006x4", b"odd", blob)])
+        # no name is refused: each is given as its own text (``shown``)
+        named = S.tree(objects, [(b"40000", n, sub) for n in (b"", b".", b"..", b".GIT", b"a/b", b"\xfe", b"bytes")])
+        self.assertEqual([name for name, _, _ in G.children(objects.__getitem__, named)],
+                         ["bytes/", ".", "..", ".GIT", "bytes/612f62", "bytes/fe", "bytes"])
+        bad = S.tree(objects, entries + [(b"100644", b"link", blob), (b"1006x4", b"odd", blob),
+                                         (b"1006x4", b"\xfe", blob), (b"100644", b"\xfe", blob)])
         with self.assertRaises(P.PulledError) as ctx:
             G.children(objects.__getitem__, bad)
-        self.assertEqual(ctx.exception.reasons, sorted(["tree_name:.git", "tree_name:\ufffd", "tree_duplicate:link",
-                                                        "tree_mode:odd:1006x4"]))
+        self.assertEqual(ctx.exception.reasons, sorted(["tree_duplicate:link", "tree_mode:odd:1006x4",
+                                                        "tree_mode:bytes/fe:1006x4", "tree_duplicate:bytes/fe"]))
         with self.assertRaises(P.PulledError) as ctx:
             G.children(objects.__getitem__, blob)
         self.assertEqual(ctx.exception.reasons, ["object_missing:%s" % blob])

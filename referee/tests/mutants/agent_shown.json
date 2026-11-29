@@ -1,0 +1,59 @@
+{
+ "root": ".",
+ "mutants": [
+  {
+   "id": "record_does_not_look_for_the_shown_test",
+   "file": "tests/agent_run.py",
+   "old": "    check_run2(run, written=True)\n    check_shown(run[\"findings\"], root)\n",
+   "new": "    check_run2(run, written=True)\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "amend_does_not_look_for_the_shown_test",
+   "file": "tests/agent_run.py",
+   "old": "    check_findings2(run[\"findings\"], written=True)\n    check_shown(run[\"findings\"], root)\n",
+   "new": "    check_findings2(run[\"findings\"], written=True)\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "a_refusal_in_the_diff_is_written_unshown",
+   "file": "tests/agent_run.py",
+   "old": "        if written and refused_own and SHOWN_BY not in f:\n",
+   "new": "        if False:\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "an_unshown_refusal_in_the_diff_does_not_refute",
+   "file": "tests/agent_rules.py",
+   "old": "REFUTED if unstated or carried or unshown else HELD",
+   "new": "REFUTED if unstated or carried else HELD",
+   "tests": [
+    "test_agent_rules.py"
+   ]
+  },
+  {
+   "id": "a_test_in_a_function_is_shown",
+   "file": "tests/agent_run.py",
+   "old": "for scope in scopes for n in scope.body):",
+   "new": "for n in ast.walk(module)):",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "a_file_python_does_not_read_shows",
+   "file": "tests/agent_run.py",
+   "old": "            except (OSError, SyntaxError, ValueError):      # no file, or one python does not read\n                raise Fault(\"shown_by_no_test:%d\" % f[\"n\"]) from None\n",
+   "new": "            except (OSError, SyntaxError, ValueError):\n                continue\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  }
+ ]
+}
