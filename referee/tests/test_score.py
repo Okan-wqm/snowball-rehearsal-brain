@@ -390,12 +390,21 @@ class Composed(Base):
         fewer = self.harness(self.policy(), findings, cases[1:])
         self.assertEqual((fewer["report"]["verdict"], fewer["verdict_reason"], fewer["uncased_rules"]),
                          ("UNMEASURABLE", "rule_without_case", [["eslint", "dot-notation"]]))
-        # a copy has no census vector (tohum/26q (10)): the same cases and findings, no count and no PASS
-        for kind in ("copy", "other", None):
-            copy = self.harness(self.policy(), findings, cases, kind=kind)
-            self.assertEqual((copy["hits"], copy["report"]["census"], copy["report"]["verdict"], copy["verdict_reason"]),
+        # a kind with no census vector (tohum/26q (10)): the same cases and findings, no count and no PASS
+        for kind in ("real", "other", None):
+            none = self.harness(self.policy(), findings, cases, kind=kind)
+            self.assertEqual((none["hits"], none["report"]["census"], none["report"]["verdict"], none["verdict_reason"]),
                              (7, None, "UNMEASURABLE", "census_vector_absent"), kind)
             self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind=kind)["report"]["verdict"], "FAIL")
+        # the copy's set (tohum/29zc, 186 rules) holds two of the toy's seven: the same cases and findings count
+        # those two, the other five are named outside the set, and 184 rules of the set have no case
+        copy = self.harness(self.policy(), findings, cases, kind="copy")
+        self.assertEqual((copy["hits"], copy["report"]["census"], copy["report"]["verdict"], copy["verdict_reason"]),
+                         (7, {"rules_total": 186, "rules_covered": 2, "misses": 0}, "UNMEASURABLE", "rule_without_case"))
+        self.assertEqual(copy["outside_rules"], [["eslint", rule] for rule in TOY_RULES if rule not in ("no-var", "prefer-const")])
+        self.assertEqual((len(copy["uncased_rules"]), sorted(map(tuple, copy["uncased_rules"]))),
+                         (184, sorted(CC.rules("copy") - {("eslint", "no-var"), ("eslint", "prefer-const")})))
+        self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind="copy")["report"]["verdict"], "FAIL")
 
     def test_each_value_reaches_the_report(self):
         cases, findings = self.toy_hit()

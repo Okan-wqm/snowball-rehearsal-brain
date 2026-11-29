@@ -732,6 +732,51 @@
    ]
   },
   {
+   "id": "copy_census_without_a_rule",
+   "file": "cases/census.py",
+   "old": "\"no-alert\", \"react-hooks/rules-of-hooks\",)),",
+   "new": "\"react-hooks/rules-of-hooks\",)),",
+   "tests": [
+    "test_cases.Census"
+   ]
+  },
+  {
+   "id": "copy_census_rule_in_two_groups",
+   "file": "cases/census.py",
+   "old": "\"aquaculture/no-unpinned-ssrf-fetch\",)),",
+   "new": "\"aquaculture/no-unpinned-ssrf-fetch\", \"no-alert\",)),",
+   "tests": [
+    "test_cases.Census"
+   ]
+  },
+  {
+   "id": "copy_census_group_in_other_units",
+   "file": "cases/census.py",
+   "old": "    ((\"libs/storage\", \"platform/libs/outbox\",), (",
+   "new": "    ((\"libs/storage\", \"web/modules/hr-module\",), (",
+   "tests": [
+    "test_cases.Census"
+   ]
+  },
+  {
+   "id": "copy_census_the_catalogs_two_rules",
+   "file": "cases/census.py",
+   "old": "    \"copy\": frozenset(ENABLED_IN),",
+   "new": "    \"copy\": frozenset((\"eslint\", rule) for rule in (\"no-var\", \"prefer-const\")),",
+   "tests": [
+    "test_score.Composed"
+   ]
+  },
+  {
+   "id": "copy_census_absent",
+   "file": "cases/census.py",
+   "old": "    \"copy\": frozenset(ENABLED_IN),\n",
+   "new": "",
+   "tests": [
+    "test_score.Composed"
+   ]
+  },
+  {
    "id": "yoda_after_typeof",
    "file": "cases/build.py",
    "old": "r\"^((?:(?!(?<![\\w$])typeof(?![\\w$])).)*?)",

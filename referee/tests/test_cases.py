@@ -19,7 +19,9 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
   toy fixture the proposal is the one ESLint was captured on (``tests/fixtures/toy-mutations.json``,
   ``tests/capture_toy_mutations.py``) and ``judge`` reads those runs: every rule of the toy's census has a valid
   mutation, the counts by hand; the ``produce`` command as the seed's ``census`` vectors run it; the toy's set
-  (``cases.census``) is the vectors' rules;
+  (``cases.census``) is the vectors' rules; the copy's table (tohum/29zc) by the page's numbers, the two of its
+  rules the catalog can make, and, where the seed's vector file is, its rules and their units as the
+  ``census_copy`` cases give them;
 - the judgement (``Judgement``): each reason; a violation a hunk shifted is not new;
 - the case (``Built``): the fields, the group read on the tree; ``koş``'s refusal, a missing entry, a run file
   that is not the index's;
@@ -407,9 +409,43 @@ class Census(unittest.TestCase):
         self.assertEqual(CC.rules("toy"), {("eslint", rule) for rule in CENSUS})
         self.assertLessEqual(CC.rules("toy"), set(CB.rules()))
         self.assertEqual(set(CB.rules()) - CC.rules("toy"), {("eslint", "eqeqeq")})
-        for kind in ("copy", "real", "", None, 1, ["toy"]):
+        for kind in ("real", "", "Copy", "copy ", None, 1, ["toy"], ("copy",)):
             self.assertIsNone(CC.rules(kind), kind)
-        self.assertEqual(sorted(CC.RULES), ["toy"])
+        self.assertEqual(sorted(CC.RULES), ["copy", "toy"])
+
+    def test_the_copys_census_is_the_pages_table(self):
+        # tohum/29zc:16-19, the numbers by hand: the units' sets, their union, a rule's number of units, and the
+        # rules of the web modules only
+        units = {"platform/libs/outbox": 127, "libs/storage": 130, "web/modules/messaging-module": 182,
+                 "web/modules/hr-module": 103}
+        copy = CC.rules("copy")
+        self.assertEqual((len(copy), {tool for tool, _ in copy}), (186, {"eslint"}))
+        self.assertEqual(copy, set(CC.ENABLED_IN))
+        self.assertEqual(sum(len(group) for _, group in CC.COPY), 186)      # a rule is in one group
+        self.assertEqual(len({frozenset(names) for names, _ in CC.COPY}), len(CC.COPY))
+        for names, group in CC.COPY:
+            self.assertEqual((len(set(names)), type(group)), (len(names), tuple), names)
+            for rule in group:
+                self.assertEqual(CC.ENABLED_IN["eslint", rule], frozenset(names), rule)
+        self.assertEqual({unit: sum(unit in names for names in CC.ENABLED_IN.values()) for unit in units}, units)
+        self.assertEqual(set().union(*CC.ENABLED_IN.values()), set(units))
+        by_count = [sum(len(names) == n for names in CC.ENABLED_IN.values()) for n in (4, 3, 2, 1)]
+        self.assertEqual(by_count, [101, 25, 3, 57])
+        web = {"web/modules/messaging-module", "web/modules/hr-module"}
+        self.assertEqual(sum(names <= web for names in CC.ENABLED_IN.values()), 56)
+        self.assertEqual(sum(names == {"web/modules/messaging-module"} for names in CC.ENABLED_IN.values()), 54)
+        # the copy's set is not the toy's and not the catalog's (tohum/29za): it holds two rules of each
+        self.assertEqual(copy & CC.rules("toy"), {("eslint", "no-var"), ("eslint", "prefer-const")})
+        self.assertEqual(copy & set(CB.rules()), {("eslint", "no-var"), ("eslint", "prefer-const")})
+
+    def test_the_library_makes_two_of_the_copys_rules(self):
+        # what ``produce`` answers for the copy's set as the catalog stands: 184 of the 186 have no operator
+        made = sorted(rule for tool, rule in CC.rules("copy") if CB.producible(tool, rule))
+        self.assertEqual(made, ["no-var", "prefer-const"])
+        for rule in ("no-var", "no-console", "@typescript-eslint/no-unused-vars", "react-hooks/rules-of-hooks"):
+            self.assertIn(("eslint", rule), CC.rules("copy"))
+            self.assertEqual(produce("produce", "eslint", rule), (0, '{"producible": %s}\n' % str(rule == "no-var").lower()),
+                             rule)
 
     def test_produce_as_the_census_vectors_run_it(self):
         for rule in CENSUS + ("eqeqeq",):
@@ -438,6 +474,23 @@ class Census(unittest.TestCase):
             self.assertEqual(produce(*words[3:]), (0, '{"producible": true}\n'), case["id"])
             self.assertEqual(produce(*case["changed"]["cmd"].split()[3:]), (0, '{"producible": false}\n'), case["id"])
         self.assertEqual(asked, CC.rules("toy"))
+
+    @unittest.skipUnless(os.path.exists(VEC), "the seed's vector file is not here")
+    def test_the_seeds_census_copy_vectors_ask_for_the_copys_set_and_name_its_units(self):
+        with open(VEC, encoding="utf-8") as fh:
+            cases = [case for case in json.load(fh) if case["id"].startswith("census_copy.")]
+        asked = {}
+        for case in cases:
+            words = case["cmd"].split()
+            self.assertEqual((words[:4], len(words)), (["python", "-m", "cases.build", "produce"], 6), case["id"])
+            self.assertNotIn(tuple(words[4:]), asked, case["id"])
+            self.assertEqual(case["purpose"].count("; enabled in: "), 1, case["id"])
+            named = case["purpose"].split("; enabled in: ")[1]
+            self.assertTrue(named.endswith("."), case["id"])
+            asked[tuple(words[4:])] = frozenset(named[:-1].split(", "))
+            self.assertEqual(case["changed"]["cmd"], "python -m cases.build produce eslint no-such-rule", case["id"])
+        self.assertEqual(asked, CC.ENABLED_IN)
+        self.assertEqual(set(asked), CC.rules("copy"))
 
 
 class Judgement(unittest.TestCase):
