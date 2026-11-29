@@ -631,8 +631,9 @@ class AcceptRows(TW.StateBase):
         self.assertEqual(self.gh.refs[B.STATE], TW.HEADS[B.STATE])
 
     def test_a_listed_organ_s_entry_without_a_run_id_makes_the_next_cycle_unusable_too(self):
-        """The request stays in the brain after its organ is listed (26j (i)); the sentence of (ii) asks only
-        whether the request names an organ, so a later result without a run id is refused with it."""
+        """A request still in the brain after its organ is listed (26j (i) has it there only while an organ
+        enters; nothing here removes it): the sentence of (ii) asks only whether the request names an organ, so a
+        later result without a run id is refused with it."""
         self.entered(entry(["lint.discover"]))
         head, written = self.gh.refs[B.STATE], len(self.writes())
         with self.assertRaises(TW.J.Unusable) as ctx:

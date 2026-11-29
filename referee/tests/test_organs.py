@@ -252,30 +252,19 @@ class CalledTest(Base):
         self.assertEqual((got["called"], got["valid"], got["reasons"]), (True, False, ["red_control_green"]))
         self.assertEqual(len(self.docker.calls), 2)
 
+    def test_an_entry_that_started_and_ended_126_or_127_is_a_valid_run(self):
+        """tohum/26p:21: a called organ's valid run is kept "giriş noktasının çıkış kodu ne olursa olsun". An entry
+        the image could not start ends with the same two codes and is not told apart here (reports/seed-111)."""
+        for code in (126, 127):
+            d = definition(files={"main.py": ("import sys\nsys.exit(%d)\n" % code).encode(), "lib/word.txt": b"hello"})
+            got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
+            self.assertEqual((got["called"], got["valid"], got["reasons"], got["result"]["exit"]),
+                             (True, True, [], code))
+
     def test_a_failing_entry_point_is_a_result_not_a_refusal(self):
         d = definition(files={"main.py": b"import sys\nsys.exit(3)\n", "lib/word.txt": b"hello"})
         got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
         self.assertEqual((got["called"], got["valid"], got["result"]["exit"]), (True, True, 3))
-
-    def test_an_entry_the_image_cannot_run_is_not_a_valid_run(self):
-        """tohum/26r "İmaj": "dili o imajda olmayan organın koşusu geçerli değildir". docker ends 126 for a command
-        it cannot invoke and 127 for one it cannot find; the stand-in's entry ends with those codes itself."""
-        for code, valid, reasons in ((126, False, ["entry_not_runnable"]), (127, False, ["entry_not_runnable"]),
-                                     (1, True, []), (2, True, []), (124, True, []), (128, True, []), (255, True, [])):
-            with self.subTest(code=code):
-                d = definition(files={"main.py": b"import sys\nsys.exit(%d)\n" % code, "lib/word.txt": b"hello"})
-                got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
-                self.assertEqual((got["called"], got["valid"], got["reasons"], got["result"]["exit"]),
-                                 (True, valid, reasons, code))
-                self.assertEqual((got["result"]["status"], got["result"]["valid"]), ("ok", True))   # the run's own
-        self.assertEqual(set(organs.NOT_RUNNABLE_EXITS), {126, 127})
-        self.assertLess(set(organs.NOT_RUNNABLE_EXITS), set(contained.NOT_RED_EXITS))     # the red control's two
-
-    def test_an_entry_the_image_cannot_run_beside_a_green_control_has_both_reasons(self):
-        d = definition(files={"main.py": b"import sys\nsys.exit(127)\n", "lib/word.txt": b"hello"})
-        got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)},
-                        red=["python3", "/work/probe.py", "exit", "0"])
-        self.assertEqual((got["valid"], got["reasons"]), (False, ["red_control_green", "entry_not_runnable"]))
 
     def test_the_staged_copy_is_removed_when_the_run_refuses(self):
         with self.assertRaises(contained.ContainmentError):
@@ -515,19 +504,6 @@ class LivePath(LK.Base):
         self.write_pulled(accepted={"lint.discover": organs.definition_sha256(fails)}, organs={"lint.discover": fails})
         entry = self.one(self.run_kos(Capture("pkg/green.py")))["index"]["organs"]["lint.discover"]
         self.assertEqual((entry["called"], entry["valid"], entry["reasons"]), (True, False, ["red_control_green"]))
-
-    def test_an_entry_the_image_cannot_run_is_invalid_on_the_line_and_keeps_no_output(self):
-        """tohum/26r "İmaj": the organ's run is not valid; ``koş`` keeps nothing of it (the entry writes a file
-        under ``/out`` before it ends 127, as a wrapper that then fails to find its language would)."""
-        body = b"import sys\nopen(sys.argv[1], 'w').write('x')\nsys.exit(127)\n"
-        lost = {"entry": live_entry(), "files": dict(LIVE_FILES, **{"adapters/lint/main.py": body})}
-        self.write_pulled(accepted={"lint.discover": organs.definition_sha256(lost)}, organs={"lint.discover": lost})
-        got = self.one(self.run_kos(Capture()))
-        entry = got["index"]["organs"]["lint.discover"]
-        self.assertEqual((entry["called"], entry["valid"], entry["reasons"], entry["status"], entry["exit"]),
-                         (True, False, ["entry_not_runnable"], "ok", 127))
-        self.assertEqual(entry["output"], {"sha256": None, "reasons": ["run_invalid"]})
-        self.assertNotEqual(entry["outputs_sha256"], contained.tree_sha256({}))      # it had written a file
 
 
 if __name__ == "__main__":
