@@ -50,8 +50,11 @@ By the tests' verdict:
   row (tohum/26f:14), and every value of an unread fact leaves it a revert. When the verdict names a red test the
   cause is not ``unknown`` (rule 3 or rule 4 holds when no earlier one does). A red that names none
   (``gate.sentinel.decide``'s four runs without a result) is reverted with the rule's cause too, ``unknown`` when
-  the facts state nothing: older than this reading, kept, and against the letter of tohum/07:36-37, which starts
-  a revert on a cause other than ``unknown``; neither page says which holds for it;
+  the facts state nothing: older than this reading and kept. tohum/26f:14 gives a red verdict no end but the
+  revert, tohum/07:36-37 starts a revert on a cause other than ``unknown``: the two do not meet for this red, nor
+  for a red beside an unread fact (reverted here with the cause of the facts read, which the whole rule might
+  not give). Both are asked in ``reports/seed-110``; until an answer the red is reverted, since a merge that
+  itself keeps the facts from being read would otherwise never leave ``brain/integration``;
 - ``green`` or ``flaky`` (the tests name no red test): a revert exactly when the cause is ``build_break`` or
   ``lint_regression``, the two rules that hold with no red test (29j's cases ``lint_regression`` and
   ``lint_per_tool`` have ``red_tests: []``; tohum/07's ratchet: no merge raises a tool's total; tohum/26f's

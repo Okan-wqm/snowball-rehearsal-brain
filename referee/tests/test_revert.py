@@ -383,8 +383,9 @@ class Assess(unittest.TestCase):
 
     def test_a_red_that_names_no_test_is_reverted_with_the_rule_s_cause_unknown_included(self):
         """``gate.sentinel.decide``'s red of four runs without a result: reverted as a red is (tohum/26f:14), with
-        ``unknown`` when the facts state nothing, read or not. Kept from before this reading and against the
-        letter of tohum/07:36-37; stated in the module, held here so that a change of it is seen."""
+        ``unknown`` when the facts state nothing, read or not. Kept from before this reading; tohum/07:36-37
+        starts no revert on ``unknown``, and which page holds for this red is asked in reports/seed-110. The test
+        says what the code does today so that a change of it is seen, not that a page orders it."""
         empty = [{"results": []}] * 4
         self.assertEqual(sentinel.decide(empty)["red"], [])
         for facts, cause in ((dict(FACTS, impact=[]), "unknown"), (dict(FACTS, build_ok=None), "unknown"),
