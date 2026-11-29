@@ -210,8 +210,9 @@ refused tree is ``pulled_invalid``). Then:
   written); the output's ``sentinel`` is ``null`` (nothing watched) or ``{merge_sha, verdict, red?, flaky?, reasons?}``,
   with ``facts`` (``loop.watch.facts``: impact, ``build_ok``, lint before and after: what the rule read is in
   the line whether it reverts or not), and with ``cause`` when ``gate.revert.assess`` of the runs and the facts is a
-  revert (red tests, or a green or flaky verdict at a head that
-  did not build or whose lint rose over the merge's), which D6 reverts. Any other green
+  revert (red tests, or a green or flaky verdict whose facts state ``build_break`` or ``lint_regression``; when they
+  state one is ``gate.revert``'s "The assessment": a total risen over the merge's beside an unread ``build_ok`` does
+  not), which D6 reverts. Any other green
   or flaky verdict is ended by D6's ``events``/``sentinel`` row (seed-043's draft, this brain's stated assumption),
   which finishes the merge in ``ledger.serial``, so the next cycle can merge; a ``null`` verdict writes nothing (the
   merge stays unfinished and the next cycle's ``kos`` watches it again). Then D6 (``yaz_d6``): it needs ``YAZ_ENV`` set (``WRITER_TOKEN``, the

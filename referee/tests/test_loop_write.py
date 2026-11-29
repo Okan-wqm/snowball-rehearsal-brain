@@ -52,11 +52,12 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
 - D8, the revert drill (``loop.drill``) over four cycles on one target, each cycle's ``pulled`` read back from what the
   previous one wrote (``next_cycle``): a commitment (the hash only, the key nowhere in the line), the key's instance
   planted as the cycle's one merge on ``brain/drill/<cycle>`` with its ratchet base and plant rows, the next cycle's
-  ``kos`` watching it red and ``yaz`` reverting it (D7) while the drill waits, then the key revealed and judged
+  ``kos`` watching it and ``yaz`` reverting it (D7) while the drill waits, then the key revealed and judged
   ``PASS`` (by the loop and by ``harness.revert_drill``'s command) and the next drill committed, for a planted test
-  regression and a planted lint regression, the fixtures (``DRILL_FIXTURES``, tohum/26f) bound to the checkout's
-  counter; the fixtures' build break, which stage 0's D7 reverts as a test regression, is judged ``FAIL`` and the
-  job ends ``drill_fail``; the plant waits for a candidate's merge and its sentinel; a changed seed or a patch that
+  regression, a planted lint regression and a planted build break, the fixtures (``DRILL_FIXTURES``, tohum/26f)
+  bound to the checkout's counter; a planted merge nothing sees, or one whose cause the loop gives differs from
+  the fixtures', is judged ``FAIL`` and the job ends ``drill_fail``; the plant waits for a candidate's merge and its
+  sentinel; a changed seed or a patch that
   no longer applies commits again, and fixtures that do not fit commit nothing; without the seed the drill is off,
   and with it on a target of kind ``copy`` too (the drill is the toy's: no D8, no drill row, nothing planted) where
   the toy with the same seed commits; without the fixtures, or with fixtures bound to another import, it is off
@@ -1605,7 +1606,7 @@ class D8(StateBase):
     listed = True
 
     """The revert drill over four cycles on one target: 9-1 commits, 10-1 plants the key's instance as the cycle's
-    one merge, 11-1's ``kos`` watches it red and its ``yaz`` reverts it (D7), 12-1 reveals and judges it and commits
+    one merge, 11-1's ``kos`` watches it and its ``yaz`` reverts it (D7), 12-1 reveals and judges it and commits
     the next drill."""
 
     def setUp(self) -> None:

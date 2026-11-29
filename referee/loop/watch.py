@@ -53,7 +53,8 @@ parses what the unit's runtime loads; a file that configuration cannot parse but
 the runtime has and the configured parser lacks) is judged ``false``, a build break the runtime would not show.
 
 **The facts** (``facts(sentinel, ledger, after, build_ok)``) of a sentinel whose verdict is not ``null``, red or
-not (a green or flaky verdict at a head that did not build, or whose lint rose, is ``gate.revert.assess``'s revert),
+not (a green or flaky verdict whose facts state ``build_break`` or ``lint_regression`` is ``gate.revert.assess``'s
+revert; when they state one is that module's "The assessment": a risen total beside an unread ``build_ok`` does not),
 each rule exact and stated, since no page names them:
 
 - ``impact``: every test id the sentinel's runs report, sorted. Stage 0's impact set is the unit's whole

@@ -1,5 +1,6 @@
-"""``gate.revert``: on a red at the watched head (the sentinel's verified red tests, a head that did not build,
-or a lint tool's total above the merge's), the referee reverts the merge, with a mechanical ``cause`` (stage 0, MF13).
+"""``gate.revert``: on a red at the watched head (the sentinel's verified red tests, a head read as not built,
+or a lint tool's total above the merge's at a head read as built), the referee reverts the merge, with a mechanical
+``cause`` (stage 0, MF13).
 
 Rules: asama-0/14 row 13, asama-0/09 test 25, tohum/07 (on red, first the 3/3 rule, then ``gate.revert``
 reverts that merge; a revert is written with a ``cause``; it passes the gate like a merge), tohum/26 (``cause``
@@ -31,8 +32,10 @@ ratchet base). Then rule 1 still holds when ``build_ok`` is false, and otherwise
 comes before rule 3, so without the totals neither ``lint_regression`` nor a later rule can be stated
 mechanically. ``build_ok`` may be ``null`` too: whether the head built could not be read (``loop.watch.base_build``).
 Then no rule can be stated (rule 1 is the question, and every later rule holds only when it does not), so the
-cause is ``unknown``, whatever ``lint`` is. The command line's ``cause`` takes no ``null`` (29j's request has the
-facts). With that cause (``stated``), by the tests' verdict:
+cause is ``unknown``, whatever ``lint`` is: also beside a risen total, where either value of ``build_ok`` would
+give a cause that reverts. That reading of an unread fact is this brain's: tohum/07, 26f and 29j, read for it,
+give none, and what they ask there is the open question of reports/seed-110. The command line's ``cause`` takes
+no ``null`` (29j's request has the facts). With that cause (``stated``), by the tests' verdict:
 
 - ``red`` (the 3/3 rule held): a revert, with the cause, ``unknown`` included;
 - ``green`` or ``flaky`` (the tests name no red test): a revert exactly when the cause is ``build_break`` or
