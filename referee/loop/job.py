@@ -209,13 +209,15 @@ refused tree is ``pulled_invalid``). Then:
   hash and judged again by MF12 (``loop.watch.read``; a reason is ``sentinel_refused`` with it, exit 1, nothing
   written); the output's ``sentinel`` is ``null`` (nothing watched) or ``{merge_sha, verdict, red?, flaky?, reasons?}``,
   with ``facts`` (``loop.watch.facts``: impact, ``build_ok``, lint before and after: what the rule read is in
-  the line whether it reverts or not), and with ``cause`` when ``gate.revert.assess`` of the runs and the facts is a
-  revert (red tests, or a green or flaky verdict whose facts state ``build_break`` or ``lint_regression``; when they
-  state one is ``gate.revert``'s "The assessment": a total risen over the merge's beside an unread ``build_ok`` does
-  not, by a reading of this brain's that reports/seed-110 asks about), which D6 reverts. Any other green
-  or flaky verdict is ended by D6's ``events``/``sentinel`` row (seed-043's draft, this brain's stated assumption),
-  which finishes the merge in ``ledger.serial``, so the next cycle can merge; a ``null`` verdict writes nothing (the
-  merge stays unfinished and the next cycle's ``kos`` watches it again). Then D6 (``yaz_d6``): it needs ``YAZ_ENV`` set (``WRITER_TOKEN``, the
+  the line whether it reverts or not, an unread fact ``null``), and with ``cause`` when ``gate.revert.assess`` of
+  the runs and the facts is a revert (red tests, or a green or flaky verdict whose facts state ``build_break`` or
+  ``lint_regression``), which D6 reverts. A green or flaky verdict the assessment calls ``undecided`` (a fact
+  unread and no cause that reverts, tohum/29j:76-78) is handed to D6 as no end: no row, no revert, the merge
+  stays unfinished and the next cycle's ``kos`` watches its head again, for as many cycles as the fact stays
+  unread; its line is the verdict with the ``null`` in ``facts`` and no ``cause``. Any other green
+  or flaky verdict is ended by D6's ``events``/``sentinel`` row (tohum/26f:12-15), written only so, with the facts
+  read, which finishes the merge in ``ledger.serial``, so the next cycle can merge; a ``null`` verdict writes
+  nothing (the merge stays unfinished and the next cycle's ``kos`` watches it again). Then D6 (``yaz_d6``): it needs ``YAZ_ENV`` set (``WRITER_TOKEN``, the
   writer App's token of step 2; Actions' own ``GITHUB_REPOSITORY``, ``GITHUB_WORKSPACE``, ``GITHUB_RUN_ID`` and
   ``GITHUB_RUN_ATTEMPT``; unset is unusable), reads ``$RUNNER_TEMP/in/response`` (``cagir``'s download) with
   ``loop.cagir.read_response`` against ``pulled`` (a refusal is ``response_invalid`` with its reasons, nothing written)
@@ -994,8 +996,9 @@ def yaz_offline() -> dict[str, Any]:
 def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any], dict | None, dict | None]:
     """D7's half in ``yaz`` (see the module docstring): ``({sentinel} or {reason, reasons}, end, base_lint)``:
     ``end`` the verified sentinel D6 ends (``loop.watch.read``'s answer with its ``facts``: D6 reverts what
-    ``gate.revert.assess`` calls a revert and writes the end row of any other green or flaky), or ``None``; ``base_lint``
-    ``loop.watch.base_lint`` of the results."""
+    ``gate.revert.assess`` calls a revert and writes the end row of any other green or flaky), or ``None``, which
+    it also is for a verdict the assessment calls ``undecided``; ``base_lint`` ``loop.watch.base_lint`` of the
+    results."""
     results = _dir(environ, "in", "results", tid)
     unfinished, refused = _unfinished(art, environ)
     if not refused:
@@ -1018,7 +1021,7 @@ def yaz_d7(environ: dict[str, str], tid: str, art: Any) -> tuple[dict[str, Any],
     assessed = RV.assess(seen["runs"], facts)
     if assessed["revert"]:
         line = dict(line, cause=assessed["cause"])
-    return {"sentinel": line}, dict(seen, facts=facts), lint
+    return {"sentinel": line}, None if assessed["undecided"] else dict(seen, facts=facts), lint
 
 
 YAZ_ENV = ("WRITER_TOKEN", "GITHUB_REPOSITORY", "GITHUB_WORKSPACE", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")

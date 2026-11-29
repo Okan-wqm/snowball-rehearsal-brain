@@ -256,7 +256,7 @@
    "id": "watch_lint_unsorted_tools",
    "file": "loop/watch.py",
    "old": "for tool in sorted(set(before) | set(after[\"counts\"]))}",
-   "new": "for tool in (set(before) | set(after[\"counts\"]))}",
+   "new": "for tool in sorted(set(before) | set(after[\"counts\"]), reverse=True)}",
    "tests": [
     "test_watch.Facts.test_impact_build_and_lint"
    ]
@@ -264,8 +264,8 @@
   {
    "id": "watch_lint_before_default",
    "file": "loop/watch.py",
-   "old": "\"before\": before.get(tool, 0)",
-   "new": "\"before\": before.get(tool)",
+   "old": "\"before\": before.get(tool)",
+   "new": "\"before\": before.get(tool, 0)",
    "tests": [
     "test_watch.Facts.test_impact_build_and_lint"
    ]
@@ -273,8 +273,8 @@
   {
    "id": "watch_lint_after_default",
    "file": "loop/watch.py",
-   "old": "\"after\": after[\"counts\"].get(tool, 0)",
-   "new": "\"after\": after[\"counts\"].get(tool)",
+   "old": "\"after\": after[\"counts\"].get(tool)",
+   "new": "\"after\": after[\"counts\"].get(tool, 0)",
    "tests": [
     "test_watch.Facts.test_impact_build_and_lint"
    ]
@@ -285,7 +285,7 @@
    "old": "    if before is not None and after is not None:",
    "new": "    if after is not None and before:",
    "tests": [
-    "test_watch.Facts.test_an_empty_ratchet_base_counts_every_tool_from_zero"
+    "test_watch.Facts.test_a_side_that_names_no_tool_is_unread"
    ]
   }
  ]

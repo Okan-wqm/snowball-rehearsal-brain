@@ -53,19 +53,18 @@ parses what the unit's runtime loads; a file that configuration cannot parse but
 the runtime has and the configured parser lacks) is judged ``false``, a build break the runtime would not show.
 
 **The facts** (``facts(sentinel, ledger, after, build_ok)``) of a sentinel whose verdict is not ``null``, red or
-not (a green or flaky verdict whose facts state ``build_break`` or ``lint_regression`` is ``gate.revert.assess``'s
-revert; when they state one is that module's "The assessment": a risen total beside an unread ``build_ok`` does not,
-by a reading of this brain's that reports/seed-110 asks about),
-each rule exact and stated, since no page names them:
+not, as ``gate.revert.assess`` takes them ("The facts" there; tohum/29j:64-80: a fact may be unread, and an unread
+one is ``null`` here and in ``yaz``'s line), each rule exact and stated, since no page names the producers:
 
 - ``impact``: every test id the sentinel's runs report, sorted. Stage 0's impact set is the unit's whole
   service-free test set (asama-0/08 item 6), which is what ``affected_test_cmd`` runs; so a red test is always in
   it and ``impact_miss`` is not reachable from the live path at stage 0;
-- ``build_ok``: ``base_build``'s answer (above), given by the caller; ``None`` makes ``gate.revert.assess``'s cause
-  ``unknown`` (no rule after ``build_break`` can be stated when the build is not known);
-- ``lint``: per tool in either, in sorted order, ``{before, after}`` (a tool absent from one side counts 0, ``gate.check``'s rule):
-  ``before`` the ratchet base of the merge's cycle (``ledger.serial.lint_before`` of ``brain/state``'s ledger),
-  ``after`` ``base_lint``'s counts; ``None`` when either is missing (``gate.revert.assess``'s rule then).
+- ``build_ok``: ``base_build``'s answer (above), given by the caller; ``None`` is the build unread;
+- ``lint``: per tool in either, in sorted order, ``{before, after}``: ``before`` the tool's count in the ratchet
+  base of the merge's cycle (``ledger.serial.lint_before`` of ``brain/state``'s ledger), ``after`` its count in
+  ``base_lint``'s counts; a tool one of the two does not name has ``None`` on that side (29j:67: a missing tool
+  or side is unread, it does not count 0); the whole is ``None`` when either of the two is missing. A ratchet
+  base or a base run that names no tool gives ``{}`` or sides of ``None``: unread too.
 
 Caller: ``loop.job``'s ``yaz`` (D7, before D6's writes); the revert itself and its row are ``loop.write_cycle``'s.
 Out of scope, stated: the drill's merges (D8).
@@ -182,6 +181,6 @@ def facts(sentinel: dict, ledger: bytes, after: dict | None, build_ok: bool | No
     before = serial.lint_before(ledger, sentinel["merge_sha"], imports)
     lint = None
     if before is not None and after is not None:
-        lint = {tool: {"before": before.get(tool, 0), "after": after["counts"].get(tool, 0)}
+        lint = {tool: {"before": before.get(tool), "after": after["counts"].get(tool)}
                 for tool in sorted(set(before) | set(after["counts"]))}
     return {"impact": impact, "build_ok": build_ok, "lint": lint}

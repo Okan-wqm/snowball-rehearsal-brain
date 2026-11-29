@@ -57,7 +57,7 @@ from profile_tree import write_tree  # noqa: E402
 from test_kos import BREAKS_TEST, GOOD, RAISES, diff, recipe  # noqa: E402
 from test_loop_kos import HEADS, TARGET, Base, RedAs, candidate, state_files  # noqa: E402
 from test_revert_drill import plant, reverted  # noqa: E402
-from test_serial import M1, START, merge, merged_rows, start  # noqa: E402
+from test_serial import M1, START, merge, merged_rows, ratchet, start  # noqa: E402
 import old_rows as OR  # noqa: E402
 from ledger import serial as SE  # noqa: E402
 from test_loop_cagir import policy  # noqa: E402
@@ -72,6 +72,7 @@ LEAK = diff("pkg/a.js", ["var a = 1;"], ["let a = 1; // " + KEY_ID])
 MANIFEST = diff("pkg/package.json", ['{"name": "pkg", "version": "1.0.0"}'], ['{"name": "pkg", "version": "1.0.1"}'])
 C_JS = diff("pkg/c.js", ["const d = 5;"], ["const d = 6;"])
 OPEN = {"merge_paused": False}
+BASE = {"eslint": 1}  # the lint totals of the base the fixture tree gives, as a cycle's ratchet base holds them
 
 
 class Cycle(Base):
@@ -416,18 +417,26 @@ class YazJob(YazBase):
         # kos and yaz read the same state: an unfinished merge is the head's, whose sentinel kos ran (green here)
         head = HEADS["brain/integration"]
         reverted_merge = [START, merge("c1", head), reverted("r1", head, "test_regression")]
-        for rows, want in (([START, merge("c1", head)], "sentinel_pending"),       # the activation's merge
-                           ([START, plant("p1", "i1", head)], "sentinel_pending"),  # the drill's planted merge
-                           (reverted_merge, None)):
+        # each with its cycle's ratchet base, as activate, D6 and D8 write it; without one the totals before are
+        # unread and the green ends nothing (tohum/29j:76-78): D7 is not done
+        pending = "sentinel_pending"
+        for rows, want, ended in (([START, ratchet("b1", BASE), merge("c1", head)], pending, True),  # activation's
+                                  ([START, ratchet("b1", BASE), plant("p1", "i1", head)], pending, True),  # a plant
+                                  ([START, merge("c1", head)], pending, False),
+                                  (reverted_merge, None, False)):
             with self.subTest(rows=[r["row_id"] for r in rows]):
                 shutil.rmtree(self.pulled)
                 shutil.rmtree(self.results())
                 self.kos({"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)}, state=state_files(rows))
                 self.github()
                 out = self.line(self.run_yaz())
-                self.assertEqual(out["done"], ["D5", "D6", "D7"] if want else ["D5", "D6"])
+                self.assertEqual(out["done"], ["D5", "D6", "D7"] if ended else ["D5", "D6"])
+                if want and not ended:
+                    self.assertIsNone(out["sentinel"]["facts"]["lint"])
                 self.assertEqual(out["sentinel"] and (out["sentinel"]["merge_sha"], out["sentinel"]["verdict"]),
                                  want and (head, "green"))
+                if ended:
+                    self.assertEqual(out["sentinel"]["facts"]["lint"], {"eslint": {"before": 1, "after": 1}})
                 if want:
                     self.assertEqual((out["merge"], self.reasons(out)),
                                      (None, {"good": [want], "breaks": [want, "tests_red"]}))
@@ -450,7 +459,7 @@ class YazJob(YazBase):
         self.counter(imports)
         # no merge unfinished: D5 decides and D6 writes; then the head's merge unfinished: D7 reads its facts
         for rows, done, merged in ((old, ["D5", "D6"], "good"),
-                                   (old + [start("s2"), merge("c1", head)], ["D5", "D6", "D7"], None)):
+                                   (old + [start("s2"), ratchet("b2", BASE), merge("c1", head)], ["D5", "D6", "D7"], None)):
             with self.subTest(done=done):
                 self.kos(cands, state=state_files(rows))
                 self.github()

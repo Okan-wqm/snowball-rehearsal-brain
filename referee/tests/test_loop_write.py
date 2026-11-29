@@ -33,7 +33,9 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   the facts (the impact set, the lint before from the merge's ``ratchet_base`` row and after from the base run),
   which finishes the merge; a green sentinel leaves the merge on ``brain/integration`` and writes the ``sentinel``
   end row (seed-043's draft) with the verified file's hash, which finishes the merge, so the cycle after it merges
-  the next candidate; a standing revert (tohum/07:66-80; cycle 10-1's revert ended on its merge, 405 to every
+  the next candidate; a green sentinel beside an unread fact (the merge's base run gone, then the head's build
+  unread) writes no row and no revert in two cycles and is ended by the third, whose facts are read
+  (tohum/29j:76-78); a standing revert (tohum/07:66-80; cycle 10-1's revert ended on its merge, 405 to every
   send): a cycle whose sentinel of the same merge is green or flaky (a sentinel a file outside the tree turns)
   ends the merge and sends no request naming the revert's branch, commit or pull request, which stand, the pull
   request open; the one revert row carries the cause of the cycle whose merge landed (``build_break`` decided first,
@@ -1515,6 +1517,73 @@ class D7(Watching):
         third = self.run_yaz(GITHUB_RUN_ID="11")
         self.assertEqual((third["merge"], third["sentinel"]), ("d", None), third)
         self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [third["written"]["merge"]["merge_sha"]])
+
+    def test_a_green_merge_beside_an_unread_fact_is_not_ended_until_the_fact_is_read(self):
+        """tohum/29j:76-78: the sentinel is green and a fact is unread (the results hold no base run, so neither
+        the totals after nor the build; then the build alone): no ``sentinel`` row and no revert, the merge stays
+        unfinished and on ``brain/integration``, the line carries the ``null``; a second such cycle ends it no
+        more than the first; the cycle whose facts are read ends it."""
+        first, heads = self.merged_then_watched(GOOD)
+        merge_sha = first["merge"]["merge_sha"]
+        os.remove(self.results("base.jsonl"))
+        unread = [("10", {"build_ok": None, "lint": None})]
+        for run_id, want in unread + [("11", {"build_ok": None})]:
+            with self.subTest(cycle=run_id):
+                old = self.state_file(B.STATE_LEDGER)
+                if run_id == "11":
+                    self.next_cycle({}, run_id, units=SENTINEL_UNITS)
+                    with mock.patch.object(J.WT, "base_build", lambda results: None):
+                        out = self.run_yaz(GITHUB_RUN_ID=run_id)
+                    self.assertIsNotNone(out["sentinel"]["facts"]["lint"])
+                else:
+                    out = self.run_yaz(GITHUB_RUN_ID=run_id)
+                self.assertEqual((out["ok"], out["sentinel"]["verdict"], out["written"]["revert"], out["merge"]),
+                                 (True, "green", None, None), out)
+                self.assertNotIn("cause", out["sentinel"])
+                self.assertEqual({k: out["sentinel"]["facts"][k] for k in want}, want)
+                added = rows_of(self.state_file(B.STATE_LEDGER))[len(rows_of(old)):]
+                self.assertEqual([r["kind"] for r in added if r["kind"] in ("sentinel", "revert")], [])
+                self.assertEqual(added[0]["kind"], "cycle_start")  # the cycle itself is written
+                self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [merge_sha])
+                self.assertEqual(self.gh.refs[B.INTEGRATION], heads[B.INTEGRATION])
+        self.next_cycle({}, "12", units=SENTINEL_UNITS)
+        out = self.run_yaz(GITHUB_RUN_ID="12")
+        self.assertEqual((out["sentinel"]["verdict"], out["sentinel"]["facts"]["build_ok"]), ("green", True))
+        self.assertEqual([r["row_id"] for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "sentinel"],
+                         ["12-1:sentinel"])
+        self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [])
+
+    def test_an_undecided_end_handed_to_the_writer_writes_nothing(self):
+        """``loop.write_cycle`` assesses the end it is handed itself: a green end whose facts hold an unread fact
+        reaching it (``loop.job`` hands none; replaced here) is unusable, with nothing written."""
+        self.merged_then_watched(GOOD)
+        real = J.yaz_d7
+
+        def handed(environ, tid, art):
+            line, end, lint = real(environ, tid, art)
+            return line, dict(end, facts=dict(end["facts"], build_ok=None)), lint
+
+        writes = len(self.writes())
+        with mock.patch.object(J, "yaz_d7", handed), self.assertRaises(J.Unusable) as ctx:
+            self.run_yaz(GITHUB_RUN_ID="10")
+        self.assertIn("unread fact", str(ctx.exception))
+        self.assertEqual(len(self.writes()), writes)
+
+    def test_an_end_of_another_merge_handed_to_the_writer_writes_nothing(self):
+        """``loop.write_cycle`` takes an end of ``brain/integration``'s head only: a green end with read facts that
+        names another merge (``loop.job`` hands none; replaced here) is unusable, with nothing written."""
+        self.merged_then_watched(GOOD)
+        real = J.yaz_d7
+
+        def handed(environ, tid, art):
+            line, end, lint = real(environ, tid, art)
+            return line, dict(end, merge_sha="0" * 40), lint
+
+        writes = len(self.writes())
+        with mock.patch.object(J, "yaz_d7", handed), self.assertRaises(J.Unusable) as ctx:
+            self.run_yaz(GITHUB_RUN_ID="10")
+        self.assertIn("brain/integration's head", str(ctx.exception))
+        self.assertEqual(len(self.writes()), writes)
 
     def test_an_end_its_runs_do_not_give_writes_nothing(self):
         """``loop.write_cycle`` judges the end it is handed again (``loop.watch.read``'s answer replaced here, after

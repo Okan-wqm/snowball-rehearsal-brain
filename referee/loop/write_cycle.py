@@ -44,7 +44,8 @@ planned:
    it is a red is ``gate.revert.assess`` of its runs and facts, the one rule (red tests, or a green or flaky verdict
    whose facts state ``build_break`` or ``lint_regression``): a revert's cause is known before any write; a green
    or flaky end that is no revert is ended by a row (``ledger.serial``); anything else (a ``rerun``, a verdict its
-   runs do not give, an end without ``facts``) is ``Unusable``. A ``plant`` is the cycle's one merge: with D5's merge or an ``end`` it is ``Unusable``, and like a
+   runs do not give, an end without ``facts``, a verdict the assessment calls ``undecided``: the ``sentinel`` row
+   is written only with the facts read, tohum/29j:77-78) is ``Unusable``. A ``plant`` is the cycle's one merge: with D5's merge or an ``end`` it is ``Unusable``, and like a
    merge it needs ``base_lint``;
 2. both heads read from the target equal ``pulled``'s (``head_moved:<branch>``, ``Refused``): the state this cycle
    decided on is still the state it writes on, so a second run of the same cycle (a rerun of ``yaz`` after its
@@ -297,6 +298,8 @@ def write(art: P.Pulled, tree: str, decided: dict, cost: list[dict], writer: W.W
             if judged["verdict"] != "red" and judged["verdict"] not in schema.SENTINEL_ENDS:
                 raise Unusable("sentinel: %s ends nothing" % judged["verdict"])
             assessed = gate_revert.assess(end["runs"], end.get("facts"))
+            if assessed["undecided"]:
+                raise Unusable("sentinel: %s beside an unread fact ends nothing" % judged["verdict"])
             if assessed["revert"]:
                 red, cause = end, assessed["cause"]
         except (gate_revert.Unusable, sentinel.Unusable) as exc:

@@ -15,9 +15,10 @@ facts of a red (asama-0/01 D7, tohum/07, tohum/29j).
   ``None`` for any other reason (``lint_output:fatal:`` not at its start included), a missing or malformed ``base``, no reason without a verified run (bound to what
   ``runner.kos`` really writes in ``test_kos.Sentinel``);
 - ``facts``: the impact set is every id the runs report; ``build_ok`` is the one given; lint per tool in either side,
-  an absent tool counting 0 (an empty ratchet base too), tools in sorted order; ``None`` lint when the merge's cycle has no ratchet base or the base lint is unreadable;
+  tools in sorted order, a tool one side does not name ``None`` on that side (an empty ratchet base or base run
+  too; tohum/29j:67); ``None`` lint when the merge's cycle has no ratchet base or the base lint is unreadable;
   ``gate.revert.assess`` then gives ``build_break``, ``test_regression``, ``lint_regression`` or ``unknown``
-  (``unknown`` whenever ``build_ok`` is ``None``).
+  (``unknown`` whenever ``build_ok`` is ``None`` or a total is unread and no read tool rose).
 """
 
 from __future__ import annotations
@@ -260,13 +261,18 @@ class Facts(unittest.TestCase):
     def test_impact_build_and_lint(self):
         got = WT.facts(self.red([FAIL, EXTRA, FAIL, FAIL]), ledger_with(cycle(M, {"eslint": 3, "old": 1})),
                        {"base_run_sha256": "e" * 64, "counts": {"eslint": 3, "new": 2}}, True)
+        # tohum/29j:67: a tool one side does not name is unread on that side, it does not count 0
         self.assertEqual(got, {"impact": ["a", "b", "c"], "build_ok": True,
-                               "lint": {"eslint": {"before": 3, "after": 3}, "new": {"before": 0, "after": 2},
-                                        "old": {"before": 1, "after": 0}}})
+                               "lint": {"eslint": {"before": 3, "after": 3}, "new": {"before": None, "after": 2},
+                                        "old": {"before": 1, "after": None}}})
         self.assertEqual(list(got["lint"]), ["eslint", "new", "old"])  # tools in sorted order
-        self.assertEqual(R.assess([FAIL] * 4, got)["cause"], "lint_regression")  # "new" rose
+        self.assertEqual(R.assess([FAIL] * 4, got)["cause"], "unknown")  # "new" did not rise: it was not read
+        self.assertEqual(R.assess([PASS], got)["undecided"], True)
         same = dict(got, lint={"eslint": {"before": 3, "after": 3}})
         self.assertEqual(R.assess([FAIL] * 4, same)["cause"], "test_regression")
+        risen = WT.facts(self.red(), ledger_with(cycle(M, {"eslint": 3, "old": 1})),
+                         {"base_run_sha256": "e" * 64, "counts": {"eslint": 4, "new": 2}}, True)
+        self.assertEqual(R.assess([FAIL] * 4, risen)["cause"], "lint_regression")  # a read tool rose
 
     def test_build_ok_is_the_one_given(self):
         ledger = ledger_with(cycle(M, {"eslint": 3}))
@@ -292,11 +298,16 @@ class Facts(unittest.TestCase):
                 WT.facts(self.red(), ledger_with(rows), after, True, *given)
             self.assertTrue(any("payload.head_sha" in r for r in ctx.exception.reasons), ctx.exception.reasons)
 
-    def test_an_empty_ratchet_base_counts_every_tool_from_zero(self):
-        got = WT.facts(self.red(), ledger_with(cycle(M, {})), {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}},
-                       True)
-        self.assertEqual(got["lint"], {"eslint": {"before": 0, "after": 3}})
-        self.assertEqual(R.assess([FAIL] * 4, got)["cause"], "lint_regression")
+    def test_a_side_that_names_no_tool_is_unread(self):
+        after = {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}}
+        got = WT.facts(self.red(), ledger_with(cycle(M, {})), after, True)
+        self.assertEqual(got["lint"], {"eslint": {"before": None, "after": 3}})
+        self.assertEqual(R.assess([FAIL] * 4, got)["cause"], "unknown")  # not a rise from zero
+        got = WT.facts(self.red(), ledger_with(cycle(M, {"eslint": 3})), dict(after, counts={}), True)
+        self.assertEqual(got["lint"], {"eslint": {"before": 3, "after": None}})
+        got = WT.facts(self.red(), ledger_with(cycle(M, {})), dict(after, counts={}), True)
+        self.assertEqual(got["lint"], {})
+        self.assertEqual((R.assess([FAIL] * 4, got)["cause"], R.assess([PASS], got)["undecided"]), ("unknown", True))
 
     def test_lint_none_without_before_or_after(self):
         after = {"base_run_sha256": "e" * 64, "counts": {"eslint": 3}}

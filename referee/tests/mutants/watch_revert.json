@@ -112,8 +112,8 @@
   {
    "id": "assess_null_lint_as_empty",
    "file": "gate/revert.py",
-   "old": "        return \"build_break\" if found == \"build_break\" else \"unknown\"",
-   "new": "        return found",
+   "old": "    if build_ok is None or not sides or any(None in pair for pair in sides):",
+   "new": "    if build_ok is None or any(None in pair for pair in sides):",
    "tests": [
     "test_revert.py",
     "test_watch.py"
@@ -259,8 +259,8 @@
   {
    "id": "assess_unknown_build_not_unknown",
    "file": "gate/revert.py",
-   "old": "    if \"build_ok\" in facts and facts[\"build_ok\"] is None:",
-   "new": "    if False:",
+   "old": "    if build_ok is None or not sides or any(None in pair for pair in sides):",
+   "new": "    if not sides or any(None in pair for pair in sides):",
    "tests": [
     "test_revert.py"
    ]
@@ -268,8 +268,8 @@
   {
    "id": "assess_unknown_build_shape_unchecked",
    "file": "gate/revert.py",
-   "old": "            checked[\"lint\"] = {}\n        cause(checked)\n",
-   "new": "            checked[\"lint\"] = {}\n",
+   "old": "    lint = None if unread and request[\"lint\"] is None else _lint(request[\"lint\"], unread)",
+   "new": "    lint = None if unread and (build_ok is None or request[\"lint\"] is None) else _lint(request[\"lint\"], unread)",
    "tests": [
     "test_revert.py"
    ]
@@ -277,8 +277,8 @@
   {
    "id": "assess_unknown_build_lint_judged",
    "file": "gate/revert.py",
-   "old": "        cause(checked)\n        return \"unknown\"",
-   "new": "        return cause(dict(checked, build_ok=True))",
+   "old": "    if build_ok and any(None not in pair and pair[1] > pair[0] for pair in sides):",
+   "new": "    if build_ok is not False and any(None not in pair and pair[1] > pair[0] for pair in sides):",
    "tests": [
     "test_revert.py"
    ]
@@ -362,6 +362,51 @@
    "new": "    done = writer.revert(merge, onto, revert_branch, title)\n",
    "tests": [
     "test_revert.Revert.test_a_standing_revert_and_its_open_pull_are_taken_up"
+   ]
+  },
+  {
+   "id": "assess_unread_side_read",
+   "file": "gate/revert.py",
+   "old": "    if build_ok is None or not sides or any(None in pair for pair in sides):",
+   "new": "    if build_ok is None or not sides:",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unread_is_decided",
+   "file": "gate/revert.py",
+   "old": "    return dict(out, undecided=not read)",
+   "new": "    return out",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_rise_beside_unread_missed",
+   "file": "gate/revert.py",
+   "old": "    if build_ok and any(None not in pair and pair[1] > pair[0] for pair in sides):",
+   "new": "    if build_ok and all(None not in pair for pair in sides) and any(pair[1] > pair[0] for pair in sides):",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "cause_command_takes_unread",
+   "file": "gate/revert.py",
+   "old": "    return _checked(request, False)[0]",
+   "new": "    return _checked(request, True)[0]",
+   "tests": [
+    "test_revert.py"
+   ]
+  },
+  {
+   "id": "assess_unread_before_broken_build",
+   "file": "gate/revert.py",
+   "old": "    if build_ok is False:\n        return \"build_break\", True\n    sides = [(counts[\"before\"], counts[\"after\"]) for counts in (lint or {}).values()]\n",
+   "new": "    sides = [(counts[\"before\"], counts[\"after\"]) for counts in (lint or {}).values()]\n    if (not sides or any(None in pair for pair in sides)) and not red:\n        return \"unknown\", False\n    if build_ok is False:\n        return \"build_break\", True\n",
+   "tests": [
+    "test_revert.py"
    ]
   }
  ]

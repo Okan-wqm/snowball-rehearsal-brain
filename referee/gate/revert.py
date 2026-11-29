@@ -12,42 +12,60 @@ verified red tests (the sentinel's ``red``), ``impact`` the impact set declared 
 non-empty strings read as a set (a repeated id changes nothing); ``build_ok`` a bool, whether the code at the
 red head built and loaded; ``lint`` an object ``{tool: {"before": int, "after": int}}`` (tool a non-empty string,
 counts non-negative integers, a bool is not one; ``{}`` allowed), each tool's total at the merge's first parent
-and at the head. The first rule that holds is the cause:
+and at the head. The cause is the first rule that is read and holds (tohum/29j:64-80, "Okunmamış olgu", the
+seed's answer to reports/seed-110):
 
 1. ``build_break``: ``build_ok`` is false (red tests at code that does not build are its result);
-2. ``lint_regression``: some tool's ``after`` is greater than its ``before``, per tool (asama-0/08 item 5): one
-   tool's drop does not offset another's rise;
-3. ``test_regression``: at least one red test is in ``impact``;
-4. ``impact_miss``: there are red tests and none is in ``impact``;
-5. ``unknown``: otherwise (no red test, the build is fine and no tool rose).
+2. ``lint_regression``: ``build_ok`` is true and some tool's ``after`` is greater than its ``before``, per tool
+   (asama-0/08 item 5): one tool's drop does not offset another's rise;
+3. ``unknown``: the totals are not read, which in a request is the empty mapping ``{}`` (29j:66-68: an empty
+   mapping is unread; an unread fact leaves its own rule and every later rule unstated, it does not pass);
+4. ``test_regression``: at least one red test is in ``impact``;
+5. ``impact_miss``: there are red tests and none is in ``impact``;
+6. ``unknown``: otherwise (no red test, the build is fine and no tool rose).
 
 Only these five of tohum/26's ten causes are mechanical at stage 0 (asama-0/09 test 25); the others are never
 returned here. Any other shape is unusable (``Unusable``), never a cause.
 
-**The assessment** (``assess``, pure): what is a red, and its cause. It judges the runs itself with
-``sentinel.decide`` (calls 12 -> 13), so ``red_tests`` is the sentinel's ``red`` by construction, not a second input
-that could disagree. ``facts`` is ``{impact, build_ok, lint}``, checked as the request is, except that ``lint`` may
-be ``null``: the totals could not be read (the loop's base lint gave no file, or the merge's cycle recorded no
-ratchet base). Then rule 1 still holds when ``build_ok`` is false, and otherwise the cause is ``unknown``: rule 2
-comes before rule 3, so without the totals neither ``lint_regression`` nor a later rule can be stated
-mechanically. ``build_ok`` may be ``null`` too: whether the head built could not be read (``loop.watch.base_build``).
-Then no rule can be stated (rule 1 is the question, and every later rule holds only when it does not), so the
-cause is ``unknown``, whatever ``lint`` is: also beside a risen total, where either value of ``build_ok`` would
-give a cause that reverts. That reading of an unread fact is this brain's: tohum/07, 26f and 29j, read for it,
-give none, and what they ask there is the open question of reports/seed-110. The command line's ``cause`` takes
-no ``null`` (29j's request has the facts). With that cause (``stated``), by the tests' verdict:
+**The facts** of an assessment (``stated``) are ``{impact, build_ok, lint}``, the request without ``red_tests``,
+checked as the request is, except that a fact may be unread: ``build_ok`` may be ``null`` (whether the head built
+could not be read, ``loop.watch.base_build``), ``lint`` may be ``null`` (no totals: the loop's base lint gave no
+file, or the merge's cycle recorded no ratchet base), and a tool's ``before`` or ``after`` may be ``null`` (that
+side of that tool was not read: ``loop.watch.facts`` gives it for a tool one side does not name). The totals are
+read only when ``lint`` is a mapping of at least one tool whose every ``before`` and ``after`` is a count
+(29j:66-67). The one rule above, with unread facts:
 
-- ``red`` (the 3/3 rule held): a revert, with the cause, ``unknown`` included;
+- ``build_ok`` false: ``build_break``, whatever the totals are;
+- ``build_ok`` true and a tool both of whose sides are read rose: ``lint_regression``, whatever the other tools
+  are (unread ones included);
+- neither, and ``build_ok`` or the totals unread: ``unknown``, and the cause is *unread* (``stated`` says so): also
+  beside a risen total when ``build_ok`` is unread, and beside red tests in ``impact`` (29j:69-73; ``test_regression``
+  beside an unread fact is what the seed refused);
+- every fact read: ``cause``'s rules 4 to 6.
+
+The command line's ``cause`` takes no ``null`` (29j:53, 29j:66).
+
+**The assessment** (``assess``, pure): what is a red, its cause, and whether the sentinel can end. It judges the
+runs itself with ``sentinel.decide`` (calls 12 -> 13), so ``red_tests`` is the sentinel's ``red`` by construction,
+not a second input that could disagree. With ``stated``'s cause, by the tests' verdict:
+
+- ``red`` (the 3/3 rule held, a red that names no test included: none of the four runs has a result): a revert,
+  with the cause, ``unknown`` included, in the same cycle; no fact is waited for (29j:72-75, 29j:79-80);
 - ``green`` or ``flaky`` (the tests name no red test): a revert exactly when the cause is ``build_break`` or
   ``lint_regression``, the two rules that hold with no red test (29j's cases ``lint_regression`` and
-  ``lint_per_tool`` have ``red_tests: []``; tohum/07's ratchet: no merge raises a tool's total; tohum/26f's planted
-  ``lint_regression`` leaves tests and build clean and asama-0/10a ``#geri-alma`` wants it reverted). ``unknown``
-  here is no red: nothing is reverted. ``facts`` are required and checked as on a red (an end without them is
-  ``Unusable``: no sentinel is ended with the facts unread);
+  ``lint_per_tool`` have ``red_tests: []``; tohum/07:37-38). Else, when the cause is unread, the verdict is
+  ``undecided``, as a ``rerun`` is: nothing is reverted and nothing ends, the merge stays unfinished and its head
+  is read again in the next cycle; no number of cycles ends it (29j:76-78). Else (every fact read, the cause
+  ``unknown``) it is no red and the sentinel ends: nothing is reverted. ``facts`` are required and checked as on
+  a red (an end without them is ``Unusable``);
 - ``rerun`` (fewer than four runs after a first run that was not green): nothing is reverted and ``facts`` are not
   read; the tests have not told yet.
 
-``verdict`` and ``red`` in the answer are the tests' (``red`` is ``[]`` on a revert the facts alone gave).
+The answer is ``{revert, verdict, red, cause, undecided}``: ``verdict`` and ``red`` are the tests' (``red`` is
+``[]`` on a revert the facts alone gave), ``cause`` is null unless ``revert``, and ``undecided`` is true exactly in
+the case named so above (never beside ``revert``, never on a ``rerun``). What ends a sentinel that is neither
+reverted nor undecided, and what a caller does with an undecided one, is the caller's (``loop.job``'s ``yaz`` and
+``loop.write_cycle``).
 
 **The revert** (``revert_red``). ``assess`` first. No revert: nothing is sent and
 ``reverted`` is false. A revert: the cause is computed first (an unusable request sends nothing), then ``target.write``'s
@@ -102,68 +120,75 @@ def _count(value: Any) -> bool:
     return type(value) is int and value >= 0
 
 
-def _lint(value: Any) -> dict[str, dict]:
+def _lint(value: Any, unread: bool = False) -> dict[str, dict]:
+    """``value`` as the request's ``lint``; with ``unread`` a side may be ``None`` (the facts' unread side)."""
     if not isinstance(value, dict):
         raise Unusable("lint must be an object {tool: {before, after}}")
     for tool, counts in value.items():
         if not tool:
             raise Unusable("lint: a tool name must be a non-empty string")
-        if not isinstance(counts, dict) or set(counts) != COUNTS or not all(_count(counts[k]) for k in COUNTS):
+        if not isinstance(counts, dict) or set(counts) != COUNTS \
+                or not all(_count(counts[k]) or (unread and counts[k] is None) for k in COUNTS):
             raise Unusable("lint: %r must be {before, after}, non-negative integers" % tool)
     return value
 
 
-def cause(request: Any) -> str:
-    """The mechanical cause of a verified red (see the module docstring)."""
+def _first(red: set[str], impact: set[str], build_ok: bool | None, lint: dict | None) -> tuple[str, bool]:
+    """``(cause, read)`` by the one rule of the module docstring, over facts already checked: ``read`` is false
+    exactly when the cause is ``unknown`` because ``build_ok`` or the totals are unread."""
+    if build_ok is False:
+        return "build_break", True
+    sides = [(counts["before"], counts["after"]) for counts in (lint or {}).values()]
+    if build_ok and any(None not in pair and pair[1] > pair[0] for pair in sides):
+        return "lint_regression", True
+    if build_ok is None or not sides or any(None in pair for pair in sides):
+        return "unknown", False
+    if red & impact:
+        return "test_regression", True
+    if red:
+        return "impact_miss", True
+    return "unknown", True
+
+
+def _checked(request: Any, unread: bool) -> tuple[str, bool]:
+    """``_first`` of ``request`` after its shape; ``unread`` lets ``build_ok``, ``lint`` and a side be ``None``."""
     if not isinstance(request, dict) or set(request) != REQUEST:
         raise Unusable("the request must be {red_tests, impact, build_ok, lint} and nothing else")
     red = _ids(request["red_tests"], "red_tests")
     impact = _ids(request["impact"], "impact")
-    if type(request["build_ok"]) is not bool:
+    build_ok = request["build_ok"]
+    if type(build_ok) is not bool and not (unread and build_ok is None):
         raise Unusable("build_ok must be true or false")
-    lint = _lint(request["lint"])
-    if not request["build_ok"]:
-        return "build_break"
-    if any(counts["after"] > counts["before"] for counts in lint.values()):
-        return "lint_regression"
-    if red & impact:
-        return "test_regression"
-    if red:
-        return "impact_miss"
-    return "unknown"
+    lint = None if unread and request["lint"] is None else _lint(request["lint"], unread)
+    return _first(red, impact, build_ok, lint)
+
+
+def cause(request: Any) -> str:
+    """The mechanical cause of a request (see the module docstring, "The rule")."""
+    return _checked(request, False)[0]
 
 
 def assess(runs: Any, facts: Any) -> dict:
-    """``{revert, verdict, red, cause}`` of ``runs`` and ``facts`` (see the module docstring); ``cause`` is null
-    unless ``revert``. Malformed runs raise ``sentinel.Unusable``; malformed or missing facts ``Unusable``, unless
-    the verdict is ``rerun``."""
+    """``{revert, verdict, red, cause, undecided}`` of ``runs`` and ``facts`` (see the module docstring, "The
+    assessment"). Malformed runs raise ``sentinel.Unusable``; malformed or missing facts ``Unusable``, unless the
+    verdict is ``rerun``."""
     verdict = sentinel.decide(runs)
-    out = {"revert": False, "verdict": verdict["verdict"], "red": verdict["red"], "cause": None}
+    out = {"revert": False, "verdict": verdict["verdict"], "red": verdict["red"], "cause": None, "undecided": False}
     if verdict["verdict"] == "rerun":
         return out
-    found = stated(facts, verdict["red"])
+    found, read = stated(facts, verdict["red"])
     if verdict["revert"] or found in WITHOUT_RED_TESTS:
         return dict(out, revert=True, cause=found)
-    return out
+    return dict(out, undecided=not read)
 
 
-def stated(facts: Any, red: list[str]) -> str:
-    """The cause ``facts`` (``{impact, build_ok, lint}``, ``build_ok`` and ``lint`` possibly ``None``) state with the
-    sentinel's ``red``: ``cause``'s, or ``unknown`` where a ``None`` leaves no rule to state (see the module
-    docstring). ``Unusable`` for any other shape."""
+def stated(facts: Any, red: list[str]) -> tuple[str, bool]:
+    """``(cause, read)``: the cause ``facts`` (``{impact, build_ok, lint}``, possibly unread) state with the
+    sentinel's ``red``, and whether it was stated from read facts: false exactly for the ``unknown`` an unread
+    fact leaves (see the module docstring, "The facts"). ``Unusable`` for any other shape."""
     if not isinstance(facts, dict) or "red_tests" in facts:
         raise Unusable("facts must be {impact, build_ok, lint}; red_tests is the sentinel's red")
-    request = dict(facts, red_tests=red)
-    if "build_ok" in facts and facts["build_ok"] is None:
-        checked = dict(request, build_ok=True)  # the shape checked as the request's; no rule can be judged
-        if "lint" in checked and checked["lint"] is None:
-            checked["lint"] = {}
-        cause(checked)
-        return "unknown"
-    if "lint" in facts and facts["lint"] is None:
-        found = cause(dict(request, lint={}))  # the shape checked as the request's; the lint rule cannot be judged
-        return "build_break" if found == "build_break" else "unknown"
-    return cause(request)
+    return _checked(dict(facts, red_tests=red), True)
 
 
 def revert_red(writer: Any, runs: Any, facts: Any, merge: str, onto: str, revert_branch: str) -> dict:

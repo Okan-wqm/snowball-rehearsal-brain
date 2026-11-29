@@ -39,7 +39,7 @@
   {
    "id": "job_green_not_passed",
    "file": "loop/job.py",
-   "old": "    return {\"sentinel\": line}, dict(seen, facts=facts), lint",
+   "old": "    return {\"sentinel\": line}, None if assessed[\"undecided\"] else dict(seen, facts=facts), lint",
    "new": "    return {\"sentinel\": line}, None, lint",
    "tests": [
     "test_loop_write.py"
@@ -87,7 +87,7 @@
    "old": "if merge is not None or end[\"merge_sha\"] != art.heads[B.INTEGRATION]:",
    "new": "if merge is not None:",
    "tests": [
-    "test_loop_write.py"
+    "test_loop_write.D7.test_an_end_of_another_merge_handed_to_the_writer_writes_nothing"
    ]
   },
   {
@@ -102,10 +102,28 @@
   {
    "id": "job_facts_not_passed",
    "file": "loop/job.py",
-   "old": "    return {\"sentinel\": line}, dict(seen, facts=facts), lint",
-   "new": "    return {\"sentinel\": line}, dict(seen, facts=None), lint",
+   "old": "    return {\"sentinel\": line}, None if assessed[\"undecided\"] else dict(seen, facts=facts), lint",
+   "new": "    return {\"sentinel\": line}, None if assessed[\"undecided\"] else dict(seen, facts=None), lint",
    "tests": [
     "test_loop_write.py"
+   ]
+  },
+  {
+   "id": "job_undecided_passed",
+   "file": "loop/job.py",
+   "old": "    return {\"sentinel\": line}, None if assessed[\"undecided\"] else dict(seen, facts=facts), lint",
+   "new": "    return {\"sentinel\": line}, dict(seen, facts=facts), lint",
+   "tests": [
+    "test_loop_write.D7.test_a_green_merge_beside_an_unread_fact_is_not_ended_until_the_fact_is_read"
+   ]
+  },
+  {
+   "id": "write_undecided_ends",
+   "file": "loop/write_cycle.py",
+   "old": "            if assessed[\"undecided\"]:",
+   "new": "            if False:",
+   "tests": [
+    "test_loop_write.D7.test_an_undecided_end_handed_to_the_writer_writes_nothing"
    ]
   }
  ]
