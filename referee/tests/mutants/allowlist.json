@@ -780,6 +780,33 @@
    "tests": [
     "test_allowlist.Listed.test_an_accept_row_of_another_shape_lists_nothing"
    ]
+  },
+  {
+   "id": "accept_organ_any_text",
+   "file": "ledger/schema.py",
+   "old": "ACCEPT = shape({\"organ_id\": organ_id,",
+   "new": "ACCEPT = shape({\"organ_id\": text,",
+   "tests": [
+    "test_allowlist.Listed.test_an_accept_row_of_another_shape_lists_nothing"
+   ]
+  },
+  {
+   "id": "accept_organ_any_text_in_the_ledger",
+   "file": "ledger/schema.py",
+   "old": "ACCEPT = shape({\"organ_id\": organ_id,",
+   "new": "ACCEPT = shape({\"organ_id\": text,",
+   "tests": [
+    "test_allowlist.Rows.test_the_schema_refuses_an_accept_row_of_another_shape"
+   ]
+  },
+  {
+   "id": "accept_organ_any_text_at_the_rows",
+   "file": "ledger/schema.py",
+   "old": "ACCEPT = shape({\"organ_id\": organ_id,",
+   "new": "ACCEPT = shape({\"organ_id\": text,",
+   "tests": [
+    "test_allowlist.Rows.test_unusable_input_gives_no_row_for_any_organ"
+   ]
   }
  ]
 }

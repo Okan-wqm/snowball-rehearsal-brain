@@ -85,7 +85,8 @@ false, reasons: [<runner.organs' reason>]}`` for one refused (no container start
 reasons: <the staging's>}`` for every organ when the base did not stage (none is called: the staging makes the
 host hold the image and gives the limits); else ``{called: true,
 definition_sha256, valid, reasons, status, exit, stdout_sha256, outputs_sha256, output}``, the contained run's
-own (``valid`` false with ``red_control_green`` or the run's status among the reasons). ``output`` (P1 MF10,
+own (``valid`` false with ``red_control_green`` or the run's status among the reasons) and ``runner.organs``'
+``entry_not_runnable`` (exit 126 or 127: the image cannot run the entry, tohum/26r "İmaj"). ``output`` (P1 MF10,
 ``runner.organ_output``, "The store" there) is ``{sha256, reasons}``: the output of a called organ whose run is
 ``valid`` is kept under ``o/`` from the files the run left under its ``/out``, before the run's directory is
 removed, and ``sha256`` is its hash, whatever the entry point's exit code; a run that is not ``valid`` keeps
@@ -95,8 +96,9 @@ that was not called has no ``output`` key. ``loop.job``'s ``yaz`` reads each kep
 (``yaz_organs``); the one reader of a kept output here is the rerun of its packages ("A run-time candidate"
 below, MF11), whose candidates ``loop.decide`` judges (P1 MF12); until the brain holds an organ, ``organs`` is ``{}``. The
 image is tohum/26r "İmaj"'s: the organ runs in the unit recipe's pinned ``env_image``, there is no image of an
-organ's own; an adapter reaches the unit's lint tool from the recipe by ``deps.fetch`` in the ``koş`` run
-(tohum/26m:23-24), not from the snapshot.
+organ's own. Not built, open (the Founder's blocked row, item (t-deps)): tohum/26m:23-24 says an adapter reaches
+the unit's lint tool from the recipe by ``deps.fetch`` in the ``koş`` run; here the organ's run gets the snapshot,
+``unit_verify.ENV`` and its own files, and nothing the base's ``deps.fetch`` fetched.
 
 **A candidate** ``cid`` (a directory holding ``diff.patch``; only that file is read). ``cid`` is
 a candidate id, ``candidate_rerun.ID``: ``[A-Za-z0-9][A-Za-z0-9_-]{0,127}``, without a dot (tohum/29u:63-68; else

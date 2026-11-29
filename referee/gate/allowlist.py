@@ -22,7 +22,7 @@ function in the referee: ``runner.organs.definition_sha256``), tohum/12 "İzin l
 2. The list is the set of the accept rows' ``(payload.organ_id, payload.definition_sha256)`` pairs: a hash
    listed for one organ is not listed for another (26j).
 3. An accept row whose ``kind`` is not ``accept`` or whose payload is not ``ledger.schema.ACCEPT`` (26b's four
-   keys and no other: ``organ_id`` a non-empty string, ``definition_sha256`` 64 lowercase hex, ``brain_sha`` 40
+   keys and no other: ``organ_id`` an organ id (tohum/26r:15-17, ``ledger.schema.organ_id``), ``definition_sha256`` 64 lowercase hex, ``brain_sha`` 40
    lowercase hex, ``evidence_run_ids`` a list of exactly one run id, ``ledger.schema.run_id``) is ``Unusable``, as are rows
    that are not a list of objects: nothing is listed from such a ledger and no candidate is judged against it,
    one that names no organ included.

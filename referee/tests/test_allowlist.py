@@ -16,7 +16,8 @@ What is proven, each by the test named for it:
 - the entry request (``Request``): exactly ``{organ_ids}``;
 - the rows (``Rows``): the row's fields; the hash is computed, the SHA and the one run id are the entry's; an
   entry made twice writes once, a changed definition writes again; every unusable input gives no row for any
-  organ; the SHA and the run id are judged only when a row is written; the rows are ledger rows
+  organ; the SHA is judged only when a row is written, the run id whenever the entry names an organ (``RunId``);
+  the rows are ledger rows
   ``ledger.schema`` takes, chained by the cycle's own plan.
 
 The wiring, from the entry request to the written row:
@@ -191,6 +192,11 @@ class Listed(unittest.TestCase):
                "hash long": accept_row("1" * 65), "hash absent": accept_row(...), "hash a number": accept_row(1),
                "organ empty": accept_row(good, ""), "organ absent": accept_row(good, ...),
                "organ a number": accept_row(good, 3),
+               # tohum/26r:15-17: the id in an accept row is one path component of runner.kos.CANDIDATE_ID's form
+               "organ with a slash": accept_row(good, "lint/discover"), "organ a dot": accept_row(good, "."),
+               "organ two dots": accept_row(good, ".."), "organ with a space": accept_row(good, "lint discover"),
+               "organ starting with a dash": accept_row(good, "-lint"), "organ of 129": accept_row(good, "a" * 129),
+               "organ before a newline": accept_row(good, "lint\n"), "organ not ASCII": accept_row(good, "l\u0131nt"),
                "sha short": accept_row(good, brain_sha="a" * 39), "sha absent": accept_row(good, brain_sha=...),
                "sha 64": accept_row(good, brain_sha="a" * 64),
                "runs absent": accept_row(good, evidence_run_ids=...),
@@ -211,6 +217,8 @@ class Listed(unittest.TestCase):
                 with self.assertRaises(A.Unusable):       # also a candidate that names no organ
                     A.reasons(package(), definitions(), [row])
         self.assertEqual(A.listed([accept_row(good, evidence_run_ids=["102"])]), {("lint.discover", good)})  # control
+        for organ in ("a", "A.b_c-9", "9", "a" * 128):                # ids of the form are listed
+            self.assertEqual(A.listed([accept_row(good, organ)]), {(organ, good)})
 
     def test_rows_that_are_no_list_of_objects_list_nothing(self):
         for rows in (None, {}, "rows", (accept_row("1" * 64),), [accept_row("1" * 64), "row"], [None], [[]]):
@@ -356,6 +364,7 @@ class Rows(unittest.TestCase):
                           "no run": accept_row("1" * 64, evidence_run_ids=[]),
                           "a run empty": accept_row("1" * 64, evidence_run_ids=[""]),
                           "a run not of digits": accept_row("1" * 64, evidence_run_ids=["local"]),
+                          "an organ id of another form": accept_row("1" * 64, "lint/discover"),
                           "a fifth key": accept_row("1" * 64, state="ACTIVE"),
                           "no sha": accept_row("1" * 64, brain_sha=...),
                           "another kind": dict(accept_row("1" * 64), kind="accepted")}.items():
@@ -403,6 +412,8 @@ class Rows(unittest.TestCase):
                  "an id twice": dict(organ_ids=["lint.discover", "lint.discover"]),
                  "an id empty": dict(organ_ids=["lint.discover", ""]),
                  "definitions a list": dict(organ_ids=["lint.discover"], defs=[]),
+                 "an organ whose id is of no organ's form": dict(
+                     organ_ids=["lint discover"], defs={"lint discover": definitions()["lint.discover"]}),
                  "no sha": dict(organ_ids=["lint.discover"], sha=None),
                  "a sha of 64": dict(organ_ids=["lint.discover"], sha="a" * 64),
                  "a sha in upper case": dict(organ_ids=["lint.discover"], sha="A1" * 20),

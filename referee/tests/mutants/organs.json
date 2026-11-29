@@ -278,6 +278,69 @@
    "tests": [
     "test_organs.py"
    ]
+  },
+  {
+   "id": "unrunnable_entry_is_valid",
+   "file": "runner/organs.py",
+   "old": "    if report[\"result\"][\"exit\"] in NOT_RUNNABLE_EXITS:\n        report = dict(report, valid=False, reasons=report[\"reasons\"] + [NOT_RUNNABLE])\n",
+   "new": "",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "unrunnable_entry_is_valid_on_the_line",
+   "file": "runner/organs.py",
+   "old": "    if report[\"result\"][\"exit\"] in NOT_RUNNABLE_EXITS:\n        report = dict(report, valid=False, reasons=report[\"reasons\"] + [NOT_RUNNABLE])\n",
+   "new": "",
+   "tests": [
+    "test_organs.LivePath.test_an_entry_the_image_cannot_run_is_invalid_on_the_line_and_keeps_no_output"
+   ]
+  },
+  {
+   "id": "unrunnable_only_not_found",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (127,)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "unrunnable_only_not_invocable",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (126,)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "unrunnable_also_128",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (126, 127, 128)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "unrunnable_drops_the_other_reasons",
+   "file": "runner/organs.py",
+   "old": "reasons=report[\"reasons\"] + [NOT_RUNNABLE])",
+   "new": "reasons=[NOT_RUNNABLE])",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_beside_a_green_control_has_both_reasons"
+   ]
+  },
+  {
+   "id": "unrunnable_stays_valid",
+   "file": "runner/organs.py",
+   "old": "report = dict(report, valid=False, reasons=",
+   "new": "report = dict(report, reasons=",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_the_image_cannot_run_is_not_a_valid_run"
+   ]
   }
  ]
 }
