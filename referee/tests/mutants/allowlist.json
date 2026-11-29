@@ -300,8 +300,7 @@
    "old": "    if found:\n        raise Unusable(\"; \".join(found))\n    return [events.row(",
    "new": "    return [events.row(",
    "tests": [
-    "test_allowlist.Rows.test_unusable_input_gives_no_row_for_any_organ",
-    "test_allowlist.AcceptRows.test_an_entry_no_row_can_be_written_from_writes_nothing"
+    "test_allowlist.Rows.test_unusable_input_gives_no_row_for_any_organ"
    ]
   },
   {
@@ -463,10 +462,10 @@
    ]
   },
   {
-   "id": "pulled_accept_empty_run",
+   "id": "pulled_accept_run_any_text",
    "file": "loop/pulled.py",
-   "old": "(isinstance(doc[\"run_id\"], str) and doc[\"run_id\"] != \"\")",
-   "new": "isinstance(doc[\"run_id\"], str)",
+   "old": "not S.run_id(doc[\"run_id\"], \"run_id\")",
+   "new": "(isinstance(doc[\"run_id\"], str) and doc[\"run_id\"] != \"\")",
    "tests": [
     "test_allowlist.Carried.test_an_entry_of_another_form_is_refused_at_the_write",
     "test_allowlist.Carried.test_an_entry_of_another_form_is_refused_at_the_read"
@@ -475,8 +474,8 @@
   {
    "id": "pulled_accept_run_required",
    "file": "loop/pulled.py",
-   "old": "(doc[\"run_id\"] is None or (isinstance(doc[\"run_id\"], str) and doc[\"run_id\"] != \"\"))",
-   "new": "(isinstance(doc[\"run_id\"], str) and doc[\"run_id\"] != \"\")",
+   "old": "(doc[\"run_id\"] is None or not S.run_id(doc[\"run_id\"], \"run_id\"))",
+   "new": "(not S.run_id(doc[\"run_id\"], \"run_id\"))",
    "tests": [
     "test_allowlist.Carried.test_an_entry_is_carried_as_written"
    ]
@@ -608,7 +607,7 @@
    "old": "        accepts = allowlist.rows(cyc, art.accept, art.organs, written)\n    except allowlist.Unusable as exc:\n",
    "new": "        accepts = allowlist.rows(cyc, art.accept, art.organs, written)\n    except allowlist.Unusable as exc:\n        accepts = []\n    except ZeroDivisionError as exc:\n",
    "tests": [
-    "test_allowlist.AcceptRows.test_an_entry_no_row_can_be_written_from_writes_nothing"
+    "test_allowlist.AcceptRows.test_an_entry_that_names_an_organ_without_a_run_id_writes_nothing"
    ]
   },
   {
@@ -681,6 +680,105 @@
    "new": "READY = {\"organ_ids\": [\"x\"]}",
    "tests": [
     "test_loop_yaz.ClosedGate.test_the_job_s_cycle_merges_no_ready_candidate"
+   ]
+  },
+  {
+   "id": "rows_run_judged_only_for_a_row_to_write",
+   "file": "gate/allowlist.py",
+   "old": "    if named and S.run_id(entry[\"run_id\"], \"entry.run_id\"):\n        raise Unusable(\"the entry names an organ and its run_id is not a run id (tohum/26j ii)\")\n",
+   "new": "",
+   "tests": [
+    "test_allowlist.RunId.test_what_is_no_run_id_is_taken_at_no_place"
+   ]
+  },
+  {
+   "id": "rows_run_of_a_listed_organ_reaches_yaz",
+   "file": "gate/allowlist.py",
+   "old": "    if named and S.run_id(entry[\"run_id\"], \"entry.run_id\"):\n        raise Unusable(\"the entry names an organ and its run_id is not a run id (tohum/26j ii)\")\n",
+   "new": "",
+   "tests": [
+    "test_allowlist.AcceptRows.test_a_listed_organ_s_entry_without_a_run_id_makes_the_next_cycle_unusable_too"
+   ]
+  },
+  {
+   "id": "rows_absent_run_of_a_listed_organ",
+   "file": "gate/allowlist.py",
+   "old": "    if named and S.run_id(entry[\"run_id\"], \"entry.run_id\"):\n        raise Unusable(\"the entry names an organ and its run_id is not a run id (tohum/26j ii)\")\n",
+   "new": "",
+   "tests": [
+    "test_allowlist.RunId.test_an_absent_run_id_is_carried_and_refused_only_with_a_named_organ"
+   ]
+  },
+  {
+   "id": "rows_run_judged_without_an_organ",
+   "file": "gate/allowlist.py",
+   "old": "    if named and S.run_id(entry[\"run_id\"]",
+   "new": "    if S.run_id(entry[\"run_id\"]",
+   "tests": [
+    "test_allowlist.Rows.test_no_entry_and_an_entry_that_writes_nothing"
+   ]
+  },
+  {
+   "id": "run_id_any_text",
+   "file": "ledger/schema.py",
+   "old": "isinstance(value, str) and RUN_ID.match(value) else",
+   "new": "isinstance(value, str) and value else",
+   "tests": [
+    "test_allowlist.RunId.test_the_rule"
+   ]
+  },
+  {
+   "id": "run_id_any_unicode_digit",
+   "file": "ledger/schema.py",
+   "old": "RUN_ID = re.compile(r\"[0-9]+\\Z\")",
+   "new": "RUN_ID = re.compile(r\"\\d+\\Z\")",
+   "tests": [
+    "test_allowlist.RunId.test_the_rule"
+   ]
+  },
+  {
+   "id": "run_id_before_a_newline",
+   "file": "ledger/schema.py",
+   "old": "RUN_ID = re.compile(r\"[0-9]+\\Z\")",
+   "new": "RUN_ID = re.compile(r\"[0-9]+$\")",
+   "tests": [
+    "test_allowlist.RunId.test_the_rule"
+   ]
+  },
+  {
+   "id": "run_id_may_be_empty",
+   "file": "ledger/schema.py",
+   "old": "RUN_ID = re.compile(r\"[0-9]+\\Z\")",
+   "new": "RUN_ID = re.compile(r\"[0-9]*\\Z\")",
+   "tests": [
+    "test_allowlist.RunId.test_the_rule"
+   ]
+  },
+  {
+   "id": "run_id_one_digit",
+   "file": "ledger/schema.py",
+   "old": "RUN_ID = re.compile(r\"[0-9]+\\Z\")",
+   "new": "RUN_ID = re.compile(r\"[0-9]\\Z\")",
+   "tests": [
+    "test_allowlist.RunId.test_the_rule"
+   ]
+  },
+  {
+   "id": "accept_run_any_text",
+   "file": "ledger/schema.py",
+   "old": "found = list_of(run_id)(value, where)",
+   "new": "found = list_of(text)(value, where)",
+   "tests": [
+    "test_allowlist.Rows.test_the_schema_refuses_an_accept_row_of_another_shape"
+   ]
+  },
+  {
+   "id": "accept_run_any_text_listed",
+   "file": "ledger/schema.py",
+   "old": "found = list_of(run_id)(value, where)",
+   "new": "found = list_of(text)(value, where)",
+   "tests": [
+    "test_allowlist.Listed.test_an_accept_row_of_another_shape_lists_nothing"
    ]
   }
  ]

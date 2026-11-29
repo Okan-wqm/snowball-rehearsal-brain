@@ -171,10 +171,10 @@ def rows(cycle: dict, entry: Any, definitions: Any, ledger_rows: Any) -> list[di
     if not (isinstance(entry, dict) and set(entry) == ENTRY_KEYS):
         raise Unusable("the entry is not {brain_sha, run_id, organ_ids}")
     payloads = []
-    organ_ids = _ids(entry["organ_ids"], "entry.organ_ids")
-    if organ_ids and S.run_id(entry["run_id"], "entry.run_id"):
+    named = _ids(entry["organ_ids"], "entry.organ_ids")
+    if named and S.run_id(entry["run_id"], "entry.run_id"):
         raise Unusable("the entry names an organ and its run_id is not a run id (tohum/26j ii)")
-    for organ_id in organ_ids:
+    for organ_id in named:
         own = _hash(definitions, organ_id)
         if own is None:
             raise Unusable("organ %s: not an organ of the accepted SHA" % organ_id)

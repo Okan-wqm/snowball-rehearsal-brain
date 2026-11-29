@@ -1092,19 +1092,28 @@
   {
    "id": "ac_run_id_of_any_type",
    "file": "loop/accepted.py",
-   "old": "\"run_id\": run_id if isinstance(run_id, str) and run_id else None}",
+   "old": "\"run_id\": None if S.run_id(run_id, \"run.id\") else run_id}",
    "new": "\"run_id\": run_id}",
    "tests": [
-    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_non_empty_string"
+    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_string_of_digits"
    ]
   },
   {
    "id": "ac_run_id_dropped",
    "file": "loop/accepted.py",
-   "old": "\"run_id\": run_id if isinstance(run_id, str) and run_id else None}",
+   "old": "\"run_id\": None if S.run_id(run_id, \"run.id\") else run_id}",
    "new": "\"run_id\": None}",
    "tests": [
-    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_non_empty_string"
+    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_string_of_digits"
+   ]
+  },
+  {
+   "id": "ac_run_id_any_non_empty_string",
+   "file": "loop/accepted.py",
+   "old": "\"run_id\": None if S.run_id(run_id, \"run.id\") else run_id}",
+   "new": "\"run_id\": run_id if isinstance(run_id, str) and run_id else None}",
+   "tests": [
+    "test_accepted.Verify.test_the_run_id_is_the_results_run_id_when_a_string_of_digits"
    ]
   }
  ]
