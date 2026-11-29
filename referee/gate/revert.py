@@ -55,6 +55,7 @@ that commit shape at its head is taken up, and so is its open pull request when 
 (``target.write``, "Standing revert": an earlier cycle's revert that ended before its merge); then ``commit`` is
 the standing head, whose message is the earlier attempt's, as is the title of a pull request taken up, and either
 may name another cause than the one returned here (a pull request opened now carries this call's title).
+``taken_up`` in the answer says which of the two this call found standing: ``{commit, pull}``, each a bool.
 
 Out of scope here, stated: merging that pull request (it passes the gate like any candidate: the gate's
 check, then ``Writer.merge``; ``brain/integration`` takes no direct push, tohum/01b; the loop's is
@@ -164,22 +165,24 @@ def stated(facts: Any, red: list[str]) -> str:
 
 def revert_red(writer: Any, runs: Any, facts: Any, merge: str, onto: str, revert_branch: str) -> dict:
     """Revert ``merge`` (``onto``'s head) when ``assess`` of ``runs`` and ``facts`` (``{impact, build_ok,
-    lint}``) is a revert. Returns ``{reverted, verdict, red, cause, commit, tree, parents, pull}`` (the last five null when
-    not reverted). Malformed runs raise ``sentinel.Unusable``, malformed facts ``Unusable``; a refused revert
+    lint}``) is a revert. Returns ``{reverted, verdict, red, cause, commit, tree, parents, pull, taken_up}`` (the last
+    six null when not reverted); ``taken_up`` is ``{commit, pull}``, each true when this call found it standing and
+    made none (the module docstring's "taken up"). Malformed runs raise ``sentinel.Unusable``, malformed facts ``Unusable``; a refused revert
     ``target.write.Refused``; in each case before anything is written."""
     judged = assess(runs, facts)
     out = {"reverted": False, "verdict": judged["verdict"], "red": judged["red"], "cause": None,
-           "commit": None, "tree": None, "parents": None, "pull": None}
+           "commit": None, "tree": None, "parents": None, "pull": None, "taken_up": None}
     if not judged["revert"]:
         return out
     found = judged["cause"]
     title = "revert %s: %s" % (merge, found)
     done = writer.revert(merge, onto, revert_branch, title, take_up=True)
     pull = writer.standing_pull(revert_branch, onto, done["commit"]) if done["standing"] else None
+    taken_up = {"commit": done["standing"], "pull": pull is not None}
     if pull is None:
         pull = writer.open_pull(revert_branch, onto, title, "cause: %s; red: %s" % (found, ", ".join(judged["red"])))
     return dict(out, reverted=True, cause=found, commit=done["commit"], tree=done["tree"],
-                parents=done["parents"], pull=pull)
+                parents=done["parents"], pull=pull, taken_up=taken_up)
 
 
 # ---------------------------------------------------------------- command line

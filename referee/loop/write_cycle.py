@@ -83,7 +83,9 @@ planned:
    or a reverted ``end`` (``target.land.revert``: the revert commit on ``brain/revert/<merge_sha>``, its pull
    request, the same check and the merge), or D8's plant landed (``target.land.plant``: ``brain/drill/<cycle_id>``,
    its pull request, the same check, saying it is no gate decision, and the merge); a green or flaky ``end`` and a
-   ``commit`` write nothing on ``brain/integration``;
+   ``commit`` write nothing on ``brain/integration``, and an ``end`` that is no revert sends no request that names
+   an earlier cycle's standing revert of that merge (tohum/07:74-75: its branch, commit and pull request are
+   neither read nor written and stand as they were; nothing here closes or deletes them);
 5. ``ledger.cycle.commit`` on ``brain/state`` at ``pulled``'s head (``ledger.append.TargetState``: the writer
    refuses a moved head before creating anything): the rows, ``status.md``'s block and the signed root, one commit.
 
@@ -142,7 +144,8 @@ status facts' ``canary_cap_usd_micros`` is ``canary_usd`` of ``pulled``'s policy
 cap D4 called with).
 
 Returns ``{merge: {candidate, path, pull, head_sha, merge_sha} | None, revert: {reverted, cause, pull, commit,
-merge_sha} | None, plant: {instance_id, pull, head_sha, merge_sha} | None, state_sha, root, rekor_uuid, rows,
+taken_up, merge_sha} | None (``target.land.revert``'s answer; the row's cause is this cycle's ``gate.revert``
+decision, tohum/07:72-73, also when the commit taken up names an earlier cycle's), plant: {instance_id, pull, head_sha, merge_sha} | None, state_sha, root, rekor_uuid, rows,
 edited, gozcu, findings, cases}``, ``cases`` the dev case set's ``{added, kept, refused}``
 (``cases.store.add``'s: the ids written by this cycle, the ids the file had already, ``{case_id: reason}``), ``findings`` the registry's ``{rows, unresolved_rows, refused}`` (the numbers of rows
 added to each file and ``findings.write.decide``'s refused decisions), ``gozcu`` the watcher's answer of step 3 (``{hard_stop, freezes, lifts, marks, unjudged,

@@ -1,0 +1,132 @@
+{
+ "mutants": [
+  {
+   "id": "line_written_merge_sends_dropped",
+   "file": "loop/job.py",
+   "old": "\"merge_sends\": writer.merge_sends()}\n    except LC.Unusable",
+   "new": "\"merge_sends\": []}\n    except LC.Unusable",
+   "tests": [
+    "test_loop_write.D6.test_a_cycle_merges_and_writes_one_state_commit"
+   ]
+  },
+  {
+   "id": "line_hard_stop_merge_sends_dropped",
+   "file": "loop/job.py",
+   "old": "\"merge_sends\": writer.merge_sends()}\n    except WC.WriteFailed",
+   "new": "\"merge_sends\": []}\n    except WC.WriteFailed",
+   "tests": [
+    "test_loop_write.D6.test_a_root_that_cannot_be_signed_after_the_merge_is_a_hard_stop_naming_the_writes"
+   ]
+  },
+  {
+   "id": "line_failed_write_merge_sends_dropped",
+   "file": "loop/job.py",
+   "old": "\"sign_calls\": _sign_calls(signer, seen),\n                \"merge_sends\": writer.merge_sends()}",
+   "new": "\"sign_calls\": _sign_calls(signer, seen),\n                \"merge_sends\": []}",
+   "tests": [
+    "test_loop_write.D7.test_the_line_says_what_a_revert_took_up_and_how_often_each_merge_was_sent"
+   ]
+  },
+  {
+   "id": "line_genesis_hard_stop_merge_sends_dropped",
+   "file": "loop/job.py",
+   "old": "\"merge_sends\": writer.merge_sends()}\n    except (AC.Unusable",
+   "new": "\"merge_sends\": []}\n    except (AC.Unusable",
+   "tests": [
+    "test_loop_write.Genesis.test_a_genesis_hard_stop_names_the_runs"
+   ]
+  },
+  {
+   "id": "line_genesis_merge_sends_dropped",
+   "file": "loop/job.py",
+   "old": "_sign_calls(got[\"signer\"], seen), \"merge_sends\": writer.merge_sends()}\n\n",
+   "new": "_sign_calls(got[\"signer\"], seen), \"merge_sends\": []}\n\n",
+   "tests": [
+    "test_loop_write.Genesis.test_the_activation_writes_the_cycle_and_the_next_cycle_extends_it"
+   ]
+  },
+  {
+   "id": "merge_sends_counts_one_per_pull",
+   "file": "target/write.py",
+   "old": "counts[int(m.group(1))] = counts.get(int(m.group(1)), 0) + 1",
+   "new": "counts[int(m.group(1))] = 1",
+   "tests": [
+    "test_write.py",
+    "test_loop_write.D7.test_a_revert_whose_merge_is_answered_405_once_is_still_merged"
+   ]
+  },
+  {
+   "id": "merge_sends_counts_the_reads",
+   "file": "target/write.py",
+   "old": "            m = re.fullmatch(_MERGE_REST, path[len(self.guard.prefix):])\n            if method == \"PUT\" and m:",
+   "new": "            m = re.match(r\"pulls/(%s)\" % _N, path[len(self.guard.prefix):])\n            if m:",
+   "tests": [
+    "test_write.py"
+   ]
+  },
+  {
+   "id": "merge_sends_sorted_by_pull",
+   "file": "target/write.py",
+   "old": "for number, sends in counts.items()]",
+   "new": "for number, sends in sorted(counts.items(), reverse=True)]",
+   "tests": [
+    "test_write.py"
+   ]
+  },
+  {
+   "id": "taken_up_commit_never",
+   "file": "gate/revert.py",
+   "old": "taken_up = {\"commit\": done[\"standing\"], \"pull\": pull is not None}",
+   "new": "taken_up = {\"commit\": False, \"pull\": pull is not None}",
+   "tests": [
+    "test_revert.Revert.test_a_standing_revert_and_its_open_pull_are_taken_up"
+   ]
+  },
+  {
+   "id": "taken_up_pull_is_the_commit_s",
+   "file": "gate/revert.py",
+   "old": "taken_up = {\"commit\": done[\"standing\"], \"pull\": pull is not None}",
+   "new": "taken_up = {\"commit\": done[\"standing\"], \"pull\": done[\"standing\"]}",
+   "tests": [
+    "test_revert.Revert.test_a_standing_revert_without_an_open_pull_gets_one",
+    "test_loop_write.D7.test_a_standing_revert_whose_pull_request_was_closed_is_named_on_the_line"
+   ]
+  },
+  {
+   "id": "taken_up_said_of_a_new_revert",
+   "file": "gate/revert.py",
+   "old": "taken_up = {\"commit\": done[\"standing\"], \"pull\": pull is not None}",
+   "new": "taken_up = {\"commit\": True, \"pull\": True}",
+   "tests": [
+    "test_loop_write.D7.test_a_revert_whose_merge_is_answered_405_once_is_still_merged"
+   ]
+  },
+  {
+   "id": "taken_up_not_on_the_line",
+   "file": "target/land.py",
+   "old": "\"taken_up\": done[\"taken_up\"],",
+   "new": "\"taken_up\": None,",
+   "tests": [
+    "test_loop_write.D7.test_the_line_says_what_a_revert_took_up_and_how_often_each_merge_was_sent"
+   ]
+  },
+  {
+   "id": "green_end_reads_the_standing_revert",
+   "file": "loop/write_cycle.py",
+   "old": "            assessed = gate_revert.assess(end[\"runs\"], end.get(\"facts\"))\n",
+   "new": "            assessed = gate_revert.assess(end[\"runs\"], end.get(\"facts\"))\n            writer.exists(land.REVERT_PREFIX + end[\"merge_sha\"])\n",
+   "tests": [
+    "test_loop_write.D7.test_a_green_or_flaky_cycle_writes_nothing_to_a_standing_revert"
+   ]
+  },
+  {
+   "id": "revert_row_cause_is_the_test_s_alone",
+   "file": "loop/write_cycle.py",
+   "old": "                red, cause = end, assessed[\"cause\"]",
+   "new": "                red, cause = end, \"unknown\"",
+   "tests": [
+    "test_loop_write.D7.test_the_row_s_cause_is_the_decision_of_the_cycle_whose_merge_landed"
+   ]
+  }
+ ]
+}

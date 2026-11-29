@@ -40,8 +40,9 @@ read, and neither are a revert's (tohum/01b:78-79: a revert's closed pull reques
 ``revert(writer, merge_sha, runs, facts, check)``: D7's revert of ``merge_sha``, ``brain/integration``'s head, when
 ``gate.revert.assess`` of ``runs`` and ``facts`` is a revert: ``gate.revert.revert_red`` (the revert commit, whose tree is the merge's first
 parent's, on ``brain/revert/<merge_sha>``, and its pull request into ``brain/integration``), then the same check and
-pinned merge as a candidate's. Returns ``{cause, pull, commit, merge_sha}`` (``merge_sha`` the revert's merge
-commit, the row's ``head_sha``; ``revert_merge`` is that check and merge alone, which
+pinned merge as a candidate's. Returns ``{cause, pull, commit, taken_up, merge_sha}`` (``merge_sha`` the revert's merge
+commit, the row's ``head_sha``; ``taken_up`` ``gate.revert.revert_red``'s, which of the commit and the pull
+request stood from an earlier attempt; ``revert_merge`` is that check and merge alone, which
 ``harness.revert_drill.run_drill`` finishes its own revert with). Runs and facts that are no revert are ``Unusable``,
 before anything is written.
 
@@ -154,7 +155,7 @@ def revert(writer: Any, merge_sha: str, runs: Any, facts: Any, check: str) -> di
     done = gate_revert.revert_red(writer, runs, facts, merge_sha, branches.INTEGRATION, REVERT_PREFIX + merge_sha)
     if not done["reverted"]:  # revert_red sent nothing
         raise Unusable("the sentinel's runs and facts are no red (%s): nothing to revert" % done["verdict"])
-    return {"cause": done["cause"], "pull": done["pull"], "commit": done["commit"],
+    return {"cause": done["cause"], "pull": done["pull"], "commit": done["commit"], "taken_up": done["taken_up"],
             "merge_sha": revert_merge(writer, merge_sha, done, check)}
 
 

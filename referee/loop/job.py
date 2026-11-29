@@ -296,7 +296,17 @@ refused tree is ``pulled_invalid``). Then:
   this target's root, each ``{exit, signs, result}`` (``loop.sign`` "Every run named"). tohum/13's count, at most 3
   runs in one ``yaz`` job, is the job's: ``run`` keeps one list of the job's runs and every signer ``_signer``
   makes in the job counts in it (``loop.sign`` "The job's count"), so the ``sign_calls`` of a job's target lines
-  hold at most ``loop.sign.RUNS`` entries between them; a signer passed in counts in its own list. On success the line
+  hold at most ``loop.sign.RUNS`` entries between them; a signer passed in counts in its own list. The same
+  three lines (written, ``hard_stop``, ``write_failed``; the genesis cycle's two) carry ``merge_sends``
+  (tohum/07:76-77: how many sends a revert took is on this job's line, not in the ledger):
+  ``target.write.Writer.merge_sends`` of the writer that wrote the cycle, ``[{pull, sends}]`` for every pull
+  request whose merge it sent (a candidate's, a revert's, D8's plant's), ``[]`` when it sent none; a refusal before
+  any write has no such key. A written cycle that reverted says in ``written.revert.taken_up`` (``{commit, pull}``)
+  which of the revert's commit and pull request it found standing from an earlier cycle and made none of. How
+  many cycles a revert took is on no one line: each cycle's line says its own sends and what it took up. Not on the line, stated: what a cycle
+  whose write failed took up (its line has ``written`` and ``merge_sends`` only), what a candidate's or a plant's
+  landing took up (``target.land.pull_merge``), and anything about a standing revert in a cycle whose sentinel
+  is green or flaky (it does not read it). On success the line
   carries ``written`` (``loop.write_cycle``'s answer), ``drill`` (D8's step without the planted file's content) and
   ``done``: ``D5`` and ``D6``, ``D7`` when a sentinel was ended, ``D8`` unless the drill is off; ``ok`` is true (exit
   0), except when D8 judged a drill ``FAIL`` (``drill_fail``, exit 1, after the writes: the cycle's state is written,
@@ -1131,7 +1141,7 @@ def yaz_d6(environ: dict[str, str], tid: str, art: Any, tree: str, d5: dict[str,
         return {"written": WC.write(art, tree, d5, cost, writer, signer, imports, cycle_id, ts, base_lint, end, drill,
                                     gate, passed, finding_decisions=d5["finding_decisions"], merge_diff=diff,
                                     cases=cases),
-                "sign_calls": _sign_calls(signer, seen)}
+                "sign_calls": _sign_calls(signer, seen), "merge_sends": writer.merge_sends()}
     except LC.Unusable as exc:
         raise Unusable("yaz: %s" % cli.cause(exc)) from None
     except WC.LandingRefused as exc:  # one landing in a cycle: the merge's branch, or else the plant's
@@ -1140,10 +1150,11 @@ def yaz_d6(environ: dict[str, str], tid: str, art: Any, tree: str, d5: dict[str,
         return {"reason": "write_refused", "reasons": exc.reasons}
     except LN.HardStop as exc:
         return {"reason": "hard_stop", "reasons": [cli.cause(exc)], "written": sorted(set(writer.written)),
-                "sign_calls": _sign_calls(signer, seen)}
+                "sign_calls": _sign_calls(signer, seen), "merge_sends": writer.merge_sends()}
     except WC.WriteFailed as exc:
         return {"reason": "write_failed", "reasons": [cli.cause(exc)],
-                "written": sorted(set(writer.written)), "sign_calls": _sign_calls(signer, seen)}
+                "written": sorted(set(writer.written)), "sign_calls": _sign_calls(signer, seen),
+                "merge_sends": writer.merge_sends()}
     except (WC.Unusable, W.ApiError, W.Refused) as exc:
         raise Unusable("yaz: %s" % cli.cause(exc)) from None
 
@@ -1319,11 +1330,11 @@ def yaz_genesis(environ: dict[str, str], tid: str, art: Any, tree: str, d5: dict
         return {"reason": "activation_refused", "reasons": exc.reasons}
     except LN.HardStop as exc:
         return {"reason": "hard_stop", "reasons": [cli.cause(exc)], "written": sorted(set(writer.written)),
-                "sign_calls": _sign_calls(got["signer"], seen)}
+                "sign_calls": _sign_calls(got["signer"], seen), "merge_sends": writer.merge_sends()}
     except (AC.Unusable, W.ApiError, W.Unusable) as exc:
         raise Unusable("yaz: %s" % cli.cause(exc)) from None
     return {"written": dict({k: done[k] for k in GENESIS_WRITTEN}, genesis=True),
-            "sign_calls": _sign_calls(got["signer"], seen)}
+            "sign_calls": _sign_calls(got["signer"], seen), "merge_sends": writer.merge_sends()}
 
 
 def _sign_calls(signer: Any, seen: int = 0) -> list[dict]:

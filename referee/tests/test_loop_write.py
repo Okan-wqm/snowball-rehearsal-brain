@@ -33,7 +33,16 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   the facts (the impact set, the lint before from the merge's ``ratchet_base`` row and after from the base run),
   which finishes the merge; a green sentinel leaves the merge on ``brain/integration`` and writes the ``sentinel``
   end row (seed-043's draft) with the verified file's hash, which finishes the merge, so the cycle after it merges
-  the next candidate; a sentinel file that is missing, changed or not its index's hash is refused before any
+  the next candidate; a standing revert (tohum/07:66-80; cycle 10-1's revert ended on its merge, 405 to every
+  send): a cycle whose sentinel of the same merge is green or flaky (a sentinel a file outside the tree turns)
+  ends the merge and sends no request naming the revert's branch, commit or pull request, which stand, the pull
+  request open; the one revert row carries the cause of the cycle whose merge landed (``unknown`` decided first,
+  ``test_regression`` after, the commit taken up keeping the first text); the line's ``merge_sends`` names every
+  merge the cycle's writer sent with its count (a candidate's one, a revert's two after one 405, the
+  ``MERGE_SENDS`` of a revert that never merged on the failed write's line, a hard stop's and the genesis cycle's,
+  ``[]`` with no merge, no key on a refusal before a write) and ``written.revert.taken_up`` which of the commit
+  and the pull request stood (both, the commit alone after its pull request was closed, neither), none of it in
+  a row; a sentinel file that is missing, changed or not its index's hash is refused before any
   write; ``loop.write_cycle.write`` given an end whose runs do not give its verdict (a green claimed of failing runs,
   a red claimed of passing runs, runs that ask for a rerun, a flaky list that differs) or of another merge than the
   head writes nothing; ``target.land.revert`` of runs that are not red (green, too few, flaky) writes nothing;
@@ -95,6 +104,7 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import hashlib
 import io
@@ -134,6 +144,7 @@ from status import block as SB  # noqa: E402
 from target import branches as B  # noqa: E402
 from target import land as LN  # noqa: E402
 from target import write as W  # noqa: E402
+from fake_docker import FakeDocker  # noqa: E402
 from profile_tree import write_tree  # noqa: E402
 from test_kos import BREAKS_TEST, FINDING, GOOD, diff, recipe  # noqa: E402
 from test_loop_kos import A_JS, HEADS, TARGET, RedAs, candidate  # noqa: E402
@@ -345,6 +356,7 @@ class D6(StateBase):
         merge = written["merge"]
         self.assertEqual({k: merge[k] for k in ("candidate", "path", "pull")}, {"candidate": "good", "path": "pkg/a.js",
                                                                               "pull": 1})
+        self.assertEqual(out["merge_sends"], [{"pull": 1, "sends": 1}])  # the line: the merge was sent once
         # the merge: on brain/integration, the candidate's file changed as its diff says, the gate's check on its head
         self.assertEqual(self.gh.refs[B.INTEGRATION], merge["merge_sha"])
         self.assertEqual(self.gh.commits[merge["merge_sha"]]["parents"], [HEADS[B.INTEGRATION], merge["head_sha"]])
@@ -426,7 +438,7 @@ class D6(StateBase):
 
     def test_without_a_merge_only_brain_state_is_written(self):
         out = self.cycle({"good": candidate(GOOD)}, control={"merge_paused": True})
-        self.assertEqual((out["done"], out["written"]["merge"]), (["D5", "D6"], None))
+        self.assertEqual((out["done"], out["written"]["merge"], out["merge_sends"]), (["D5", "D6"], None, []))
         self.assertEqual([p for m, p in self.writes() if "/git/refs" in p], ["/repos/acme/t1/git/refs/heads/brain/state"])
         self.assertEqual(self.gh.refs[B.INTEGRATION], HEADS[B.INTEGRATION])
         [decision] = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "decision"]
@@ -521,6 +533,7 @@ class D6(StateBase):
         out = self.cycle({"good": candidate(GOOD)})
         self.assertEqual((out["reason"], out["done"]), ("hard_stop", ["D5"]))
         self.assertEqual(out["written"], ["refs/heads/brain/c/good", "refs/heads/brain/integration"])  # the merge
+        self.assertEqual(out["merge_sends"], [{"pull": 1, "sends": 1}])
         self.assertIn("Unsignable", out["reasons"][0])
         self.assertEqual(self.gh.refs[B.STATE], HEADS[B.STATE])  # brain/state untouched
 
@@ -551,7 +564,8 @@ class D6(StateBase):
         self.assertEqual((out["ok"], out["sign_calls"]), (True, []))
         self.signer = Rooted(REAL["published"]).signer(pin=YW.IDENTITY)
         out = self.run_yaz()  # the same cycle again: the heads moved, nothing is signed
-        self.assertEqual((out["reason"], "sign_calls" in out, self.signer.calls), ("write_refused", False, []))
+        self.assertEqual((out["reason"], "sign_calls" in out, "merge_sends" in out, self.signer.calls),
+                         ("write_refused", False, False, []))
 
     def test_one_signer_serving_two_targets_names_each_target_s_runs_in_its_line(self):
         ghs = self.two_targets({"good": candidate(GOOD)})
@@ -707,6 +721,20 @@ sys.exit(1 if red else 0)
 '''
 SENTINEL_UNITS = {"units": [recipe(affected_test_cmd=["python", "pkg/sentinel.py"])]}
 RED_AT_HEAD = diff("pkg/a.js", ["var a = 1;"], ["let a = 1; // SENTINEL_RED"])
+
+
+def marked_sentinel(mark: str) -> str:
+    """``SENTINEL_PY`` whose red a file outside the tree can take back, as a flaky test's cause is outside it:
+    without the file ``mark`` it is ``SENTINEL_PY``; with it, a run fails on ``SENTINEL_RED`` only while the file
+    holds a number that is not 0 (``D7.failing`` lowers it after each run: the fake sandbox writes nothing there)."""
+    return r'''import os, sys
+mark = %r
+left = int(open(mark).read()) if os.path.exists(mark) else None
+red = "SENTINEL_RED" in open("pkg/a.js").read() and left != 0
+print("ok 1 - a loads")
+print(("not ok" if red else "ok") + " 2 - a holds at the head")
+sys.exit(1 if red else 0)
+''' % mark
 
 
 class D6Standing(StateBase):
@@ -1287,6 +1315,9 @@ class D7(Watching):
         merge = ("PUT", "/repos/%s/pulls/%d/merge" % (YW.REPO, pull))
         self.assertEqual(self.writes().count(merge), 2)
         self.assertEqual(pauses, [W.MERGE_RESEND_PAUSE_S])
+        # the line names the two sends (tohum/07:76-77) and that nothing stood
+        self.assertEqual((out["merge_sends"], revert["taken_up"]),
+                         ([{"pull": pull, "sends": 2}], {"commit": False, "pull": False}))
         self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [])
 
     def test_a_revert_that_ended_before_its_merge_is_finished_by_the_next_cycle(self):
@@ -1328,6 +1359,125 @@ class D7(Watching):
         [row] = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "revert"]
         self.assertEqual(row["payload"], {"merge_sha": merge_sha, "head_sha": self.gh.refs[B.INTEGRATION]})
         self.assertEqual(SE.unfinished(self.state_file(B.STATE_LEDGER)), [])
+
+    def failing(self, runs: int):
+        """A patch of the fake sandbox under which the next ``runs`` runs of ``marked_sentinel`` fail on
+        ``SENTINEL_RED`` and the ones after them pass: the mark file holds ``runs`` and is lowered after each run."""
+        real = FakeDocker.__call__
+        with open(self.mark, "w") as fh:
+            fh.write(str(runs))
+
+        def counted(docker, argv, env, timeout):
+            got = real(docker, argv, env, timeout)
+            if argv[-2:] == ["python", "pkg/sentinel.py"]:
+                with open(self.mark) as fh:
+                    left = int(fh.read())
+                with open(self.mark, "w") as fh:
+                    fh.write(str(max(left - 1, 0)))
+            return got
+        return mock.patch.object(FakeDocker, "__call__", counted)
+
+    def standing_revert(self, cause: str = "test_regression") -> tuple[str, int, dict]:
+        """Cycle 10-1's revert of a red merge ends on its merge, 405 to every send (a failed write): its branch,
+        commit and open pull request stand and no ``brain/state`` commit is made. The sentinel is
+        ``marked_sentinel``; with ``cause`` ``unknown`` cycle 10-1's ``yaz`` does not read the base's lint
+        (``loop.watch.base_lint`` answers ``None``, as for results with no base run). Returns ``(the merge, the
+        standing pull's number, cycle 10-1's line)``."""
+        self.mark = os.path.join(self.base, "sentinel-fails")
+        write_tree(self.src, {"pkg/sentinel.py": marked_sentinel(self.mark)})
+        first, heads = self.merged_then_watched(RED_AT_HEAD)
+        merge_sha = first["merge"]["merge_sha"]
+        pull = len(self.gh.pulls) + 1
+        self.gh.merge_lag[pull] = W.MERGE_SENDS
+        unread = mock.patch.object(J.WT, "base_lint", lambda results: None)
+        with mock.patch.object(W.Writer.__init__, "__defaults__", ([].append,)), \
+                unread if cause == "unknown" else contextlib.nullcontext():
+            out = self.run_yaz(GITHUB_RUN_ID="10")
+        self.assertEqual((out["ok"], out["reason"], out["sentinel"]["cause"], out["written"]),
+                         (False, "write_failed", cause, ["refs/heads/brain/revert/" + merge_sha]), out)
+        self.assertEqual((self.gh.pulls[pull]["state"], self.gh.refs[B.STATE]), ("open", heads[B.STATE]))
+        self.gh.merge_lag.clear()
+        return merge_sha, pull, out
+
+    def test_a_green_or_flaky_cycle_writes_nothing_to_a_standing_revert(self):
+        """tohum/07:74-75: cycle 10-1 judged the merge red and its revert stands unmerged; cycle 11-1's sentinel of
+        the same merge is green, or flaky (``marked_sentinel``'s file, outside the tree, decides its runs). It
+        ends the merge with its ``sentinel`` row and sends nothing that names the revert's branch, commit or pull
+        request, read or write: they stand as cycle 10-1 left them, the pull request open."""
+        for fails, verdict in ((0, "green"), (1, "flaky")):
+            with self.subTest(verdict=verdict):
+                if fails:
+                    self.tearDown()
+                    self.setUp()
+                merge_sha, pull, failed = self.standing_revert()
+                branch = "brain/revert/" + merge_sha
+                standing, pulls = self.gh.refs[branch], copy.deepcopy(self.gh.pulls)
+                checks = len(self.gh.checks)
+                with self.failing(fails):
+                    watched = self.next_cycle({}, "11", units=SENTINEL_UNITS)
+                self.assertEqual(watched["index"]["sentinel"]["merge_sha"], merge_sha)
+                sent = len(self.gh.requests)
+                out = self.run_yaz(GITHUB_RUN_ID="11")
+                self.assertEqual((out["ok"], "reason" in out, out["done"], out["sentinel"]["verdict"]),
+                                 (True, False, ["D5", "D6", "D7"], verdict), out)
+                self.assertEqual((out["written"]["revert"], out["merge_sends"]), (None, []))
+                repo = "/repos/%s/" % YW.REPO
+                new = self.gh.requests[sent:]
+                self.assertEqual([(m, p) for m, p, _ in new
+                                  if branch in p or standing in p or "pulls" in p or "check-runs" in p], [])
+                self.assertEqual({(m, p) for m, p, _ in new if m != "GET"},
+                                 {("POST", repo + "git/blobs"), ("POST", repo + "git/trees"),
+                                  ("POST", repo + "git/commits"), ("PATCH", repo + "git/refs/heads/" + B.STATE)})
+                self.assertEqual((self.gh.refs[branch], self.gh.pulls, len(self.gh.checks), self.gh.refs[B.INTEGRATION]),
+                                 (standing, pulls, checks, merge_sha))
+                ledger = self.state_file(B.STATE_LEDGER)
+                [end] = [r for r in rows_of(ledger) if r["row_id"] == "11-1:sentinel"]
+                self.assertEqual(end["payload"]["merge_sha"], merge_sha)
+                self.assertEqual(([r for r in rows_of(ledger) if r["kind"] == "revert"], SE.unfinished(ledger)),
+                                 ([], []))
+
+    def test_the_row_s_cause_is_the_decision_of_the_cycle_whose_merge_landed(self):
+        """tohum/07:72-73: cycle 10-1's ``gate.revert`` decision is ``unknown`` (``loop.watch.base_lint`` replaced
+        there to answer ``None``, its answer for results with no usable base run, so ``loop.watch.facts`` has no
+        lint) and its revert stands unmerged with that cause in the commit's message; cycle 11-1 reads the base
+        run and decides ``test_regression``. The one revert row is
+        cycle 11-1's with cycle 11-1's cause; the standing commit, taken up, keeps cycle 10-1's text."""
+        merge_sha, pull, failed = self.standing_revert("unknown")
+        standing = self.gh.refs["brain/revert/" + merge_sha]
+        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: unknown" % merge_sha)
+        self.next_cycle({}, "11", units=SENTINEL_UNITS)
+        out = self.run_yaz(GITHUB_RUN_ID="11")
+        self.assertEqual((out["ok"], out["sentinel"]["cause"]), (True, "test_regression"), out)
+        revert = out["written"]["revert"]
+        self.assertEqual((revert["cause"], revert["commit"], revert["pull"]), ("test_regression", standing, pull))
+        self.assertEqual(self.gh.commits[standing]["message"], "revert %s: unknown" % merge_sha)
+        [row] = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["kind"] == "revert"]
+        self.assertEqual((row["row_id"], row["cause"], row["payload"]),
+                         ("11-1:revert", "test_regression",
+                          {"merge_sha": merge_sha, "head_sha": self.gh.refs[B.INTEGRATION]}))
+
+    def test_the_line_says_what_a_revert_took_up_and_how_often_each_merge_was_sent(self):
+        """tohum/07:76-77: how many sends a revert took is on the ``yaz`` job's line, not in the ledger. The cycle
+        whose revert's merge never landed names its ``MERGE_SENDS`` sends; the cycle that finishes it names its
+        one send and that it took the commit and the pull request up; the rows of that cycle name neither."""
+        merge_sha, pull, failed = self.standing_revert()
+        self.assertEqual(failed["merge_sends"], [{"pull": pull, "sends": W.MERGE_SENDS}])
+        self.next_cycle({}, "11", units=SENTINEL_UNITS)
+        out = self.run_yaz(GITHUB_RUN_ID="11")
+        self.assertEqual((out["ok"], out["merge_sends"], out["written"]["revert"]["taken_up"]),
+                         (True, [{"pull": pull, "sends": 1}], {"commit": True, "pull": True}), out)
+        added = [r for r in rows_of(self.state_file(B.STATE_LEDGER)) if r["row_id"].startswith("11-1:")]
+        self.assertNotIn(b"taken_up", json.dumps(added).encode())
+        self.assertNotIn(b"sends", json.dumps(added).encode())
+
+    def test_a_standing_revert_whose_pull_request_was_closed_is_named_on_the_line(self):
+        """The standing commit is taken up and a new pull request opened (tohum/01b:78-79): ``taken_up`` says so."""
+        merge_sha, pull, failed = self.standing_revert()
+        self.gh.pulls[pull]["state"] = "closed"
+        self.next_cycle({}, "11", units=SENTINEL_UNITS)
+        out = self.run_yaz(GITHUB_RUN_ID="11")
+        self.assertEqual((out["ok"], out["merge_sends"], out["written"]["revert"]["taken_up"]),
+                         (True, [{"pull": pull + 1, "sends": 1}], {"commit": True, "pull": False}), out)
 
     def test_a_green_merge_is_ended_and_the_next_cycle_merges(self):
         write_tree(self.src, {"pkg/b.js": "var b = 1;\n"})  # the next candidate's finding
@@ -2515,6 +2665,7 @@ class Genesis(StateBase):
         written = out["written"]
         self.assertEqual(set(written), set(J.GENESIS_WRITTEN) | {"genesis"})
         self.assertEqual((written["genesis"], written["integration_sha"]), (True, main))
+        self.assertEqual(out["merge_sends"], [{"pull": written["merge"]["pull"], "sends": 1}])
         # the cut at main, D5's merge on it, brain/state an orphan; main untouched
         merge = written["merge"]
         self.assertEqual((merge["candidate"], merge["path"]), ("good", "pkg/a.js"))
@@ -2572,6 +2723,7 @@ class Genesis(StateBase):
         out = self.cycle({"good": candidate(GOOD)})
         self.assertEqual((out["ok"], out["reason"]), (False, "hard_stop"), out)
         self.assertEqual(out["sign_calls"], [{"exit": 2, "signs": [], "result": "exit"}])
+        self.assertEqual(out["merge_sends"], [{"pull": 1, "sends": 1}])  # the merge was sent before the root's signing
         self.assertNotIn(B.STATE, self.gh.refs)
 
     def test_a_genesis_write_that_fails_stays_a_hard_stop(self):

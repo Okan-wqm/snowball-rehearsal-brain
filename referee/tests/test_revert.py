@@ -9,7 +9,8 @@
   first parent's tree, on a branch, with a pull request carrying the cause; after the gate's check and merge,
   ``brain/integration`` has the first parent's tree again; green, flaky and too few runs send nothing; the red
   tests are the sentinel's, not the caller's; unusable facts and a merge that is not the head write nothing;
-- a standing revert (an earlier attempt's branch at exactly that commit): taken up with its open pull request,
+- a standing revert (an earlier attempt's branch at exactly that commit; the answer's ``taken_up`` says which of
+  the commit and the pull request stood, ``null`` when nothing is reverted): taken up with its open pull request,
   nothing created; without an open pull one is opened; a standing branch that is anything else opens nothing;
 - a red with no red test: a green or flaky verdict whose facts state ``build_break`` or ``lint_regression`` is a
   revert (29j's ``lint_regression`` and ``lint_per_tool`` cases have no red test); one whose facts state nothing
@@ -174,7 +175,8 @@ class Revert(unittest.TestCase):
         sent = len(gh.requests)
         again = W.Writer(REPO, gh)
         out = R.revert_red(again, [RED_A] * 4, FACTS, merge, "brain/integration", "brain/c/revert-1")
-        self.assertEqual(out, dict(first, cause="test_regression"))
+        self.assertEqual(first["taken_up"], {"commit": False, "pull": False})  # the first call made both
+        self.assertEqual(out, dict(first, cause="test_regression", taken_up={"commit": True, "pull": True}))
         self.assertEqual([r for r in gh.requests[sent:] if r[0] != "GET"], [])
         self.assertEqual(gh.requests[-1], ("GET", P + "commits/%s/pulls" % first["commit"], None))
         # the standing commit keeps the earlier attempt's text, as the module states
@@ -190,6 +192,7 @@ class Revert(unittest.TestCase):
             sent = len(gh.requests)
             out = R.revert_red(W.Writer(REPO, gh), [RED_A] * 4, FACTS, merge, "brain/integration", "brain/c/revert-1")
             self.assertEqual((out["commit"], out["pull"]), (done["commit"], len(gh.pulls)))
+            self.assertEqual(out["taken_up"], {"commit": True, "pull": False})  # the branch stood, the pull is new
             self.assertEqual([(m, p) for m, p, _ in gh.requests[sent:] if m != "GET"], [("POST", P + "pulls")])
             self.assertEqual(gh.pulls[out["pull"]]["state"], "open")
             opened = [body for method, path, body in gh.requests if method == "POST" and path.endswith("/pulls")]
@@ -225,7 +228,7 @@ class Revert(unittest.TestCase):
             before = len(gh.requests)
             out = R.revert_red(wr, runs, FACTS, merge, "brain/integration", "brain/c/revert-1")
             self.assertEqual(out, {"reverted": False, "verdict": verdict, "red": [], "cause": None,
-                                   "commit": None, "tree": None, "parents": None, "pull": None})
+                                   "commit": None, "tree": None, "parents": None, "pull": None, "taken_up": None})
             self.assertEqual(len(gh.requests), before)
             self.assertNotIn("brain/c/revert-1", gh.refs)
 

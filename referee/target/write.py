@@ -168,9 +168,10 @@ again (a base outside ``brain/`` is ``Refused``); any other status is raised at 
 405 is raised as it came. Outside: why GitHub answered 405 is not read from its message (any 405 is sent again,
 also a missing check or a conflict, which then costs the pauses and ends in the same 405); both numbers are
 chosen, not measured (one event shows only that two seconds after the check were not enough once); a merge that
-GitHub did carry out while answering 405 would be read as "not open" and end in that 405; a merge that went
-through on a later send leaves its refused sends in ``Writer.sent`` only (the job's line and the ledger do not
-say that it was sent more than once).
+GitHub did carry out while answering 405 would be read as "not open" and end in that 405; the ledger does
+not say how many times a merge was sent (tohum/07:76-77): ``Writer.merge_sends`` counts them from ``sent``, each
+pull request's ``PUT`` whatever it was answered (also a send that got no answer), for the ``yaz`` job's line
+(``loop.job``, ``merge_sends``).
 
 State commit (``commit_files``, caller ``ledger.append``, MF10): one direct commit on a ``brain/`` branch
 (``brain/state`` takes no pull request, tohum/01b) whose parent is the head the caller read its files at:
@@ -260,6 +261,7 @@ _SHA = re.compile(r"[0-9a-f]{40}")
 _NAME = re.compile(r"[A-Za-z0-9._/-]+")
 _REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 _N = r"[1-9][0-9]{0,9}"
+_MERGE_REST = r"pulls/(%s)/merge" % _N  # a pull request's merge, after the repository's prefix
 _CONCLUSIONS = ("success", "failure")
 BRANCH_DIFFERS = "branch_differs"  # ``commit_on``'s refusal of a standing branch that is not its commit
 PULL_CLOSED = "pull_closed"  # ``target.land.land``'s refusal of a candidate whose pull request was closed unmerged
@@ -461,7 +463,7 @@ class Guard:
                                                 and _text(body["output"]["title"])
                                                 and _text(body["output"]["summary"], empty=True))))
             return ([] if ok else ["body_invalid"]), []
-        m = re.fullmatch(r"pulls/(%s)/merge" % _N, rest)
+        m = re.fullmatch(_MERGE_REST, rest)
         if method == "PUT" and m:
             if not _keys(body, {"sha", "merge_method"}, {"commit_title"}) or not _sha(body["sha"]) \
                     or ("commit_title" in body and not _text(body["commit_title"])):
@@ -718,6 +720,16 @@ class Writer:
         if not isinstance(data, dict) or data.get("merged") is not True or not _sha(sha):
             raise ApiError(None, "merge response without merged true and a sha")
         return sha
+
+    def merge_sends(self) -> list[dict]:
+        """``[{pull, sends}]``: the pull requests whose merge this writer sent and how many times (the ``PUT``s in
+        ``sent``, whatever each was answered), in the order of their first send."""
+        counts: dict[int, int] = {}
+        for method, path, _ in self.sent:
+            m = re.fullmatch(_MERGE_REST, path[len(self.guard.prefix):])
+            if method == "PUT" and m:
+                counts[int(m.group(1))] = counts.get(int(m.group(1)), 0) + 1
+        return [{"pull": number, "sends": sends} for number, sends in counts.items()]
 
     def standing_pull(self, head: str, base: str, sha: str) -> int | None:
         """The number of the one open pull request from ``head`` into ``base`` whose head sha is ``sha``, among

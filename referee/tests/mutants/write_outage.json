@@ -48,8 +48,8 @@
   {
    "id": "failed_write_names_no_ref",
    "file": "loop/job.py",
-   "old": "\"written\": sorted(set(writer.written)), \"sign_calls\": _sign_calls(signer, seen)}",
-   "new": "\"written\": [], \"sign_calls\": _sign_calls(signer, seen)}",
+   "old": "\"written\": sorted(set(writer.written)), \"sign_calls\": _sign_calls(signer, seen),\n",
+   "new": "\"written\": [], \"sign_calls\": _sign_calls(signer, seen),\n",
    "tests": [
     "test_loop_write.WriteOutage.test_a_write_that_fails_at_any_request_of_a_merging_cycle_is_no_hard_stop"
    ]
@@ -57,8 +57,8 @@
   {
    "id": "failed_write_calls_dropped",
    "file": "loop/job.py",
-   "old": "\"written\": sorted(set(writer.written)), \"sign_calls\": _sign_calls(signer, seen)}",
-   "new": "\"written\": sorted(set(writer.written)), \"sign_calls\": []}",
+   "old": "\"written\": sorted(set(writer.written)), \"sign_calls\": _sign_calls(signer, seen),\n",
+   "new": "\"written\": sorted(set(writer.written)), \"sign_calls\": [],\n",
    "tests": [
     "test_loop_write.WriteOutage.test_the_first_write_of_a_cycle_that_merges_nothing_fails_and_the_next_cycle_writes"
    ]

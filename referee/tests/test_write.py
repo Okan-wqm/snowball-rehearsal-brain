@@ -502,6 +502,32 @@ class WriterLoop(unittest.TestCase):
         self.assertGreater(W.MERGE_SENDS, 1)
         self.assertGreater(W.MERGE_RESEND_PAUSE_S, 0)
 
+    def test_merge_sends_names_each_pull_s_sends_in_the_order_of_the_first(self):
+        """``Writer.merge_sends``: the ``PUT``s of each pull request's merge this writer sent, whatever each was
+        answered (405, the merge, no answer), in the order of the first send; no other request counts."""
+        gh, wr, n, sha, pauses = self.lagging(W.MERGE_SENDS + 4)
+        self.assertEqual(wr.merge_sends(), [])  # a pull request opened, checked and read is no send
+        with self.assertRaises(W.ApiError):
+            wr.merge(n, sha)
+        self.assertEqual(wr.merge_sends(), [{"pull": n, "sends": W.MERGE_SENDS}])
+        gh.merge_lag[n] = 0
+        second, other = candidate(gh, wr, cid="brain/c/2", tree="t2")
+        wr.check(other, GATE, "success")
+        gh.merge_lag[second] = 1
+        wr.merge(second, other)
+        self.assertEqual(wr.merge_sends(), [{"pull": n, "sends": W.MERGE_SENDS}, {"pull": second, "sends": 2}])
+        answer = wr.transport
+
+        def silent(method, path, body):
+            if method == "PUT":
+                raise OSError("timed out")
+            return answer(method, path, body)
+        wr.transport = silent
+        with self.assertRaises(W.ApiError):
+            wr.merge(n, sha)
+        self.assertEqual(wr.merge_sends(), [{"pull": n, "sends": W.MERGE_SENDS + 1}, {"pull": second, "sends": 2}])
+        self.assertEqual(W.Writer(REPO, gh).merge_sends(), [])  # another writer's sends are not this one's
+
     def test_a_merge_refused_with_another_status_is_not_sent_again(self):
         for status in (403, 404, 409, 422, 500, 502, None):
             with self.subTest(status=status):

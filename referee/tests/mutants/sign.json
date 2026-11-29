@@ -354,8 +354,8 @@
   {
    "id": "yaz_written_calls_dropped",
    "file": "loop/job.py",
-   "old": "                \"sign_calls\": _sign_calls(signer, seen)}\n    except LC.Unusable",
-   "new": "                \"sign_calls\": []}\n    except LC.Unusable",
+   "old": "                \"sign_calls\": _sign_calls(signer, seen), \"merge_sends\": writer.merge_sends()}\n    except LC.Unusable",
+   "new": "                \"sign_calls\": [], \"merge_sends\": writer.merge_sends()}\n    except LC.Unusable",
    "tests": [
     "test_loop_write.D6.test_the_line_names_every_run_of_the_signing_program"
    ]
@@ -363,8 +363,8 @@
   {
    "id": "yaz_hard_stop_calls_dropped",
    "file": "loop/job.py",
-   "old": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": _sign_calls(signer, seen)}",
-   "new": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": []}",
+   "old": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": _sign_calls(signer, seen), \"merge_sends\"",
+   "new": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": [], \"merge_sends\"",
    "tests": [
     "test_loop_write.D6.test_a_hard_stop_s_line_names_the_three_runs_that_failed"
    ]
@@ -372,8 +372,8 @@
   {
    "id": "yaz_genesis_calls_dropped",
    "file": "loop/job.py",
-   "old": "genesis=True),\n            \"sign_calls\": _sign_calls(got[\"signer\"], seen)}",
-   "new": "genesis=True),\n            \"sign_calls\": []}",
+   "old": "genesis=True),\n            \"sign_calls\": _sign_calls(got[\"signer\"], seen),",
+   "new": "genesis=True),\n            \"sign_calls\": [],",
    "tests": [
     "test_loop_write.Genesis.test_the_genesis_line_names_every_run_of_the_signing_program"
    ]
@@ -381,8 +381,8 @@
   {
    "id": "yaz_genesis_hard_stop_calls_dropped",
    "file": "loop/job.py",
-   "old": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": _sign_calls(got[\"signer\"], seen)}",
-   "new": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": []}",
+   "old": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": _sign_calls(got[\"signer\"], seen),",
+   "new": "\"written\": sorted(set(writer.written)),\n                \"sign_calls\": [],",
    "tests": [
     "test_loop_write.Genesis.test_a_genesis_hard_stop_names_the_runs"
    ]
