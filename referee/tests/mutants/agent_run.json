@@ -1593,6 +1593,33 @@
    "tests": [
     "test_agent_run.Main.test_prompt_prints_the_message_as_one_json_string"
    ]
+  },
+  {
+   "id": "record_does_not_look_for_the_shown_test",
+   "file": "tests/agent_run.py",
+   "old": "    check_run2(run, written=True)\n    check_shown(run[\"findings\"], root)\n",
+   "new": "    check_run2(run, written=True)\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "amend_does_not_look_for_the_shown_test",
+   "file": "tests/agent_run.py",
+   "old": "    check_findings2(run[\"findings\"], written=True)\n    check_shown(run[\"findings\"], root)\n",
+   "new": "    check_findings2(run[\"findings\"], written=True)\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
+  },
+  {
+   "id": "a_refusal_in_the_diff_is_written_unshown",
+   "file": "tests/agent_run.py",
+   "old": "        if written and refused_own and SHOWN_BY not in f:\n",
+   "new": "        if False:\n",
+   "tests": [
+    "test_agent_run.py"
+   ]
   }
  ]
 }
