@@ -39,8 +39,8 @@ The wiring, from the entry request to the written row:
   with its definition and its accept row.
 
 The run id's reading from the signed result is ``test_accepted``'s, the job's passing of it to ``çek``
-``test_loop_cek``'s. Not proven by any test: the reject in a live cycle. The live loop runs the transferred tree,
-and this code reaches it with P1's transfer (asama-1/13: the party's first reader runs live at (B)).
+``test_loop_cek``'s. Not proven by any test, and what keeps MF9 out of ``done_mf`` (26j:40): the reject in a live
+cycle. A live cycle runs the transferred tree; this code reaches it with P1's transfer (reports/seed-112).
 """
 
 from __future__ import annotations

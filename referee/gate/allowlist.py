@@ -3,10 +3,10 @@
 (``loop.write_cycle``) and ``request`` by ``çek`` (``loop.cek``). ``reasons`` is called by D5 (``loop.decide``) in every
 cycle but the genesis cycle, on the ready candidates' package, which names no organ, and on each run-time
 candidate's package (``loop.candidates``, which reads its ``organ_ids`` with ``package_ids``; test 58): bound at the
-job by test_loop_yaz's ``ClosedGate``, which test 55 runs too (test_allowlist's ``AtTheJob``). MF9 is in ``done_mf``
-on that proof (the rules and the wiring, at ``loop.job``); the reject has not been seen in a live cycle, which runs
-the transferred tree and gets this code with P1's transfer: 26j:40's "ret canlı koştuğunda" is read as (B)'s
-evidence (asama-1/13 step 4), and reports/seed-112 asks the seed whether that reading holds.
+job by test_loop_yaz's ``ClosedGate``, which test 55 runs too (test_allowlist's ``AtTheJob``). The reject has not
+been seen in a live cycle (26j:40: MF9 is done when the reject has run live), so MF9 is not in ``done_mf``. A live
+cycle runs the transferred tree, which gets this code with P1's transfer, after the exit request that needs MF9
+done: reports/seed-112 asks the seed how the two sentences are kept.
 
 Rules: tohum/26h MF9 (the gate refuses the candidate of an organ whose definition hash is in no ``accept`` row;
 the hash compared is the one the referee computes itself, with its one hash function, from the organ's files at

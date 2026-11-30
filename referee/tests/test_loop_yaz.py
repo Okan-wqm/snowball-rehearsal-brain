@@ -11,6 +11,8 @@ their subject is what the other criteria and the merge do; ``ClosedGate`` is the
   (beside its other reasons, and by the ``yaz`` job itself); the genesis cycle keeps stage 0's rule; a package
   naming an organ merges only with the organ's definition and its accept row (``organ_unknown:<id>``,
   ``organ_not_listed:<id>``); a ledger or a package the allowlist cannot read judges nothing;
+- a ready candidate carried by name alone (``RefusedName``, tohum/29u:66-68): ``kos``'s reason beside what every
+  ready candidate carries (``no_organ``, a freeze's reason);
 - one cycle: a good candidate merges; a test-breaking and a ratchet-raising one are rejected for their own reasons;
   merges are serial (a second good candidate carries ``sentinel_pending``); the order is the ids' code-point order;
   a ready candidate whose id the ledger holds a merge of (tohum/26p:76-80) is not judged and named in
@@ -291,9 +293,8 @@ class Artifacts(Cycle):
             self.decide(unit=recipe(inputs="pkg"))
 
 
-class ClosedGate(Cycle):
-    """P1 MF9 at D5 (tohum/26j "İzin listesi, MF9"), on the inputs a job has, without ``listed_world``'s open
-    gate: the candidates read are the ready candidates and their package names no organ."""
+class ReadyCands(Cycle):
+    """The ready candidates a job has after ``kos``, without ``listed_world``'s open gate."""
 
     CANDS = {"good": candidate(GOOD), "breaks": candidate(BREAKS_TEST)}
 
@@ -301,6 +302,11 @@ class ClosedGate(Cycle):
         """``pulled`` written again with ``CANDS`` (``kos``'s results stay: the tree and the candidates are the same)."""
         shutil.rmtree(self.pulled)
         self.write_pulled(self.CANDS, **kw)
+
+
+class ClosedGate(ReadyCands):
+    """P1 MF9 at D5 (tohum/26j "İzin listesi, MF9"), on the inputs a job has: the candidates read are the ready
+    candidates and their package names no organ. Test 55 runs this class too (test_allowlist's ``AtTheJob``)."""
 
     def test_after_the_genesis_cycle_every_ready_candidate_is_refused_with_no_organ(self):
         self.kos(self.CANDS)
@@ -312,17 +318,6 @@ class ClosedGate(Cycle):
         self.assertEqual(self.reasons(got)["good"], ["merge_paused", "no_organ"])
         self.rewrite(state=LW.listed(state_files()), organs=LW.ORGANS)
         self.assertEqual(self.reasons(self.decide())["good"], ["no_organ"])
-
-    def test_a_ready_candidate_whose_name_is_no_id_carries_what_every_ready_candidate_carries(self):
-        """tohum/26j:33-34: after the genesis cycle a ready candidate names no organ, whatever its name; and a
-        freeze's reason is every candidate's."""
-        self.kos(self.CANDS, refused=["a.b"])
-        got = self.decide()
-        self.assertEqual((got["merge"], self.reasons(got)["a.b"]), (None, ["kos:candidate_id_invalid", "no_organ"]))
-        got = self.decide(frozen=["frozen:stage_budget"])
-        self.assertEqual(self.reasons(got), {"a.b": ["frozen:stage_budget", "kos:candidate_id_invalid", "no_organ"],
-                                             "good": ["frozen:stage_budget", "no_organ"],
-                                             "breaks": ["frozen:stage_budget", "no_organ", "tests_red"]})
 
     def test_the_genesis_cycle_keeps_stage_0_s_rule(self):
         genesis = {"heads": dict(HEADS, **{B.STATE: None}), "state": {p: b"" for p in B.STATE_CHAINS}}
@@ -373,6 +368,22 @@ class ClosedGate(Cycle):
         out = job.line(job.run_yaz())
         self.assertEqual((out["ok"], out["done"], out["merge"], job.reasons(out)),
                          (True, ["D5", "D6"], None, {"good": ["no_organ"], "breaks": ["no_organ", "tests_red"]}))
+
+
+class RefusedName(ReadyCands):
+    """A ready candidate carried by name alone (tohum/29u:66-68) at D5; apart from ``ClosedGate`` so that test 55
+    does not hold it (whether ``yaz``'s reject row for such a name agrees with 29u:67 is not judged)."""
+
+    def test_a_ready_candidate_whose_name_is_no_id_carries_what_every_ready_candidate_carries(self):
+        """tohum/26j:33-34: after the genesis cycle a ready candidate names no organ, whatever its name; and a
+        freeze's reason is every candidate's."""
+        self.kos(self.CANDS, refused=["a.b"])
+        got = self.decide()
+        self.assertEqual((got["merge"], self.reasons(got)["a.b"]), (None, ["kos:candidate_id_invalid", "no_organ"]))
+        got = self.decide(frozen=["frozen:stage_budget"])
+        self.assertEqual(self.reasons(got), {"a.b": ["frozen:stage_budget", "kos:candidate_id_invalid", "no_organ"],
+                                             "good": ["frozen:stage_budget", "no_organ"],
+                                             "breaks": ["frozen:stage_budget", "no_organ", "tests_red"]})
 
 
 class YazBase(Cycle):

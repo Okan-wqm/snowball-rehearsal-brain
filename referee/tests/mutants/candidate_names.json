@@ -186,7 +186,7 @@
    "old": "or [NO_ID]) + closed + list(frozen)",
    "new": "or [NO_ID]) + list(frozen)",
    "tests": [
-    "test_loop_yaz.ClosedGate"
+    "test_loop_yaz.RefusedName"
    ]
   },
   {
@@ -195,7 +195,7 @@
    "old": "or [NO_ID]) + closed + list(frozen)",
    "new": "or [NO_ID]) + closed",
    "tests": [
-    "test_loop_yaz.ClosedGate"
+    "test_loop_yaz.RefusedName"
    ]
   },
   {
