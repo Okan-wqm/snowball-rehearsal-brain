@@ -517,7 +517,7 @@
   {
    "id": "cek_proposes_nothing",
    "file": "loop/cek.py",
-   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"))",
+   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else None)",
    "new": "        mutations = {}",
    "tests": [
     "test_cases.LivePath",
@@ -909,6 +909,105 @@
    "new": "        first = refs[0] if refs else None",
    "tests": [
     "test_cases.Hit"
+   ]
+  },
+  {
+   "id": "cek_proposes_every_operator_of_the_catalog",
+   "file": "loop/cek.py",
+   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else None)",
+   "new": "                               rules=None)",
+   "tests": [
+    "test_loop_cek.CekJob"
+   ]
+  },
+  {
+   "id": "cek_proposes_the_toys_rules_on_every_kind",
+   "file": "loop/cek.py",
+   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else None)",
+   "new": "                               rules=CC.rules(\"toy\"))",
+   "tests": [
+    "test_loop_cek.CekJob"
+   ]
+  },
+  {
+   "id": "propose_rules_ignored",
+   "file": "cases/build.py",
+   "old": "    catalog = CATALOG if rules is None else _of(frozenset(rules))",
+   "new": "    catalog = CATALOG",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "propose_no_rules_is_no_operator",
+   "file": "cases/build.py",
+   "old": "    catalog = CATALOG if rules is None else _of(frozenset(rules))",
+   "new": "    catalog = _of(frozenset(rules or ()))",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "propose_rules_by_the_rule_id_alone",
+   "file": "cases/build.py",
+   "old": "    return tuple(op for op in CATALOG if (op[\"tool\"], op[\"rule_id\"]) in rules)",
+   "new": "    return tuple(op for op in CATALOG if op[\"rule_id\"] in {rule for _, rule in rules})",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "planted_after_any_declaration_word",
+   "file": "cases/build.py",
+   "old": "% (words, _NAME),",
+   "new": "% (\"const|let|var\", _NAME),",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "planted_name_not_put_in",
+   "file": "cases/build.py",
+   "old": "statement.replace(\"\\\\\", r\"\\\\\").replace(\"<n>\", r\"\\2\")}",
+   "new": "statement.replace(\"\\\\\", r\"\\\\\").replace(\"<n>\", \"it\")}",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "planted_backslash_read_as_an_escape",
+   "file": "cases/build.py",
+   "old": "statement.replace(\"\\\\\", r\"\\\\\").replace(\"<n>\", r\"\\2\")}",
+   "new": "statement.replace(\"<n>\", r\"\\2\")}",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "planted_statement_that_breaks_no_rule",
+   "file": "cases/build.py",
+   "old": "    (\"no-debugger\", \"const|let|var\", \"debugger;\"),",
+   "new": "    (\"no-debugger\", \"const|let|var\", \"void 0;\"),",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "planted_row_dropped",
+   "file": "cases/build.py",
+   "old": "    (\"valid-typeof\", \"const|let|var\", 'void (typeof <n> === \"strnig\");'),\n",
+   "new": "",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "planted_line_with_text_after_it",
+   "file": "cases/build.py",
+   "old": "=[^,;\\n]*;)[ \\t]*$\" % (words, _NAME),",
+   "new": "=[^,;\\n]*;)\" % (words, _NAME),",
+   "tests": [
+    "test_cases.Planted"
    ]
   }
  ]

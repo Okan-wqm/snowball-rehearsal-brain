@@ -268,8 +268,8 @@
   {
    "id": "cek_proposal_without_the_held",
    "file": "loop/cek.py",
-   "old": "held=CS.held(cases if isinstance(cases, bytes) else b\"\"))",
-   "new": "held=CS.held(b\"\"))",
+   "old": "held=CS.held(cases if isinstance(cases, bytes) else b\"\"),",
+   "new": "held=CS.held(b\"\"),",
    "tests": [
     "test_cases.LivePath",
     "test_loop_cek.CekJob.test_the_heads_dev_case_set_is_verified_carried_and_read_by_the_proposal"
