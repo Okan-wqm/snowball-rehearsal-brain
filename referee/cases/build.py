@@ -75,15 +75,23 @@ operators are not written, no test holds that answer or their number as right, a
 row keeps the count. ``producible`` says an operator exists, not that a case of the rule can be made on a given
 target (29za:15-17 asks the valid case at the exit).
 
-**The proposal** (``propose(files, inputs, seed, limit, held, rules)``): ``files`` maps a path to its bytes, ``inputs`` are
+**The proposal** (``propose(files, inputs, seed, limit, held, rules, units)``): ``files`` maps a path to its bytes, ``inputs`` are
 the unit's input paths (``.`` is the whole tree). ``rules`` is the set of ``(tool, rule_id)`` whose operators
 take part: ``loop.cek`` gives the census set of the target's kind (``cases.census.rules``), so an operator of a
 rule the target's set does not hold takes no turn there (on the toy the planted statements; on the copy the
 five of the seven that are not in its set); a pair of the set the catalog has no operator of proposes nothing,
-and so does an empty set. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
+and so does an empty set. ``units`` is ``None`` (the default: a rule is proposed in every file of the inputs) or
+maps a ``(tool, rule_id)`` to the unit paths that rule is enabled in: ``loop.cek`` gives the table of the
+target's kind (``cases.census.units``: the copy's; none for the toy). With it an operator has a place in a
+file only when the file lies in one of its rule's units (``cases.census.within``), and an operator whose rule
+the table does not hold has no place: on the copy a rule one unit enables is not proposed in another unit's
+files, and a file of the inputs that lies in no unit of the table (a library the unit reads, a root
+configuration) has no place at all. The table is the seed's record of where each rule is enabled, not a
+reading of what the unit's ``lint_cmd`` lints. A place is (operator, path, line) where: the path is one of
+``inputs`` or under one, ends
 in one of ``SUFFIXES`` and is written in ``PLAIN_PATH``'s characters only (a path git would quote in a diff
-header is left out); the file is UTF-8; the line ends in a newline, holds no carriage return, and the operator
-changes it. The places of each operator are ordered by ``sha256(seed, operator, path, line)``, the operators by
+header is left out); with ``units``, the path lies in a unit of the operator's rule; the file is UTF-8; the
+line ends in a newline, holds no carriage return, and the operator changes it. The places of each operator are ordered by ``sha256(seed, operator, path, line)``, the operators by
 ``sha256(seed, "operator", operator)``; the proposal takes them in rounds over the operators in that order
 (each operator's first place, then each one's second, ...) until ``limit`` (default ``LIMIT``, 2: each mutation
 costs ``koş`` three lint runs every cycle). The operators' order is the seed's so that a catalog longer than
@@ -208,9 +216,10 @@ import json
 import posixpath
 import re
 import sys
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 import cli
+from cases import census as CC
 from gate import check as GC
 from gate import diffguard
 from runner import candidate_rerun as CR
@@ -351,23 +360,28 @@ def _of(rules: frozenset[tuple[str, str]]) -> tuple[dict, ...]:
     return tuple(op for op in CATALOG if (op["tool"], op["rule_id"]) in rules)
 
 
-def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...]) -> dict[str, list[tuple[str, int]]]:
+def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...],
+            units: Mapping[tuple[str, str], Iterable[str]] | None = None) -> dict[str, list[tuple[str, int]]]:
     """Every place ``(path, line)`` of every operator of ``catalog`` (see the module docstring), by operator id.
-    One scan of each file per distinct pattern (the planted operators share theirs), and nothing is kept of a
-    place but its path and line."""
+    One scan of each file per distinct pattern of the operators that may have a place in it (the planted
+    operators share theirs; with ``units`` a pattern none of whose operators has the file in a unit of its
+    rule is not run on it), and nothing is kept of a place but its path and line."""
     out: dict[str, list[tuple[str, int]]] = {op["id"]: [] for op in catalog}
-    sharing: dict[str, list[str]] = {}
+    sharing: dict[str, list[dict]] = {}
     for op in catalog:
-        sharing.setdefault(op["match"], []).append(op["id"])
+        sharing.setdefault(op["match"], []).append(op)
     for path in sorted(files):
         if not (path.endswith(SUFFIXES) and PLAIN_PATH.match(path)
                 and any(i == "." or path == i or path.startswith(i + "/") for i in inputs)):
             continue
+        here = [ids for ids in ([op["id"] for op in ops if units is None
+                                 or CC.within(path, units.get((op["tool"], op["rule_id"]), ()))]
+                                for ops in sharing.values()) if ids]
         try:
             text = files[path].decode("utf-8")
         except UnicodeDecodeError:
             continue
-        for ids in sharing.values():
+        for ids in here:
             line, at, last = 1, 0, 0
             for found in _MATCH[ids[0]].finditer(text):
                 line += text.count("\n", at, found.start())
@@ -397,10 +411,11 @@ def case_id(mid: str) -> str:
 
 
 def propose(files: dict[str, bytes], inputs: list[str], seed: str, limit: int = LIMIT,
-            held: Iterable[dict] = (), *, rules: Iterable[tuple[str, str]]) -> dict[str, dict]:
+            held: Iterable[dict] = (), *, rules: Iterable[tuple[str, str]],
+            units: Mapping[tuple[str, str], Iterable[str]] | None = None) -> dict[str, dict]:
     """``{mutation id: mutation}``, at most ``limit``; see the module docstring, "The proposal"."""
     catalog = _of(frozenset(rules))
-    places = _places(files, inputs, catalog)
+    places = _places(files, inputs, catalog, units)
     for op_id, found in places.items():
         found.sort(key=lambda p: _sha(seed, op_id, p[0], str(p[1])))
     held = list(held)

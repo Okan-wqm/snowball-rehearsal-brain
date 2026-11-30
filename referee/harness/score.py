@@ -165,6 +165,7 @@ from typing import Any, Callable
 
 import cli
 from cases import build as CB
+from cases import census as CC
 from harness import params as HP
 from harness import stats
 from ledger import schema as S
@@ -304,9 +305,9 @@ def _units(enabled_in: Any, counted: "set[tuple[str, str]] | None") -> "dict[tup
 
 def _placed(case: dict, units: "frozenset[str]") -> bool:
     """Whether the case has a touched path the hit rule reads and every such path is one of ``units`` or lies
-    under one."""
+    under one (``cases.census.within``)."""
     paths = [touched["path"] for touched in CB._touched(case)]
-    return bool(paths) and all(any(path == unit or path.startswith(unit + "/") for unit in units) for path in paths)
+    return bool(paths) and all(CC.within(path, units) for path in paths)
 
 
 def match(accepted: list[dict], cases: list[dict], window: int | None = None) -> dict[str, int]:

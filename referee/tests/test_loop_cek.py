@@ -102,6 +102,7 @@ from ledger import anchor as AN  # noqa: E402
 from loop import accepted as A  # noqa: E402
 from loop import rekor as RK  # noqa: E402
 from cases import build as CB  # noqa: E402
+from cases import census as CC  # noqa: E402
 from ledger import chain  # noqa: E402
 from test_rekor import entry_for  # noqa: E402
 from profile_tree import writable_base, write_tree  # noqa: E402
@@ -113,7 +114,9 @@ from test_revert_drill import plant, reverted, row  # noqa: E402
 # What ``cases.build.propose`` proposes for this world's target tree (test_kos's ``pkg``: one ``const`` line in
 # each of two files), pinned; tests/test_cases.py reads the proposal itself. The target is a toy: the operators
 # are those of the toy's census rules. ``COPY_MUTATION_IDS`` is the same tree's proposal for a target of kind
-# ``copy``, whose census set holds the planted statements' rules (``cases.census``).
+# ``copy``, whose census set holds the planted statements' rules (``cases.census``), when the copy's table
+# enables its rules in ``pkg`` (the test that reads it patches the table so; under the table as it is no file
+# of this tree lies in a unit of the copy's).
 MUTATION_IDS = ["no-var-5006bf2ab10fe7b6", "prefer-const-332fb56a7732f46b"]
 COPY_MUTATION_IDS = ["no-obj-calls-b8e068a9b00b1b08", "no-shadow-restricted-names-acf6b34879cdd5e1"]
 
@@ -1447,9 +1450,14 @@ class CekJob(unittest.TestCase):
 
     def test_every_target_is_served_in_the_summarys_order(self):
         cands = {"t1": ["good"], "t2": ["breaks"]}
-        ids = {"t1": MUTATION_IDS, "t2": COPY_MUTATION_IDS}        # t1 is a toy, t2 a copy: each kind's census rules
-        for order in (("t1", "t2"), ("t2", "t1")):
-            with self.subTest(order=order):
+        # t1 is a toy, t2 a copy: each kind's census rules. The copy's rules are proposed in the units its table
+        # enables them in (cases.census.units): this tree's files lie under pkg, no unit of the copy's, so the
+        # copy's proposal is empty; with every rule of the table enabled in pkg it is the kind's proposal. The
+        # toy has no table and its proposal is the same under both.
+        in_pkg = {rule: frozenset(["pkg"]) for rule in CC.ENABLED_IN}
+        for table, order in [(t, o) for t in ({}, in_pkg) for o in (("t1", "t2"), ("t2", "t1"))]:
+            ids = {"t1": MUTATION_IDS, "t2": COPY_MUTATION_IDS if table else []}
+            with self.subTest(order=order, table=bool(table)), mock.patch.dict(CC.ENABLED_IN, table):
                 self.clean()
                 summary = self.two(order)
                 out, _, _ = self.run_cek(summary=summary, listings=self.listings())

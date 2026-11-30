@@ -508,7 +508,7 @@
   {
    "id": "cek_proposes_nothing",
    "file": "loop/cek.py",
-   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else ())",
+   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else (),\n                               units=CC.units(target.get(\"kind\")) if target else None)",
    "new": "        mutations = {}",
    "tests": [
     "test_cases.LivePath",
@@ -905,8 +905,8 @@
   {
    "id": "cek_proposes_every_operator_of_the_catalog",
    "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
-   "new": "                               rules=CB.rules())",
+   "old": "rules=CC.rules(target.get(\"kind\")) if target else (),",
+   "new": "rules=CB.rules(),",
    "tests": [
     "test_loop_cek.CekJob"
    ]
@@ -914,8 +914,8 @@
   {
    "id": "cek_proposes_the_toys_rules_on_every_kind",
    "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
-   "new": "                               rules=CC.rules(\"toy\"))",
+   "old": "rules=CC.rules(target.get(\"kind\")) if target else (),",
+   "new": "rules=CC.rules(\"toy\"),",
    "tests": [
     "test_loop_cek.CekJob"
    ]
@@ -991,6 +991,96 @@
    "tests": [
     "test_cases.Census",
     "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "cek_gives_the_proposal_no_units",
+   "file": "loop/cek.py",
+   "old": "units=CC.units(target.get(\"kind\")) if target else None)",
+   "new": "units=None)",
+   "tests": [
+    "test_loop_cek.CekJob"
+   ]
+  },
+  {
+   "id": "cek_gives_the_copys_units_on_every_kind",
+   "file": "loop/cek.py",
+   "old": "units=CC.units(target.get(\"kind\")) if target else None)",
+   "new": "units=CC.units(\"copy\"))",
+   "tests": [
+    "test_loop_cek.CekJob"
+   ]
+  },
+  {
+   "id": "propose_drops_the_units",
+   "file": "cases/build.py",
+   "old": "places = _places(files, inputs, catalog, units)",
+   "new": "places = _places(files, inputs, catalog)",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "places_in_every_file_whatever_the_units",
+   "file": "cases/build.py",
+   "old": "or CC.within(path, units.get((op[\"tool\"], op[\"rule_id\"]), ()))]",
+   "new": "or True]",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "places_in_every_file_whatever_the_units_on_the_copy",
+   "file": "cases/build.py",
+   "old": "or CC.within(path, units.get((op[\"tool\"], op[\"rule_id\"]), ()))]",
+   "new": "or True]",
+   "tests": [
+    "test_cases.Census"
+   ]
+  },
+  {
+   "id": "places_of_a_rule_outside_the_units_table",
+   "file": "cases/build.py",
+   "old": "units.get((op[\"tool\"], op[\"rule_id\"]), ())",
+   "new": "units.get((op[\"tool\"], op[\"rule_id\"]), (path,))",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "places_units_read_by_rule_id_alone",
+   "file": "cases/build.py",
+   "old": "units.get((op[\"tool\"], op[\"rule_id\"]), ())",
+   "new": "{rule: found for (_, rule), found in units.items()}.get(op[\"rule_id\"], ())",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "within_by_a_name_s_beginning",
+   "file": "cases/census.py",
+   "old": "path.startswith(unit + \"/\") for unit in units)",
+   "new": "path.startswith(unit) for unit in units)",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "within_under_a_unit_only",
+   "file": "cases/census.py",
+   "old": "any(path == unit or path.startswith(unit + \"/\")",
+   "new": "any(path.startswith(unit + \"/\")",
+   "tests": [
+    "test_cases.Proposal"
+   ]
+  },
+  {
+   "id": "within_a_unit_s_own_path_only",
+   "file": "cases/census.py",
+   "old": "any(path == unit or path.startswith(unit + \"/\")",
+   "new": "any(path == unit",
+   "tests": [
+    "test_cases.Census"
    ]
   }
  ]

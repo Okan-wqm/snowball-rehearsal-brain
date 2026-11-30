@@ -36,14 +36,20 @@ and every plugin's rule) ask ``produce`` for a rule it answers false for. No tes
 right, and the vector test of the copy does not run the cases' commands as the toy's does (it would be red on
 each of them); a copy's report over this set is not ``PASS`` while a rule has no case.
 
-``loop.cek`` gives ``rules(kind)`` of the target's kind to the proposal (``cases.build.propose``): the operators
-proposed on a target are those of its kind's set.
+``loop.cek`` gives ``rules(kind)`` and ``units(kind)`` of the target's kind to the proposal
+(``cases.build.propose``): the operators proposed on a target are those of its kind's set, and on a kind with
+units (the copy) an operator has a place only in a file that lies in a unit its rule is enabled in.
+``within(path, units)`` is the one rule for a path lying in a unit, the proposal's and the scorer's: the path
+is the unit's path or starts with it and a ``/`` (compared as written: a unit written with a trailing slash
+or as ``.`` holds nothing).
 
 Out of scope, stated: which rules a target's own config enables at a commit (the
 set is the seed's, not read from the target, so a target cannot shrink its own denominator); a rule's options
 (the page's record holds them, this table the ids only); a set for any other target kind.
 """
 from __future__ import annotations
+
+from typing import Iterable
 
 # tohum/29zc: (the units a rule is enabled in, the rules enabled in exactly those units), ESLint's rule ids
 COPY: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
@@ -140,3 +146,8 @@ def rules(kind: object) -> frozenset[tuple[str, str]] | None:
 def units(kind: object) -> dict[tuple[str, str], frozenset[str]] | None:
     """The units each census rule of a target of this kind is enabled in; ``None`` when no page gives them."""
     return ENABLED_IN if isinstance(kind, str) and kind == "copy" else None
+
+
+def within(path: str, units: Iterable[str]) -> bool:
+    """Whether ``path`` is one of ``units`` or lies under one (see the module docstring)."""
+    return any(path == unit or path.startswith(unit + "/") for unit in units)

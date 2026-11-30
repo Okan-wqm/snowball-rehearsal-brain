@@ -11,7 +11,8 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
 - the proposal (``Proposal``): the ids and diffs by hand, the order by the seed, the rounds over the operators in
   the seed's order, the limit, the inputs, the places left out; each diff applies to its file through
   ``gate.diffguard``'s own parse; with held rows, the rules the set has no case of first and the held places
-  passed over;
+  passed over; with a table of units, an operator's places only in the files within its rule's units, and a
+  pattern run on a file only for an operator that may have a place there;
 - the group (``Group``, tohum/26e:68-69, 26m:77-80, 26n:73-78): the nearest directory holding a ``package.json``
   from the file's own up to the unit's root and no higher, the unit's root where none is on that way or the file
   lies outside the unit, no other name a manifest, and no group without a unit root;
@@ -21,7 +22,8 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
   mutation, the counts by hand; the ``produce`` command as the seed's ``census`` vectors run it; the toy's set
   (``cases.census``) is the vectors' rules; the copy's table (tohum/29zc) by the page's numbers and, where the
   seed's vector file is, its rules and their units as the ``census_copy`` cases give them (their commands are
-  not run: the catalog has no operator of a part of the 186 rules, open against tohum/29za:13);
+  not run: the catalog has no operator of a part of the 186 rules, open against tohum/29za:13); over a tree by
+  hand the copy's table places a rule in the files of the units it is enabled in; ``within`` by hand;
 - the planted statements (``Planted``): rewrites by hand, each row on each declaration word, and over the rules
   fixture the proposal is the one ESLint was captured on (``tests/fixtures/rule-mutations.json``,
   ``tests/capture_rule_mutations.py``): every operator of a rule of the copy's set has places ``judge`` finds
@@ -276,6 +278,57 @@ class Proposal(unittest.TestCase):
             self.assertEqual(places[op["id"]], [("pkg/a.js", n) for n in (1, 2) if kept[op["id"]].search(
                 "let a = 1;\nvar b = 2;\n".split("\n")[n - 1])], op["id"])
 
+    def test_with_units_an_operator_has_places_only_in_the_files_of_its_rules_units(self):
+        # by hand: no-var only in pkg/b.js (a file named as a unit), prefer-const only under pkg/a.js's
+        # directory-less name, yoda in the whole of pkg; operator-assignment is not in the table: no place
+        table = {("eslint", "no-var"): ["pkg/b.js"], ("eslint", "prefer-const"): ("elsewhere", "pkg/a.js"),
+                 ("eslint", "yoda"): frozenset(["pkg"])}
+        want = [NO_VAR_B, PREFER_2, YODA_4]
+        self.assertEqual(propose(FILES, ["pkg"], SEED, limit=100, units=table), {m: ALL[m] for m in want})
+        for seed in ("5" * 40, "6" * 40, "7" * 40, "8" * 40):       # the rounds are over the places that are left
+            places = {op: [p for p in self.order(seed, op) if mid_by_hand(op, *p, FILES[p[0]]) in want]
+                      for op in self.turns(seed)}
+            rounds = [mid_by_hand(op, *places[op][0], FILES[places[op][0][0]]) for op in self.turns(seed) if places[op]]
+            for limit in range(0, 5):
+                with self.subTest(seed=seed[0], limit=limit):
+                    self.assertEqual(list(propose(FILES, ["pkg"], seed, limit=limit, units=table)), rounds[:limit])
+        # no table is every file of the inputs; an empty table is no place; the inputs still bound the places
+        self.assertEqual(propose(FILES, ["pkg"], SEED, limit=100, units=None), ALL)
+        self.assertEqual(propose(FILES, ["pkg"], SEED, limit=100, units={}), {})
+        self.assertEqual(propose(FILES, ["pkg/a.js"], SEED, limit=100, units=table), {m: ALL[m] for m in want[1:]})
+        # a unit is a path or a directory above it, as written: no other prefix, no trailing slash, no "."
+        for unit in ("pk", "pkg/", ".", "", "pkg/a", "pkg/a.j", "kg", "/pkg", "pkg/a.js/"):
+            with self.subTest(unit=unit):
+                self.assertEqual(propose(FILES, ["."], SEED, limit=100, units={rule: [unit] for rule in SEVEN}), {})
+        # the table is read by tool and rule: another tool's row of the same rule id places nothing
+        self.assertEqual(propose(FILES, ["."], SEED, limit=100, units={("tslint", "no-var"): ["pkg"]}), {})
+
+    def test_with_units_a_pattern_is_run_on_a_file_only_for_an_operator_that_may_have_a_place_there(self):
+        class Counted:
+            def __init__(self, pattern, calls):
+                self.pattern, self.calls = pattern, calls
+
+            def finditer(self, text):
+                self.calls.append((self.pattern.pattern, text))
+                return self.pattern.finditer(text)
+
+        calls, catalog = [], CB._of(frozenset(CC.rules("copy")))
+        table = {(op["tool"], op["rule_id"]): ["in"] for op in catalog}
+        table["eslint", "no-var"] = ["in", "also"]
+        files = {"in/a.js": b"let a = 1;\n", "also/b.js": b"let b = 2;\n", "out/c.js": b"let c = 3;\n"}
+        kept = CB._MATCH
+        CB._MATCH = {op_id: Counted(pattern, calls) for op_id, pattern in kept.items()}
+        try:
+            places = CB._places(files, ["."], catalog, table)
+        finally:
+            CB._MATCH = kept
+        no_var = next(op["match"] for op in catalog if op["id"] == "no-var")
+        self.assertEqual(sorted(calls), sorted([(op_match, "let a = 1;\n") for op_match in {op["match"] for op in catalog}]
+                                               + [(no_var, "let b = 2;\n")]))
+        self.assertEqual(places["no-var"], [("also/b.js", 1), ("in/a.js", 1)])
+        self.assertEqual({path for found in places.values() for path, _ in found}, {"in/a.js", "also/b.js"})
+        self.assertEqual([op["id"] for op in catalog if ("also/b.js", 1) in places[op["id"]]], ["no-var"])
+
     def test_places_left_out(self):
         left_out = {
             "pkg/readme.md": b"const a = 1;\n",                 # not a suffix of the tool
@@ -496,6 +549,37 @@ class Census(unittest.TestCase):
         self.assertIs(CC.units("copy"), CC.ENABLED_IN)
         for kind in ("toy", "real", "", "Copy", None, 1, ["copy"], ("copy",)):
             self.assertIsNone(CC.units(kind), kind)
+
+    def test_on_the_copy_a_rule_is_proposed_in_the_files_of_the_units_it_is_enabled_in(self):
+        units = sorted(set().union(*CC.ENABLED_IN.values()))
+        text = b"var a = 1;\nconst b = 2;\nlet d = 4;\n"
+        beside = ["libs/storage-2/x.ts", "libs/x.ts", "x.ts", "web/modules/x.ts", "platform/libs/outbox.ts",
+                  "other/libs/storage/x.ts"]                        # in the inputs and in no unit of the table
+        files = {path: text for path in ["%s/src/x.ts" % unit for unit in units] + beside}
+        got = CB.propose(files, ["."], SEED, limit=10 ** 6, rules=CC.rules("copy"), units=CC.units("copy"))
+        whole = CB.propose(files, ["."], SEED, limit=10 ** 6, rules=CC.rules("copy"))
+        # by the table itself: exactly the whole proposal's mutations whose file is in a unit of their rule
+        self.assertEqual(set(got), {mid for mid, m in whole.items()
+                                    if any(m["path"].startswith(unit + "/") for unit in CC.ENABLED_IN[m["tool"], m["rule_id"]])})
+        self.assertEqual({mid: whole[mid] for mid in got}, got)
+        places = {}
+        for m in got.values():
+            places.setdefault(m["rule_id"], set()).add(m["path"])
+        # by hand: no-console is enabled in three of the four units (not in web/modules/hr-module), prefer-const in all
+        self.assertEqual(places["no-console"], {"%s/src/x.ts" % unit for unit in units if unit != "web/modules/hr-module"})
+        self.assertEqual(places["prefer-const"], {"%s/src/x.ts" % unit for unit in units})
+        self.assertEqual({m["path"] for m in whole.values()}, set(files))       # every file has places without the table
+        self.assertFalse({m["path"] for m in got.values()} & set(beside))
+        # the toy has no table: its proposal is over every file of the inputs
+        self.assertIsNone(CC.units("toy"))
+
+    def test_a_path_is_within_a_unit_that_is_it_or_a_directory_above_it(self):
+        for path, units, want in (("a/b/c.js", ["a/b"], True), ("a/b/c.js", ["a"], True), ("a/b/c.js", ["a/b/c.js"], True),
+                                  ("a/b/c.js", ["x", "a/b"], True), ("a/b/c.js", [], False), ("a/b/c.js", ["a/"], False),
+                                  ("a/b/c.js", ["a/b/c"], False), ("a/b/c.js", ["b"], False), ("a/b/c.js", ["."], False),
+                                  ("a/b/c.js", [""], False), ("a/bc.js", ["a/b"], False), ("a", ["a/b"], False)):
+            with self.subTest(path=path, units=units):
+                self.assertIs(CC.within(path, iter(units)), want)
 
     def test_produce_as_the_census_vectors_run_it(self):
         for rule in CENSUS:

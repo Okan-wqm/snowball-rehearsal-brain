@@ -94,8 +94,10 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   ``cases.store.held``; none when the head has no such file) as the cases held, so the proposal goes first to
   the rules the set has no case of and passes over the places it has (``cases.build``, "The proposal"), and
   the census rule set of the target's ``kind`` (``cases.census.rules``) as the rules proposed: an operator of
-  a rule outside that set takes no turn (the set is one of the kind, not of a unit: a rule the copy enables
-  in one unit is still proposed in the files of another);
+  a rule outside that set takes no turn; and the kind's table of the units each rule is enabled in
+  (``cases.census.units``; the copy has one, the toy none): with a table a rule is proposed only in the files
+  that lie in a unit it is enabled in, and a file of the inputs outside every such unit holds no mutation
+  (``cases.build``, "The proposal");
   ``cases_invalid``: that file is no case set (D1's ``loop.state.verify`` refuses such a head before this is
   called; said again here for a caller that did not verify); the proposal is the artifact's ``mutations.json`` (``loop.pulled``, "Mutations"),
   which ``kos`` runs and ``yaz`` judges (``cases.build``).
@@ -350,7 +352,8 @@ def assemble(brain: G.Source, brain_commit: str, summary: bytes, policy: bytes, 
         cases = state.get(B.STATE_CASES, b"") if isinstance(state, dict) else b""
         mutations = CB.propose(made.files, _inputs(units), commit,
                                held=CS.held(cases if isinstance(cases, bytes) else b""),
-                               rules=CC.rules(target.get("kind")) if target else ())
+                               rules=CC.rules(target.get("kind")) if target else (),
+                               units=CC.units(target.get("kind")) if target else None)
     except CS.Broken:
         reasons.append("cases_invalid")
     except P.PulledError as exc:
