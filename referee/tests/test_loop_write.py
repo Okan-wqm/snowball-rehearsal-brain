@@ -92,7 +92,8 @@ open allowlist gate (``listed_world``; the gate as a job meets it is test_loop_y
   cycle's base and a decision naming an unknown finding is refused alone; the job's cycle (empty input) keeps
   both files byte for byte under its root, which ``ledger.anchor.judge`` accepts only with them; a register that
   is no chain is a hard stop before any write; a secret in a claim and input of another shape write nothing.
-  Not proven: a job that hands ``yaz`` a proposal or a decision (none does before MF10-12);
+  Not proven here: a job that hands ``yaz`` a decision (``loop.job`` gives D5's ``finding_decisions``, P1 MF12;
+  test 58, test_candidates, runs that job) or a proposal (no job gives one);
 - the genesis cycle (``Genesis``): ``kos`` then ``yaz`` on a toy's ``pulled`` in loop.pulled's genesis form;
   ``yaz`` runs ``activate`` with D5's answer, D3's base run and D4's cost row (the cut at main, the merge, the
   orphan state with the genesis payload naming the counter's transfer, the checkout's security ledger, the pulled
@@ -2501,7 +2502,9 @@ class Carried(StateBase):
 class Registers(Carried):
     """Stage 1 MF8 (tohum/26j): ``yaz`` runs ``findings.write.cycle`` each cycle on ``brain/state``'s registers as
     ``pulled`` holds them, and the files it returns are written in the cycle's one ``brain/state`` commit under the
-    signed root. The job hands it no proposal and no decision (their producers are MF10-12's)."""
+    signed root. These tests' job hands it no proposal and no decision: ``loop.job`` gives D5's
+    ``finding_decisions`` (P1 MF12; the job writing an ``unresolved`` row from one is test 58's, test_candidates)
+    and no job gives a proposal."""
 
     def test_a_cycle_with_no_register_and_no_input_writes_none(self):
         out = self.cycle({})

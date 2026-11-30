@@ -10,7 +10,8 @@ reports/seed-112, which reads 26j:40-41 so). The reject has been seen in no live
 transferred tree, which gets this code with P1's transfer, and the live reject is read in P1's (B) (26t: in the
 first cycle after the genesis in which every target has a ready candidate, each of them rejected with
 ``no_organ`` among its reasons and none merged); the half that names an organ (``organ_not_listed:<id>``, the
-``accept`` row) has no live run in P1 at all and is held by test 55 alone until Stage 1's MF5.
+``accept`` row) has no live run in P1 at all: until Stage 1's MF5 it is held by tests only (26t:50-53 names
+test 55, which runs it at the job).
 
 Rules: tohum/26h MF9 (the gate refuses the candidate of an organ whose definition hash is in no ``accept`` row;
 the hash compared is the one the referee computes itself, with its one hash function, from the organ's files at
