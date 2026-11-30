@@ -19,12 +19,11 @@ reads a clock or the network.
 **The catalog** (``CATALOG``; ``rules()`` gives its distinct ``(tool, rule_id)`` pairs, sorted: the rules this
 library has an operator for): each operator is ``{id, tool, rule_id, match, replace}``; it rewrites one line,
 the first place ``match`` (a regular expression, ``^`` the start of a line, blanks being spaces and tabs) is
-found in it, by ``replace``. One operator a rule, all of ``eslint``. Eight are written one by one; a "code
+found in it, by ``replace``. One operator a rule, all of ``eslint``. Seven are written one by one; a "code
 line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
 
 - ``no-var``: a line that starts a ``const`` or ``let`` declaration starts a ``var`` one;
 - ``prefer-const``: a ``const <name> =`` line becomes ``let``;
-- ``eqeqeq``: the first ``===`` becomes ``==``;
 - ``dot-notation``: on a code line, the first ``.name`` after a word character, ``)`` or ``]`` becomes
   ``["name"]``;
 - ``object-shorthand``: on a code line, the first ``name.`` that starts a member chain (not after a word
@@ -39,7 +38,7 @@ line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` 
   string with no backslash, ``true``, ``false`` or ``null``) on a line with no word ``typeof`` before it
   becomes ``literal == name``.
 
-**The planted statements** (``PLANTED``, 56 rows ``(rule_id, words, statement)``; ``_planted`` makes each
+**The planted statements** (``PLANTED``, rows ``(rule_id, words, statement)``; ``_planted`` makes each
 row's operator, whose id is the rule's). One mechanism for a rule whose violation is a statement that can
 stand after any declaration: the line is ``operator-assignment``'s (a declaration of one name by one of the
 row's ``words``, ``const``, ``let`` or ``var``, ending in ``;`` with no ``,`` and no other ``;`` after its
@@ -58,32 +57,30 @@ only thing that makes a mutation a case. What is shown of each operator, and no 
   (``tests/fixtures/toy-mutations.json``, the capture of ESLint over every place of those seven rules'
   operators in the fixture; ``tests/test_cases.py``);
 - on the rules fixture (``tests/fixtures/rules-repo/``: one module of this brain's own under a config that
-  enables the 69 ESLint core rules of the copy's census at their default options and the global ``console``)
+  enables the ESLint core rules of the copy's census at their default options and the global ``console``)
   every planted statement's operator, ``no-var``'s and ``prefer-const``'s has a place ESLint 10.13.0 judges
-  valid: one new violation, of the operator's rule, on the mutated line, with the other 68 rules on
+  valid: one new violation, of the operator's rule, on the mutated line, with the other rules on
   (``tests/fixtures/rule-mutations.json``, ``tests/capture_rule_mutations.py``);
-- ``eqeqeq`` is in neither census and no capture shows a valid place of it;
 - on any other tree, under another config, another version of the tool, a rule's options, a plugin's rules
   (the copy enables ``@typescript-eslint`` and others, which the rules fixture does not; the statements were
   written to stay clear of unused expressions, written with ``void``, and that is not shown by a run), in a
   TypeScript file, or where the declaration stands somewhere a statement cannot follow: nothing.
 
 **The census** (tohum/29za): ``producible(tool, rule_id)`` is whether the catalog holds an operator of that
-pair; the toy's seven census rules (``cases.census``) each have one. Of the copy's 186 census rules
-(tohum/29zc) the catalog holds an operator of 58: ``no-var``, ``prefer-const`` and the 56 planted statements'.
-For the other 128 the answer is false, which tohum/29za:13 calls a red reason and no smaller denominator: 11
-core rules (``no-alert``, ``no-delete-var``, ``no-dupe-args``, ``no-import-assign``,
-``no-nonoctal-decimal-escape``, ``no-octal``, ``no-redeclare``, ``no-restricted-imports``,
-``no-restricted-syntax``, ``no-unexpected-multiline``, ``no-with``) and the 117 rules of plugins; their
-operators are not written, and no test holds that answer as right. ``producible`` says an operator exists,
-not that a case of the rule can be made on a given target (29za:15-17 asks the valid case at the exit).
+pair; the toy's seven census rules (``cases.census``) each have one. Of the copy's census rules (tohum/29zc)
+the catalog holds an operator of ``no-var``, of ``prefer-const`` and of each planted statement's rule, all
+ESLint core rules. For every other rule of the copy's set (the rest of its core rules and every rule of a
+plugin) the answer is false, which tohum/29za:13 calls a red reason and no smaller denominator; their
+operators are not written, no test holds that answer or their number as right, and the Founder ledger's open
+row keeps the count. ``producible`` says an operator exists, not that a case of the rule can be made on a given
+target (29za:15-17 asks the valid case at the exit).
 
 **The proposal** (``propose(files, inputs, seed, limit, held, rules)``): ``files`` maps a path to its bytes, ``inputs`` are
 the unit's input paths (``.`` is the whole tree). ``rules`` is the set of ``(tool, rule_id)`` whose operators
-take part, every operator of the catalog when it is ``None``: ``loop.cek`` gives the census set of the target's
-kind (``cases.census.rules``), so an operator of a rule the target's set does not hold takes no turn there
-(on the toy ``eqeqeq`` and the planted statements; on the copy the six of the eight that are not in its set);
-a pair of the set the catalog has no operator of proposes nothing. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
+take part: ``loop.cek`` gives the census set of the target's kind (``cases.census.rules``), so an operator of a
+rule the target's set does not hold takes no turn there (on the toy the planted statements; on the copy the
+five of the seven that are not in its set); a pair of the set the catalog has no operator of proposes nothing,
+and so does an empty set. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
 in one of ``SUFFIXES`` and is written in ``PLAIN_PATH``'s characters only (a path git would quote in a diff
 header is left out); the file is UTF-8; the line ends in a newline, holds no carriage return, and the operator
 changes it. The places of each operator are ordered by ``sha256(seed, operator, path, line)``, the operators by
@@ -221,20 +218,21 @@ from runner import candidate_rerun as CR
 TOOL = "eslint"
 _CODE = r"^(?![ \t]*(?:import\b|//|/\*|\*))"      # the start of a line that begins neither an import nor a comment
 _NAME = r"[A-Za-z_$][\w$]*"
+# A declaration line of one name by one of the words given (``%s``), ending in ``;``: group 1 the line without
+# its trailing blanks, group 2 the name. ``operator-assignment`` and every planted statement take this line.
+_DECLARED = r"^([ \t]*(?:%s)[ \t]+(" + _NAME + r")[ \t]*=[^,;\n]*;)[ \t]*$"
 CATALOG = (
     {"id": "no-var", "tool": TOOL, "rule_id": "no-var",
      "match": r"^([ \t]*)(?:const|let)([ \t]+[A-Za-z_$\[{])", "replace": r"\1var\2"},
     {"id": "prefer-const", "tool": TOOL, "rule_id": "prefer-const",
      "match": r"^([ \t]*)const([ \t]+[A-Za-z_$][\w$]*[ \t]*=)", "replace": r"\1let\2"},
-    {"id": "eqeqeq", "tool": TOOL, "rule_id": "eqeqeq",
-     "match": r"(?<![=!<>])===(?!=)", "replace": "=="},
     {"id": "dot-notation", "tool": TOOL, "rule_id": "dot-notation",
      "match": _CODE + r"(.*?[\w$)\]])\.(" + _NAME + ")", "replace": r'\1["\2"]'},
     {"id": "object-shorthand", "tool": TOOL, "rule_id": "object-shorthand",
      "match": _CODE + r"(.*?)(?<![\w$.)\]\"'`])(?!(?:this|super|import|new)\.)(" + _NAME + r")\.(?=[A-Za-z_$])",
      "replace": r"\1({ \2: \2 }).\2."},
     {"id": "operator-assignment", "tool": TOOL, "rule_id": "operator-assignment",
-     "match": r"^([ \t]*(?:let|var)[ \t]+(" + _NAME + r")[ \t]*=[^,;\n]*;)[ \t]*$", "replace": r"\1 \2 = \2 + 0;"},
+     "match": _DECLARED % "let|var", "replace": r"\1 \2 = \2 + 0;"},
     {"id": "prefer-template", "tool": TOOL, "rule_id": "prefer-template",
      "match": _CODE + r"(.*?[(\[,=:][ \t]*)([\"'])((?:(?!\2)[^\\\n])*)\2(?![ \t]*:)", "replace": r"\1(\2\3\2 + [])"},
     {"id": "yoda", "tool": TOOL, "rule_id": "yoda",
@@ -308,7 +306,7 @@ PLANTED = (
 def _planted(rule_id: str, words: str, statement: str) -> dict:
     """The operator that puts ``statement`` after a one-name declaration line of ``words``."""
     return {"id": rule_id, "tool": TOOL, "rule_id": rule_id,
-            "match": r"^([ \t]*(?:%s)[ \t]+(%s)[ \t]*=[^,;\n]*;)[ \t]*$" % (words, _NAME),
+            "match": _DECLARED % words,
             "replace": r"\1 " + statement.replace("\\", r"\\").replace("<n>", r"\2")}
 
 
@@ -394,9 +392,9 @@ def case_id(mid: str) -> str:
 
 
 def propose(files: dict[str, bytes], inputs: list[str], seed: str, limit: int = LIMIT,
-            held: Iterable[dict] = (), rules: Iterable[tuple[str, str]] | None = None) -> dict[str, dict]:
+            held: Iterable[dict] = (), *, rules: Iterable[tuple[str, str]]) -> dict[str, dict]:
     """``{mutation id: mutation}``, at most ``limit``; see the module docstring, "The proposal"."""
-    catalog = CATALOG if rules is None else _of(frozenset(rules))
+    catalog = _of(frozenset(rules))
     places = _places(files, inputs, catalog)
     for op_id, found in places.items():
         found.sort(key=lambda p: _sha(seed, op_id, p[0], str(p[1])))

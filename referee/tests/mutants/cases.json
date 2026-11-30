@@ -517,7 +517,7 @@
   {
    "id": "cek_proposes_nothing",
    "file": "loop/cek.py",
-   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else None)",
+   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else ())",
    "new": "        mutations = {}",
    "tests": [
     "test_cases.LivePath",
@@ -689,8 +689,8 @@
   {
    "id": "operator_assignment_on_const",
    "file": "cases/build.py",
-   "old": "\"match\": r\"^([ \\t]*(?:let|var)[ \\t]+(\"",
-   "new": "\"match\": r\"^([ \\t]*(?:let|var|const)[ \\t]+(\"",
+   "old": "\"match\": _DECLARED % \"let|var\",",
+   "new": "\"match\": _DECLARED % \"let|var|const\",",
    "tests": [
     "test_cases.Census"
    ]
@@ -914,8 +914,8 @@
   {
    "id": "cek_proposes_every_operator_of_the_catalog",
    "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else None)",
-   "new": "                               rules=None)",
+   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
+   "new": "                               rules=CB.rules())",
    "tests": [
     "test_loop_cek.CekJob"
    ]
@@ -923,7 +923,7 @@
   {
    "id": "cek_proposes_the_toys_rules_on_every_kind",
    "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else None)",
+   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
    "new": "                               rules=CC.rules(\"toy\"))",
    "tests": [
     "test_loop_cek.CekJob"
@@ -932,17 +932,8 @@
   {
    "id": "propose_rules_ignored",
    "file": "cases/build.py",
-   "old": "    catalog = CATALOG if rules is None else _of(frozenset(rules))",
+   "old": "    catalog = _of(frozenset(rules))",
    "new": "    catalog = CATALOG",
-   "tests": [
-    "test_cases.Proposal"
-   ]
-  },
-  {
-   "id": "propose_no_rules_is_no_operator",
-   "file": "cases/build.py",
-   "old": "    catalog = CATALOG if rules is None else _of(frozenset(rules))",
-   "new": "    catalog = _of(frozenset(rules or ()))",
    "tests": [
     "test_cases.Proposal"
    ]
@@ -959,8 +950,8 @@
   {
    "id": "planted_after_any_declaration_word",
    "file": "cases/build.py",
-   "old": "% (words, _NAME),",
-   "new": "% (\"const|let|var\", _NAME),",
+   "old": "\"match\": _DECLARED % words,",
+   "new": "\"match\": _DECLARED % \"const|let|var\",",
    "tests": [
     "test_cases.Planted"
    ]
@@ -1002,11 +993,12 @@
    ]
   },
   {
-   "id": "planted_line_with_text_after_it",
+   "id": "declared_line_with_text_after_it",
    "file": "cases/build.py",
-   "old": "=[^,;\\n]*;)[ \\t]*$\" % (words, _NAME),",
-   "new": "=[^,;\\n]*;)\" % (words, _NAME),",
+   "old": "=[^,;\\n]*;)[ \\t]*$\"",
+   "new": "=[^,;\\n]*;)\"",
    "tests": [
+    "test_cases.Census",
     "test_cases.Planted"
    ]
   }

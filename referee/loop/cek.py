@@ -350,7 +350,7 @@ def assemble(brain: G.Source, brain_commit: str, summary: bytes, policy: bytes, 
         cases = state.get(B.STATE_CASES, b"") if isinstance(state, dict) else b""
         mutations = CB.propose(made.files, _inputs(units), commit,
                                held=CS.held(cases if isinstance(cases, bytes) else b""),
-                               rules=CC.rules(target.get("kind")) if target else None)
+                               rules=CC.rules(target.get("kind")) if target else ())
     except CS.Broken:
         reasons.append("cases_invalid")
     except P.PulledError as exc:

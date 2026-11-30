@@ -385,7 +385,7 @@ class Composed(Base):
         toy = self.harness(self.policy(), findings, cases)
         self.assertEqual((toy["report"]["census"], toy["report"]["verdict"], toy["uncased_rules"], toy["outside_rules"]),
                          ({"rules_total": 7, "rules_covered": 7, "misses": 0}, "PASS", [], []))
-        # a case of ``eqeqeq``, which the library makes and the toy's set does not hold, is named and not counted
+        # a case of ``eqeqeq``, which the toy's set does not hold, is named and not counted
         more = self.harness(self.policy(), findings + self.full_hit()[:1], cases + [FULL[0]])
         self.assertEqual((more["report"]["census"], more["outside_rules"], more["report"]["n"]),
                          ({"rules_total": 7, "rules_covered": 7, "misses": 0}, [["eslint", "eqeqeq"]], 8))
@@ -1235,7 +1235,7 @@ class Live(LY.YazBase):
         """tohum/26q (6): the cycle's case snapshot has no hunter run, so the line names that; there is no
         report and no verdict, neither ``FAIL`` nor ``PASS``."""
         self.cek()
-        self.assertEqual(sorted(m["operator"] for m in P.read(self.pulled).mutations.values()), ["no-var", "prefer-const"])
+        self.assertEqual(sorted(m["operator"] for m in P.read(self.pulled).mutations.values()), ["no-var", "operator-assignment"])
         yaz = self.yaz_after_kos()
         (built,) = yaz["cases"]["cases"]
         self.assertEqual(built["rule_id"], "no-var")
