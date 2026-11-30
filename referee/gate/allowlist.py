@@ -4,10 +4,13 @@
 cycle but the genesis cycle, on the ready candidates' package, which names no organ, and on each run-time
 candidate's package (``loop.candidates``, which reads its ``organ_ids`` with ``package_ids``; test 58): bound at the
 job by test_loop_yaz's ``ClosedGate``, which test 55 runs too (test_allowlist's ``AtTheJob``), and for a ready
-candidate carried by name alone by its ``RefusedName``, which only test 46 runs. The reject has not
-been seen in a live cycle (26j:40: MF9 is done when the reject has run live), so MF9 is not in ``done_mf``. A live
-cycle runs the transferred tree, which gets this code with P1's transfer, after the exit request that needs MF9
-done: reports/seed-112 asks the seed how the two sentences are kept.
+candidate carried by name alone by its ``RefusedName``, which only test 46 runs. MF9 is in ``done_mf`` on
+that proof, the rules and the wiring under the bootstrap referee (tohum/26t, the seed's answer to
+reports/seed-112, which reads 26j:40-41 so). The reject has been seen in no live cycle: a live cycle runs the
+transferred tree, which gets this code with P1's transfer, and the live reject is read in P1's (B) (26t: in the
+first cycle after the genesis in which every target has a ready candidate, each of them rejected with
+``no_organ`` among its reasons and none merged); the half that names an organ (``organ_not_listed:<id>``, the
+``accept`` row) has no live run in P1 at all and is held by test 55 alone until Stage 1's MF5.
 
 Rules: tohum/26h MF9 (the gate refuses the candidate of an organ whose definition hash is in no ``accept`` row;
 the hash compared is the one the referee computes itself, with its one hash function, from the organ's files at
