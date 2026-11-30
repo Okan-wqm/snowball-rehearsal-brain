@@ -1,5 +1,6 @@
 {
-  "stage": 0,
-  "sha": "bed5c147a7dbb24da2ddb885f52051e2aaec3cbd",
-  "spec_sha256": "4a21b92377ac1025c229c889e308d8c38ba537c8437d35d6a7226c8c971dd1b7"
+  "stage": 1,
+  "sha": "7ae7620883caa6cbcd6c90eb4a2a06578ad50850",
+  "spec_sha256": "6a3d405ffebdb7b9030fc4b8b43973e02f84692ed881122ffcb12ffd0502e4b0",
+  "batch": "P1"
 }
