@@ -36,17 +36,21 @@ artifacts (``/in``, read-only) and ``job``'s ``image``, ``tree`` and ``env``; th
 same image on the same tree, without the organ's files. The staged directory is removed afterwards (the run keeps
 its own copy under its ``run_root``). The answer is ``{organ_id, called: true, definition_sha256, valid, reasons,
 result, red_control}``, the last four ``run_with_red_control``'s; a green red control or an invalid run is that
-module's verdict, carried as it is.
+module's verdict, carried as it is, with one rule added here (tohum/26r:54-80, "İmaj, devam"; the name is the
+page's): a run whose ``result.exit`` is 126 or 127 (``NOT_RUNNABLE_EXITS``) is not ``valid`` and its ``reasons``
+end with ``entry_not_runnable``, after ``red_control_green`` and after the status of a run that was not ``ok``
+(``breach:in_changed``, ``unreadable_output``, a ``limit_hit``), which stays that run's ``result.status``; a run
+that would be ``ok`` has ``result.status`` ``entry_not_runnable`` and ``result.valid`` false. The code alone is
+read: an entry that started and itself ended 126 or 127 is this run too (the page's price, 26r:73-74), and an
+entry whose language the image lacks that ends with another code is a valid run. Only a called organ's run is
+read so, here; ``runner.contained`` and its other callers are unchanged. Not sandbox-tested with a real docker:
+the tests' stand-in runs an entry that ends with those codes itself.
 
 Caller: ``runner.kos.results`` (``koş``; ``loop.job``'s ``kos`` passes ``pulled``'s organs to it), which calls
 every organ ``pulled`` carries through ``call`` and starts an organ's files by no other way. ``accepted`` and the
 definitions are ``pulled``'s (``loop.pulled``, "Organs"): ``çek`` (``loop.cek``) reads them from the git objects
 of the brain SHA the bootstrap referee accepted. Where the brain keeps a definition and which image the entry
 runs in are tohum/26r's ("Organın dosyası", "İmaj"), read by ``loop.cek`` and ``runner.kos`` and stated there.
-Not built, open (reports/seed-111): 26r "İmaj" says the run of an organ whose language the image lacks is not
-valid; here an entry docker could not start ends like any command (``result.exit`` 126 or 127, ``valid`` as the
-run's status says). The exit code alone does not tell it from an entry that started and itself ended 126 or 127,
-whose run tohum/26p:21 keeps whatever the code (bound: test_organs' ``CalledTest``, the started entry only).
 Out of scope, stated: what the entry point does inside the container; an organ's ``state`` (tohum/26b: a
 ``RETIRED`` organ is not told from an ``ACTIVE`` one here); the gate's allowlist of ``accept`` rows (asama-1/06
 item 6, written by ``yaz``: another reader, of candidates, not of calls); whether the host holds the image (the
@@ -71,6 +75,8 @@ HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 NOT_ACCEPTED = "organ_not_accepted"
 INVALID = "definition_invalid"
 MISMATCH = "definition_mismatch"
+NOT_RUNNABLE = "entry_not_runnable"
+NOT_RUNNABLE_EXITS = (126, 127)
 
 
 class OrganError(ValueError):
@@ -137,4 +143,9 @@ def call(accepted: Any, organ_id: Any, definition: Any, job: dict, red_cmd: list
                                         dict(shared, image=job["image"], cmd=red_cmd), operating, runner, base)
     finally:
         shutil.rmtree(staged, ignore_errors=True)
+    main = report["result"]
+    if main["exit"] in NOT_RUNNABLE_EXITS:
+        if main["status"] == "ok":
+            main = dict(main, status=NOT_RUNNABLE, valid=False)
+        report = dict(report, valid=False, reasons=report["reasons"] + [NOT_RUNNABLE], result=main)
     return dict(report, organ_id=organ_id, called=True, definition_sha256=accepted[organ_id])

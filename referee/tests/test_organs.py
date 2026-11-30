@@ -252,14 +252,51 @@ class CalledTest(Base):
         self.assertEqual((got["called"], got["valid"], got["reasons"]), (True, False, ["red_control_green"]))
         self.assertEqual(len(self.docker.calls), 2)
 
-    def test_an_entry_that_started_and_ended_126_or_127_is_a_valid_run(self):
-        """tohum/26p:21: a called organ's valid run is kept "giriş noktasının çıkış kodu ne olursa olsun". An entry
-        the image could not start ends with the same two codes and is not told apart here (reports/seed-111)."""
-        for code in (126, 127):
-            d = definition(files={"main.py": ("import sys\nsys.exit(%d)\n" % code).encode(), "lib/word.txt": b"hello"})
-            got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
-            self.assertEqual((got["called"], got["valid"], got["reasons"], got["result"]["exit"]),
-                             (True, True, [], code))
+    def test_an_entry_that_ends_126_or_127_is_not_a_valid_run(self):
+        """tohum/26r:57-70: every 126 or 127 exit of a called organ's entry is a run that is not valid, its reason
+        and (the run being ``ok`` otherwise) its status ``entry_not_runnable``. The stand-in's entry started and
+        ended with the code itself, which the page counts too; an entry docker could not start is not run here.
+        The codes beside the two are valid runs (26p:21), 125 is ``runner.contained``'s ``runner_fault``."""
+        for code, valid, reasons, status in ((126, False, ["entry_not_runnable"], "entry_not_runnable"),
+                                             (127, False, ["entry_not_runnable"], "entry_not_runnable"),
+                                             (0, True, [], "ok"), (1, True, [], "ok"), (2, True, [], "ok"),
+                                             (124, True, [], "ok"), (128, True, [], "ok"), (255, True, [], "ok"),
+                                             (125, False, ["runner_fault"], "runner_fault")):
+            with self.subTest(code=code):
+                d = definition(files={"main.py": b"import sys\nsys.exit(%d)\n" % code, "lib/word.txt": b"hello"})
+                got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
+                self.assertEqual((got["called"], got["valid"], got["reasons"], got["result"]["exit"]),
+                                 (True, valid, reasons, code))
+                self.assertEqual((got["result"]["status"], got["result"]["valid"]), (status, valid))
+        self.assertEqual(organs.NOT_RUNNABLE_EXITS, (126, 127))
+
+    def test_the_reason_comes_after_a_green_control_s(self):
+        d = definition(files={"main.py": b"import sys\nsys.exit(127)\n", "lib/word.txt": b"hello"})
+        got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)},
+                        red=["python3", "/work/probe.py", "exit", "0"])
+        self.assertEqual((got["valid"], got["reasons"]), (False, ["red_control_green", "entry_not_runnable"]))
+        self.assertEqual((got["result"]["status"], got["result"]["valid"]), ("entry_not_runnable", False))
+
+    def test_a_run_that_was_not_ok_keeps_its_status_and_the_reason_comes_after_it(self):
+        """tohum/26r:68-70: a breach is not hidden. The runner here lets the entry's run change a file under its
+        ``/in`` (a read-only mount that did not hold) before it ends 126 or 127, or 3."""
+        docker = self.docker
+
+        def leaky(argv, env, timeout):
+            got = docker(argv, env, timeout)
+            for src in [a.split("src=")[1].split(",")[0] for a in argv if a.endswith("dst=/in,readonly")]:
+                with open(os.path.join(src, "lib", "word.txt"), "wb") as fh:
+                    fh.write(b"changed")
+            return got
+
+        for code, reasons in ((126, ["breach:in_changed", "entry_not_runnable"]),
+                              (127, ["breach:in_changed", "entry_not_runnable"]), (3, ["breach:in_changed"])):
+            with self.subTest(code=code):
+                d = definition(files={"main.py": b"import sys\nsys.exit(%d)\n" % code, "lib/word.txt": b"hello"})
+                self.docker = leaky
+                got = self.call("lint.discover", d, accepted={"lint.discover": organs.definition_sha256(d)})
+                self.assertEqual((got["valid"], got["reasons"], got["result"]["exit"]), (False, reasons, code))
+                self.assertEqual((got["result"]["status"], got["result"]["valid"]), ("breach:in_changed", False))
 
     def test_a_failing_entry_point_is_a_result_not_a_refusal(self):
         d = definition(files={"main.py": b"import sys\nsys.exit(3)\n", "lib/word.txt": b"hello"})
@@ -504,6 +541,20 @@ class LivePath(LK.Base):
         self.write_pulled(accepted={"lint.discover": organs.definition_sha256(fails)}, organs={"lint.discover": fails})
         entry = self.one(self.run_kos(Capture("pkg/green.py")))["index"]["organs"]["lint.discover"]
         self.assertEqual((entry["called"], entry["valid"], entry["reasons"]), (True, False, ["red_control_green"]))
+
+    def test_an_entry_that_ends_127_is_invalid_on_the_line_and_keeps_no_output(self):
+        """tohum/26r:64-67: nothing of the run is kept, the cycle goes on (the entry writes a file under ``/out``
+        before it ends 127, as a wrapper that then fails to find its language would)."""
+        body = b"import sys\nopen(sys.argv[1], 'w').write('x')\nsys.exit(127)\n"
+        lost = {"entry": live_entry(), "files": dict(LIVE_FILES, **{"adapters/lint/main.py": body})}
+        self.write_pulled(accepted={"lint.discover": organs.definition_sha256(lost)}, organs={"lint.discover": lost})
+        got = self.one(self.run_kos(Capture()))
+        entry = got["index"]["organs"]["lint.discover"]
+        self.assertEqual((entry["called"], entry["valid"], entry["reasons"], entry["status"], entry["exit"]),
+                         (True, False, ["entry_not_runnable"], "entry_not_runnable", 127))
+        self.assertEqual(entry["output"], {"sha256": None, "reasons": ["run_invalid"]})
+        self.assertNotEqual(entry["outputs_sha256"], contained.tree_sha256({}))      # it had written a file
+        self.assertEqual(got["index"]["base"]["verdict"], "verified")                 # the cycle goes on
 
 
 if __name__ == "__main__":

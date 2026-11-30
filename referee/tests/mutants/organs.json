@@ -278,6 +278,150 @@
    "tests": [
     "test_organs.py"
    ]
+  },
+  {
+   "id": "entry_126_127_is_valid",
+   "file": "runner/organs.py",
+   "old": "    if main[\"exit\"] in NOT_RUNNABLE_EXITS:\n        if main[\"status\"] == \"ok\":\n            main = dict(main, status=NOT_RUNNABLE, valid=False)\n        report = dict(report, valid=False, reasons=report[\"reasons\"] + [NOT_RUNNABLE], result=main)\n",
+   "new": "",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "entry_127_is_valid_on_the_line",
+   "file": "runner/organs.py",
+   "old": "    if main[\"exit\"] in NOT_RUNNABLE_EXITS:\n        if main[\"status\"] == \"ok\":\n            main = dict(main, status=NOT_RUNNABLE, valid=False)\n        report = dict(report, valid=False, reasons=report[\"reasons\"] + [NOT_RUNNABLE], result=main)\n",
+   "new": "",
+   "tests": [
+    "test_organs.LivePath.test_an_entry_that_ends_127_is_invalid_on_the_line_and_keeps_no_output"
+   ]
+  },
+  {
+   "id": "not_runnable_only_127",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (127,)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_only_126",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (126,)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_also_128",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (126, 127, 128)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_also_125",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE_EXITS = (126, 127)",
+   "new": "NOT_RUNNABLE_EXITS = (125, 126, 127)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_drops_the_control_s_reason",
+   "file": "runner/organs.py",
+   "old": "reasons=report[\"reasons\"] + [NOT_RUNNABLE], result=main)",
+   "new": "reasons=[NOT_RUNNABLE], result=main)",
+   "tests": [
+    "test_organs.CalledTest.test_the_reason_comes_after_a_green_control_s"
+   ]
+  },
+  {
+   "id": "not_runnable_drops_the_breach",
+   "file": "runner/organs.py",
+   "old": "reasons=report[\"reasons\"] + [NOT_RUNNABLE], result=main)",
+   "new": "reasons=[NOT_RUNNABLE], result=main)",
+   "tests": [
+    "test_organs.CalledTest.test_a_run_that_was_not_ok_keeps_its_status_and_the_reason_comes_after_it"
+   ]
+  },
+  {
+   "id": "not_runnable_before_the_other_reasons",
+   "file": "runner/organs.py",
+   "old": "reasons=report[\"reasons\"] + [NOT_RUNNABLE], result=main)",
+   "new": "reasons=[NOT_RUNNABLE] + report[\"reasons\"], result=main)",
+   "tests": [
+    "test_organs.CalledTest.test_the_reason_comes_after_a_green_control_s"
+   ]
+  },
+  {
+   "id": "not_runnable_stays_valid",
+   "file": "runner/organs.py",
+   "old": "report = dict(report, valid=False, reasons=",
+   "new": "report = dict(report, reasons=",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_hides_a_breach",
+   "file": "runner/organs.py",
+   "old": "        if main[\"status\"] == \"ok\":\n            main = dict(",
+   "new": "        if True:\n            main = dict(",
+   "tests": [
+    "test_organs.CalledTest.test_a_run_that_was_not_ok_keeps_its_status_and_the_reason_comes_after_it"
+   ]
+  },
+  {
+   "id": "not_runnable_status_stays_ok",
+   "file": "runner/organs.py",
+   "old": "main = dict(main, status=NOT_RUNNABLE, valid=False)",
+   "new": "main = dict(main, valid=False)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_result_stays_valid",
+   "file": "runner/organs.py",
+   "old": "main = dict(main, status=NOT_RUNNABLE, valid=False)",
+   "new": "main = dict(main, status=NOT_RUNNABLE)",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_status_not_carried",
+   "file": "runner/organs.py",
+   "old": "[NOT_RUNNABLE], result=main)",
+   "new": "[NOT_RUNNABLE])",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
+  },
+  {
+   "id": "not_runnable_status_not_on_the_line",
+   "file": "runner/organs.py",
+   "old": "[NOT_RUNNABLE], result=main)",
+   "new": "[NOT_RUNNABLE])",
+   "tests": [
+    "test_organs.LivePath.test_an_entry_that_ends_127_is_invalid_on_the_line_and_keeps_no_output"
+   ]
+  },
+  {
+   "id": "not_runnable_reason_by_another_name",
+   "file": "runner/organs.py",
+   "old": "NOT_RUNNABLE = \"entry_not_runnable\"",
+   "new": "NOT_RUNNABLE = \"entry_not_found\"",
+   "tests": [
+    "test_organs.CalledTest.test_an_entry_that_ends_126_or_127_is_not_a_valid_run"
+   ]
   }
  ]
 }

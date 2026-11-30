@@ -85,7 +85,8 @@ false, reasons: [<runner.organs' reason>]}`` for one refused (no container start
 reasons: <the staging's>}`` for every organ when the base did not stage (none is called: the staging makes the
 host hold the image and gives the limits); else ``{called: true,
 definition_sha256, valid, reasons, status, exit, stdout_sha256, outputs_sha256, output}``, the contained run's
-own (``valid`` false with ``red_control_green`` or the run's status among the reasons). ``output`` (P1 MF10,
+own (``valid`` false with ``red_control_green`` or the run's status among the reasons), with ``runner.organs``'
+rule for an entry that ended 126 or 127 (``entry_not_runnable``, tohum/26r:54-80). ``output`` (P1 MF10,
 ``runner.organ_output``, "The store" there) is ``{sha256, reasons}``: the output of a called organ whose run is
 ``valid`` is kept under ``o/`` from the files the run left under its ``/out``, before the run's directory is
 removed, and ``sha256`` is its hash, whatever the entry point's exit code; a run that is not ``valid`` keeps
