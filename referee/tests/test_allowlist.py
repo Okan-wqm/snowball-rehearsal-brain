@@ -33,9 +33,14 @@ The wiring, from the entry request to the written row:
   an entry there is no row.
 - the run id (``RunId``, tohum/26j (ii)): one rule, ``ledger.schema.run_id``, at the places the class names.
 
+- D5 (``AtTheJob``, ``loop.decide`` and the ``yaz`` job after a ``kos`` job): the tests of test_loop_yaz's
+  ``ClosedGate``, run here too, so that test 55 holds the reject where a cycle meets it: after the genesis cycle
+  every ready candidate is refused with ``no_organ`` and the job merges none; a named organ opens the gate only
+  with its definition and its accept row.
+
 The run id's reading from the signed result is ``test_accepted``'s, the job's passing of it to ``çek``
-``test_loop_cek``'s. Not proven here because it is not wired: D5 does not call ``reasons`` yet (the stage 0
-rule still merges a ready candidate in every cycle).
+``test_loop_cek``'s. Not proven by any test: the reject in a live cycle. The live loop runs the transferred tree,
+and this code reaches it with P1's transfer (asama-1/13: the party's first reader runs live at (B)).
 """
 
 from __future__ import annotations
@@ -54,6 +59,7 @@ import git_store as GS  # noqa: E402
 import test_loop_cek as TC  # noqa: E402
 import test_loop_kos as LK  # noqa: E402
 import test_loop_write as TW  # noqa: E402
+import test_loop_yaz as LY  # noqa: E402
 import organ_ids as OI  # noqa: E402
 from gate import allowlist as A  # noqa: E402
 from loop import accepted as AC  # noqa: E402
@@ -727,6 +733,10 @@ class RunId(LK.Base):
                 accept(ledger, ["lint.discover"], run=None)
             self.assertEqual(str(ctx.exception), "the entry names an organ and its run_id is not a run id (tohum/26j ii)")
         self.assertEqual(accept(b"", [], run=None).rows, [])
+
+
+class AtTheJob(LY.ClosedGate):
+    """The gate as a job meets it (test_loop_yaz's ``ClosedGate``, every test of it), under test 55's command."""
 
 
 if __name__ == "__main__":
