@@ -277,6 +277,8 @@ class Proposal(unittest.TestCase):
                 got = propose(twice, ["pkg"], seed, limit=2)
                 self.assertEqual(sorted(m["line"] for m in got.values()), [1, 2])
         self.assertIn("\n-x===1; p===2;\n+1===x; p===2;\n", "".join(m["diff"] for m in got.values()))
+        # one match a line by the patterns themselves: each starts at the line's start (the rewrite replaces all)
+        self.assertEqual([op["id"] for op in CB.CATALOG if not op["match"].startswith("^")], [])
         after_blank_lines = propose({"pkg/n.js": b"\n \nconst a = 1;\n"}, ["pkg"], SEED, limit=100)
         self.assertEqual(sorted((m["operator"], m["line"]) for m in after_blank_lines.values()),
                          [("no-var", 3), ("prefer-const", 3)])
@@ -1339,13 +1341,19 @@ class Carried(LK.Base):
                 self.assertFalse(os.path.lexists(self.pulled))
 
 
+# A file outside the unit's inputs. Its text is chosen with the tree's commit, the proposal's seed: over the whole
+# tree this commit's two mutations hold a place of this file, so a proposal that left the inputs is seen (the
+# kept mutant cek_proposes_over_the_whole_tree; another seed could draw both from pkg/ and show nothing).
+OTHER_JS = "let o = 1;\n"
+
+
 class LivePath(LY.YazBase):
     """``çek``'s assembly -> the ``kos`` job -> the ``yaz`` job: the cases are on ``yaz``'s line."""
 
     def setUp(self) -> None:
         super().setUp()
         # other/ is outside the unit's inputs: nothing of it is proposed
-        write_tree(self.src, {"pkg/a.js": A_JS, "pkg/b.js": B_JS, "other/x.js": "const o = 1;\n"})
+        write_tree(self.src, {"pkg/a.js": A_JS, "pkg/b.js": B_JS, "other/x.js": OTHER_JS})
 
     def cek(self, state=None) -> str:
         """``loop.cek.assemble`` of the tree and the brain into the download ``kos`` reads; the target's commit."""

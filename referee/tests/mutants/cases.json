@@ -366,15 +366,6 @@
    ]
   },
   {
-   "id": "propose_every_match_of_the_line",
-   "file": "cases/build.py",
-   "old": "new = _MATCH[op[\"id\"]].sub(op[\"replace\"], old, count=1)",
-   "new": "new = _MATCH[op[\"id\"]].sub(op[\"replace\"], old)",
-   "tests": [
-    "test_cases.Proposal"
-   ]
-  },
-  {
    "id": "build_kos_refusal_ignored",
    "file": "cases/build.py",
    "old": "    reasons = CR.kos_reasons(entry)\n    if reasons:\n        return reasons, None, None\n",

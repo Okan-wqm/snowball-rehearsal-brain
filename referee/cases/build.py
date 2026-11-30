@@ -380,7 +380,7 @@ def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...
 def _mutation(op: dict, path: str, line: int, data: bytes) -> tuple[str, dict]:
     """``(mutation id, mutation)`` of operator ``op`` at the place ``(path, line)`` of the file ``data``."""
     old = data.decode("utf-8").split("\n")[line - 1]
-    new = _MATCH[op["id"]].sub(op["replace"], old, count=1)
+    new = _MATCH[op["id"]].sub(op["replace"], old)     # every pattern starts at the line's start: one match a line
     mid = "%s-%s" % (op["id"], _sha(op["id"], path, str(line), hashlib.sha256(data).hexdigest())[:16])
     return mid, {"operator": op["id"], "tool": op["tool"], "rule_id": op["rule_id"], "path": path, "line": line,
                  "diff": _diff(path, line, old, new)}
