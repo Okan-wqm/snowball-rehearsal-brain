@@ -35,8 +35,9 @@ The wiring, from the entry request to the written row:
 
 - D5 (``AtTheJob``, ``loop.decide`` and the ``yaz`` job after a ``kos`` job): the tests of test_loop_yaz's
   ``ClosedGate``, run here too, so that test 55 holds the reject where a cycle meets it: after the genesis cycle
-  every ready candidate is refused with ``no_organ`` and the job merges none; a named organ opens the gate only
-  with its definition and its accept row.
+  every ready candidate whose name is a candidate id is refused with ``no_organ`` and the job merges none; a named
+  organ opens the gate only with its definition and its accept row. Not run here: a ready candidate carried by
+  name alone (test_loop_yaz's ``RefusedName``, test 46 only).
 
 The run id's reading from the signed result is ``test_accepted``'s, the job's passing of it to ``çek``
 ``test_loop_cek``'s. Not proven by any test, and what keeps MF9 out of ``done_mf`` (26j:40): the reject in a live

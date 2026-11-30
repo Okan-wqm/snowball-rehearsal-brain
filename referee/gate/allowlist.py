@@ -3,7 +3,8 @@
 (``loop.write_cycle``) and ``request`` by ``çek`` (``loop.cek``). ``reasons`` is called by D5 (``loop.decide``) in every
 cycle but the genesis cycle, on the ready candidates' package, which names no organ, and on each run-time
 candidate's package (``loop.candidates``, which reads its ``organ_ids`` with ``package_ids``; test 58): bound at the
-job by test_loop_yaz's ``ClosedGate``, which test 55 runs too (test_allowlist's ``AtTheJob``). The reject has not
+job by test_loop_yaz's ``ClosedGate``, which test 55 runs too (test_allowlist's ``AtTheJob``), and for a ready
+candidate carried by name alone by its ``RefusedName``, which only test 46 runs. The reject has not
 been seen in a live cycle (26j:40: MF9 is done when the reject has run live), so MF9 is not in ``done_mf``. A live
 cycle runs the transferred tree, which gets this code with P1's transfer, after the exit request that needs MF9
 done: reports/seed-112 asks the seed how the two sentences are kept.
