@@ -1235,7 +1235,7 @@ class Live(LY.YazBase):
         """tohum/26q (6): the cycle's case snapshot has no hunter run, so the line names that; there is no
         report and no verdict, neither ``FAIL`` nor ``PASS``."""
         self.cek()
-        self.assertEqual(sorted(m["operator"] for m in P.read(self.pulled).mutations.values()), ["eqeqeq", "no-var"])
+        self.assertEqual(sorted(m["operator"] for m in P.read(self.pulled).mutations.values()), ["no-var", "prefer-const"])
         yaz = self.yaz_after_kos()
         (built,) = yaz["cases"]["cases"]
         self.assertEqual(built["rule_id"], "no-var")

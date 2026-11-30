@@ -38,6 +38,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,12 +134,23 @@ ALL = {
 OPERATORS = ("no-var", "prefer-const", "eqeqeq", "operator-assignment")      # those with a place in FILES
 
 
+# The eight operators written one by one (``cases.build``): ``propose`` below is the proposal of a target whose
+# rule set is these eight, and ``Proposal`` reads that one; ``Planted`` reads the planted statements' operators.
+RULES = ("dot-notation", "eqeqeq", "no-var", "object-shorthand", "operator-assignment", "prefer-const",
+         "prefer-template", "yoda")
+EIGHT = frozenset(("eslint", rule) for rule in RULES)
+
+
+def propose(*args, **kwargs) -> dict:
+    return CB.propose(*args, rules=EIGHT, **kwargs)
+
+
 class Proposal(unittest.TestCase):
     def test_every_place_by_hand(self):
-        self.assertEqual(CB.propose(FILES, ["pkg"], SEED, limit=100), ALL)
+        self.assertEqual(propose(FILES, ["pkg"], SEED, limit=100), ALL)
 
     def test_each_diff_is_one_line_of_its_file_replaced(self):
-        for mid, m in CB.propose(FILES, ["."], SEED, limit=100).items():
+        for mid, m in propose(FILES, ["."], SEED, limit=100).items():
             with self.subTest(mid):
                 (block,) = diffguard.parse(m["diff"])
                 self.assertEqual((block["kind"], block["old"], block["new"]), ("modify", m["path"], m["path"]))
@@ -167,8 +179,8 @@ class Proposal(unittest.TestCase):
             self.assertEqual(len(rounds), len(ALL))
             for limit in range(0, len(ALL) + 2):
                 with self.subTest(seed=seed[0], limit=limit):
-                    self.assertEqual(list(CB.propose(FILES, ["pkg"], seed, limit=limit)), rounds[:limit])
-            default = CB.propose(FILES, ["pkg"], seed)
+                    self.assertEqual(list(propose(FILES, ["pkg"], seed, limit=limit)), rounds[:limit])
+            default = propose(FILES, ["pkg"], seed)
             self.assertEqual(list(default), rounds[:2])                             # the default limit
             proposed |= {m["operator"] for m in default.values()}
             orders.add(tuple(self.order(seed, "no-var")))
@@ -192,7 +204,7 @@ class Proposal(unittest.TestCase):
         row = lambda rule, case_id="k0-elsewhere": {"case_id": case_id, "tool": "eslint", "rule_id": rule}  # noqa: E731
         moved = passed = 0
         for seed in ("5" * 40, "6" * 40, "7" * 40, "8" * 40):
-            plain = list(CB.propose(FILES, ["pkg"], seed, limit=100))
+            plain = list(propose(FILES, ["pkg"], seed, limit=100))
             self.assertEqual(self.by_hand(seed, []), plain)                 # the hand rule is the rule without rows
             for held in ([row("no-var")], [row("eqeqeq"), row("prefer-const")], [row(op) for op in OPERATORS],
                          [row("unknown-rule", "k0-" + NO_VAR_2)], [row("no-var", "k0-" + NO_VAR_B)],
@@ -201,7 +213,7 @@ class Proposal(unittest.TestCase):
                 want = self.by_hand(seed, held)
                 for limit in (0, 1, 2, 3, 100):
                     with self.subTest(seed=seed[0], held=held, limit=limit):
-                        got = CB.propose(FILES, ["pkg"], seed, limit=limit, held=iter(held))
+                        got = propose(FILES, ["pkg"], seed, limit=limit, held=iter(held))
                         self.assertEqual(list(got), want[:limit])
                         self.assertEqual(got, {m: ALL[m] for m in want[:limit]})
                 moved += want != plain and sorted(want) == sorted(plain)
@@ -210,32 +222,32 @@ class Proposal(unittest.TestCase):
         self.assertGreater(passed, 7)       # rows of an id took places out
         # a row of the rule and tool: an operator of another tool's rule of the same name is not behind it
         other_tool = [{"case_id": "k0-x", "tool": "tslint", "rule_id": op} for op in OPERATORS[:2]]
-        self.assertEqual(list(CB.propose(FILES, ["pkg"], SEED, limit=100, held=other_tool)),
-                         list(CB.propose(FILES, ["pkg"], SEED, limit=100)))
+        self.assertEqual(list(propose(FILES, ["pkg"], SEED, limit=100, held=other_tool)),
+                         list(propose(FILES, ["pkg"], SEED, limit=100)))
         # a row whose tool or rule is no string cases no rule, and an id that is no string is no place's: the
         # store checks a row's case_id alone, so such a row can be held (and once raised TypeError here)
-        plain = CB.propose(FILES, ["pkg"], SEED, limit=100)
+        plain = propose(FILES, ["pkg"], SEED, limit=100)
         for odd in ({"case_id": "k0-x", "tool": "eslint", "rule_id": ["no-var"]},
                     {"case_id": "k0-x", "tool": {"eslint": 1}, "rule_id": "no-var"},
                     {"case_id": ["k0-" + NO_VAR_2], "tool": None, "rule_id": None}):
             with self.subTest(odd=odd):
-                self.assertEqual(list(CB.propose(FILES, ["pkg"], SEED, limit=100, held=[odd])), list(plain))
+                self.assertEqual(list(propose(FILES, ["pkg"], SEED, limit=100, held=[odd])), list(plain))
         data = chain.canonical({"case_id": "k0-x", "provenance": "mutation", "split": "dev", "tool": "eslint",
                                 "rule_id": ["no-var"]}) + b"\n"
         self.assertEqual(CS.check(data), [])
-        self.assertEqual(list(CB.propose(FILES, ["pkg"], SEED, limit=100, held=CS.held(data))), list(plain))
+        self.assertEqual(list(propose(FILES, ["pkg"], SEED, limit=100, held=CS.held(data))), list(plain))
         # with a case of every rule but one, that rule's operator is proposed first, whatever the seed
         for seed in "0123456789":
-            got = CB.propose(FILES, ["pkg"], seed, limit=1, held=[row(op) for op in OPERATORS if op != "eqeqeq"])
+            got = propose(FILES, ["pkg"], seed, limit=1, held=[row(op) for op in OPERATORS if op != "eqeqeq"])
             self.assertEqual(list(got), [EQEQEQ_4])
         self.assertEqual(CB.case_id("m"), "k0-m")
 
     def test_only_the_inputs(self):
         files = dict(FILES, **{"other/x.js": b"const o = 1;\n", "pkgs/y.js": b"const p = 1;\n"})
-        self.assertEqual(CB.propose(files, ["pkg"], SEED, limit=100), ALL)
-        self.assertEqual(set(CB.propose(files, ["pkg/b.js"], SEED, limit=100)), {NO_VAR_B, PREFER_B})
-        self.assertEqual(CB.propose(files, [], SEED, limit=100), {})
-        everywhere = CB.propose(files, ["."], SEED, limit=100)
+        self.assertEqual(propose(files, ["pkg"], SEED, limit=100), ALL)
+        self.assertEqual(set(propose(files, ["pkg/b.js"], SEED, limit=100)), {NO_VAR_B, PREFER_B})
+        self.assertEqual(propose(files, [], SEED, limit=100), {})
+        everywhere = propose(files, ["."], SEED, limit=100)
         self.assertEqual({m["path"] for m in everywhere.values()}, set(files))
 
     def test_places_left_out(self):
@@ -248,8 +260,8 @@ class Proposal(unittest.TestCase):
             "pkg/open.js": b"const a = 1;",                     # the last line has no newline
             "pkg/none.js": b"// const a = 1;\nconstant = 1;\nlets = 2;\na !== b; a ==== b; a == b;\n",
         }
-        self.assertEqual(CB.propose(left_out, ["."], SEED, limit=100), {})
-        kept = CB.propose({"pkg/x.ts": b"  let [p, q] = r;\nif (a===b && c === d) {}\n"}, ["."], SEED, limit=100)
+        self.assertEqual(propose(left_out, ["."], SEED, limit=100), {})
+        kept = propose({"pkg/x.ts": b"  let [p, q] = r;\nif (a===b && c === d) {}\n"}, ["."], SEED, limit=100)
         self.assertEqual(sorted(m["diff"].split("\n", 4)[4] for m in kept.values()),
                          ["-  let [p, q] = r;\n+  var [p, q] = r;\n",
                           "-if (a===b && c === d) {}\n+if (a==b && c === d) {}\n"])
@@ -258,24 +270,44 @@ class Proposal(unittest.TestCase):
         twice = {"pkg/t.js": b"x===y; p===q;\nz===w;\n"}
         for seed in "01234567":
             with self.subTest(seed=seed):
-                got = CB.propose(twice, ["pkg"], seed, limit=2)
+                got = propose(twice, ["pkg"], seed, limit=2)
                 self.assertEqual(sorted(m["line"] for m in got.values()), [1, 2])
         self.assertIn("\n-x===y; p===q;\n+x==y; p===q;\n", "".join(m["diff"] for m in got.values()))
-        after_blank_lines = CB.propose({"pkg/n.js": b"\n \nconst a = 1;\n"}, ["pkg"], SEED, limit=100)
+        after_blank_lines = propose({"pkg/n.js": b"\n \nconst a = 1;\n"}, ["pkg"], SEED, limit=100)
         self.assertEqual(sorted((m["operator"], m["line"]) for m in after_blank_lines.values()),
                          [("no-var", 3), ("prefer-const", 3)])
         self.assertEqual({m["diff"].split("\n")[4] for m in after_blank_lines.values()}, {"-const a = 1;"})
 
     def test_the_id_is_of_the_place_and_the_files_bytes(self):
         moved = dict(FILES, **{"pkg/a.js": b"\n" + FILES["pkg/a.js"]})
-        self.assertFalse(set(CB.propose(moved, ["pkg/a.js"], SEED, limit=100)) & set(ALL))
-        self.assertEqual(CB.propose(FILES, ["pkg"], "other seed", limit=100), ALL)
+        self.assertFalse(set(propose(moved, ["pkg/a.js"], SEED, limit=100)) & set(ALL))
+        self.assertEqual(propose(FILES, ["pkg"], "other seed", limit=100), ALL)
+
+    def test_only_the_operators_of_the_rules_given(self):
+        everything = CB.propose(FILES, ["pkg"], SEED, limit=1000)
+        self.assertEqual(list(CB.propose(FILES, ["pkg"], SEED, limit=1000, rules=None)), list(everything))
+        self.assertEqual({m: e for m, e in everything.items() if e["operator"] in RULES}, ALL)
+        # FILES has a ``var``, a ``const`` and a ``let`` line of one name: every planted statement has a place
+        self.assertEqual({e["operator"] for e in everything.values()} - set(OPERATORS), {row[0] for row in CB.PLANTED})
+        row = {"case_id": "k0-elsewhere", "tool": "eslint", "rule_id": "no-debugger"}
+        for rules in ([], [("eslint", "no-var")], [("eslint", "no-debugger")], [("tslint", "no-var")],
+                      [("eslint", "no-var"), ("eslint", "no-debugger"), ("eslint", "no-such-rule")],
+                      [("eslint", "eqeqeq"), ("eslint", "no-self-assign"), ("eslint", "no-const-assign")]):
+            for held in ([], [row]):
+                with self.subTest(rules=rules, held=held):
+                    whole = CB.propose(FILES, ["pkg"], SEED, limit=1000, held=held)
+                    want = [m for m, e in whole.items() if (e["tool"], e["rule_id"]) in rules]
+                    got = CB.propose(FILES, ["pkg"], SEED, limit=1000, held=held, rules=iter(rules))
+                    self.assertEqual(list(got), want)                   # the whole proposal's order, without the others
+                    self.assertEqual(got, {m: everything[m] for m in want})
+                    # the limit is of the operators that take part: not the whole proposal's first, filtered
+                    self.assertEqual(list(CB.propose(FILES, ["pkg"], SEED, limit=1, held=held, rules=rules)), want[:1])
+        self.assertEqual(len(CB.propose(FILES, ["pkg"], SEED, limit=1000, rules=[("eslint", "no-debugger")])), 4)
 
 
-# tohum/29za: the toy's census rules, as the page lists them; the catalog's rules are these and ``eqeqeq``.
+# tohum/29za: the toy's census rules, as the page lists them; the operators written one by one are these and
+# ``eqeqeq``.
 CENSUS = ("dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda")
-RULES = ("dot-notation", "eqeqeq", "no-var", "object-shorthand", "operator-assignment", "prefer-const",
-         "prefer-template", "yoda")
 BRAIN = os.path.dirname(REFEREE)
 VEC = "/vec/cases.json"
 
@@ -306,7 +338,7 @@ class Census(unittest.TestCase):
         cls.files = capture.toy_files()
         with open(capture.OUT, encoding="utf-8") as fh:
             cls.fixture = json.load(fh)
-        cls.proposal = CB.propose(cls.files, ["textkit"], SEED, limit=10 ** 9)
+        cls.proposal = CB.propose(cls.files, ["textkit"], SEED, limit=10 ** 9, rules=CC.rules("toy"))
 
     def test_each_operators_rewrite_by_hand(self):
         for operator, line, new in (
@@ -376,20 +408,17 @@ class Census(unittest.TestCase):
         judged = self.judged()
         self.assertEqual({op: (sum(not r for r in found.values()), sum(bool(r) for r in found.values()))
                           for op, found in judged.items()},
-                         {"dot-notation": (19, 1), "eqeqeq": (0, 3), "no-var": (2, 0), "object-shorthand": (19, 0),
+                         {"dot-notation": (19, 1), "no-var": (2, 0), "object-shorthand": (19, 0),
                           "operator-assignment": (2, 0), "prefer-const": (1, 0), "prefer-template": (29, 1),
                           "yoda": (2, 0)})
         for rule in CENSUS:
             self.assertTrue(any(not r for r in judged[rule].values()), rule)
-        # what the tool refuses: the rule the toy does not enable, a line that already breaks the rule, and a string
-        # that was already one side of a concatenation
+        # what the tool refuses: a line that already breaks the rule, and a string that was already one side of a
+        # concatenation
         refused = {(m["operator"], m["path"], m["line"]): judged[m["operator"]][mid]
                    for mid, m in self.proposal.items() if judged[m["operator"]][mid]}
         self.assertEqual(set(refused), {("dot-notation", "textkit/src/greet.js", 6),
-                                        ("prefer-template", "textkit/src/greet.js", 2),
-                                        ("eqeqeq", "textkit/src/permissions.js", 2),
-                                        ("eqeqeq", "textkit/src/permissions.js", 5),
-                                        ("eqeqeq", "textkit/src/stats.js", 2)})
+                                        ("prefer-template", "textkit/src/greet.js", 2)})
         self.assertEqual({tuple(r) for r in refused.values()}, {("violation_none",)})
 
     def test_a_mutation_is_valid_by_its_own_run_only(self):
@@ -408,7 +437,8 @@ class Census(unittest.TestCase):
     def test_the_toys_census_is_the_pages_seven_rules_and_each_is_producible(self):
         self.assertEqual(CC.rules("toy"), {("eslint", rule) for rule in CENSUS})
         self.assertLessEqual(CC.rules("toy"), set(CB.rules()))
-        self.assertEqual(set(CB.rules()) - CC.rules("toy"), {("eslint", "eqeqeq")})
+        self.assertEqual(set(CB.rules()) - CC.rules("toy"),
+                         {("eslint", "eqeqeq")} | {("eslint", row[0]) for row in CB.PLANTED})
         for kind in ("real", "", "Copy", "copy ", None, 1, ["toy"], ("copy",)):
             self.assertIsNone(CC.rules(kind), kind)
         self.assertEqual(sorted(CC.RULES), ["copy", "toy"])
@@ -484,6 +514,116 @@ class Census(unittest.TestCase):
             self.assertEqual(case["changed"]["cmd"], "python -m cases.build produce eslint no-such-rule", case["id"])
         self.assertEqual(asked, CC.ENABLED_IN)
         self.assertEqual(set(asked), CC.rules("copy"))
+        # the vectors' own answer (every rule producible) is the catalog's for 58 of the 186 today
+        self.assertEqual(sum(CB.producible(*pair) for pair in asked), 58)
+
+
+# The 11 ESLint core rules of the copy's census (tohum/29zc) the catalog holds no operator of.
+CORE_WITHOUT = ("no-alert", "no-delete-var", "no-dupe-args", "no-import-assign", "no-nonoctal-decimal-escape", "no-octal",
+                "no-redeclare", "no-restricted-imports", "no-restricted-syntax", "no-unexpected-multiline", "no-with")
+
+
+class Planted(unittest.TestCase):
+    """The planted statements' operators (``cases.build.PLANTED``) and what ESLint said of each on the rules
+    fixture (``tests/fixtures/rule-mutations.json``, captured by ``tests/capture_rule_mutations.py``)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(BRAIN, "tests"))
+        import capture_rule_mutations as capture
+        cls.capture = capture
+        cls.files = capture.toy.tree_files(capture.TREE)
+        with open(capture.OUT, encoding="utf-8") as fh:
+            cls.fixture = json.load(fh)
+        cls.proposal = CB.propose(cls.files, capture.UNIT["inputs"], SEED, limit=10 ** 9, rules=CC.rules("copy"))
+        cls.core = {rule for _, rule in CC.rules("copy") if "/" not in rule}
+
+    def test_each_statement_by_hand(self):
+        for operator, line, new in (
+                ("no-debugger", "  const a = 1;", "  const a = 1; debugger;"),
+                ("no-debugger", "let $b = f(1);  ", "let $b = f(1); debugger;"),
+                ("no-debugger", "\tvar c=[];", "\tvar c=[]; debugger;"),
+                ("no-const-assign", "const total = 0;", "const total = 0; total = 0;"),
+                ("no-self-assign", "  let total = 0;", "  let total = 0; total = total;"),
+                ("no-self-assign", "var _n = x.y;", "var _n = x.y; _n = _n;"),
+                ("no-cond-assign", "let n = 0;", "let n = 0; if (n = Math.random()) void 0;"),
+                ("no-dupe-keys", "const k = 1;", "const k = 1; void { k: 0, k: 0 };"),
+                ("no-unused-vars", "const k = 1;", "const k = 1; const k$unused = 0;"),
+                ("use-isnan", "const N = 1;", "const N = 1; void (N === NaN);"),
+                ("no-control-regex", "const r = 1;", "const r = 1; void /\\x00/.test(r);"),
+                ("no-useless-backreference", "const r = 1;", "const r = 1; void /\\1(a)/.test(r);"),
+                ("no-useless-escape", "const r = 1;", 'const r = 1; void "\\q";'),
+                ("no-irregular-whitespace", "const r = 1;", "const r = 1; void r;"),
+                ("no-misleading-character-class", "const r = 1;", "const r = 1; void /[\U0001f44d]/.test(r);"),
+                ("valid-typeof", "let v = 1;", 'let v = 1; void (typeof v === "strnig");'),
+        ):
+            with self.subTest(operator=operator, line=line):
+                self.assertEqual(rewritten(operator, line), new)
+
+    def test_lines_a_statement_is_not_planted_after(self):
+        for operator, line in (
+                ("no-debugger", "const a = 1"), ("no-debugger", "let a;"), ("no-debugger", "const [a] = b;"),
+                ("no-debugger", "const a = 1, b = 2;"), ("no-debugger", "const a = 1; f();"),
+                ("no-debugger", "const a = f(1, 2);"), ("no-debugger", "a = 1;"), ("no-debugger", "constant = 1;"),
+                ("no-debugger", "const a = 1; // b"), ("no-debugger", "export const a = 1;"),
+                ("no-const-assign", "let a = 1;"), ("no-const-assign", "var a = 1;"),
+                ("no-self-assign", "const a = 1;"), ("no-cond-assign", "const a = 1;"),
+        ):
+            with self.subTest(operator=operator, line=line):
+                self.assertIsNone(rewritten(operator, line))
+
+    def test_every_row_is_one_operator_of_its_rule_on_the_declaration_line(self):
+        # each row's operator on a ``const``, a ``let`` and a ``var`` line: the row's words decide which it takes,
+        # and what it makes is the line, a blank and the row's statement with the name in it
+        only = {"no-const-assign": {"const"}, "no-self-assign": {"let", "var"}, "no-cond-assign": {"let", "var"}}
+        self.assertEqual((len(CB.PLANTED), len({row[0] for row in CB.PLANTED}), len(CB.CATALOG)), (56, 56, 64))
+        for rule, words, statement in CB.PLANTED:
+            (op,) = [op for op in CB.CATALOG if op["id"] == rule]
+            self.assertEqual((op["tool"], op["rule_id"]), ("eslint", rule))
+            self.assertEqual(set(words.split("|")), only.get(rule, {"const", "let", "var"}), rule)
+            for word in ("const", "let", "var"):
+                with self.subTest(rule=rule, word=word):
+                    line = "  %s it = [1];" % word
+                    want = line + " " + statement.replace("<n>", "it") if word in words.split("|") else None
+                    self.assertEqual(rewritten(rule, line), want)
+
+    def test_the_fixtures_proposal_is_the_one_the_tool_was_captured_on(self):
+        self.assertEqual({mid: (m["operator"], m["path"], m["line"], sha(m["diff"].encode()))
+                          for mid, m in self.proposal.items()},
+                         {mid: (m["operator"], m["path"], m["line"], m["diff_sha256"])
+                          for mid, m in self.fixture["mutations"].items()})
+        self.assertEqual((self.fixture["lint_cmd"], self.fixture["base"]),
+                         (self.capture.UNIT["lint_cmd"], {"tool": "eslint", "violations": []}))
+        # the config is outside the unit's inputs and enables the copy's 69 core rules, each as "error" alone
+        config = self.files["eslint.config.mjs"].decode()
+        self.assertEqual(sorted(re.findall(r'^ +"([^"\n]+)": "error",$', config, re.M)), sorted(self.core))
+        self.assertEqual((len(self.core), config.count('"error"'), config.count("rules:")), (69, 69, 1))
+
+    def test_every_operator_of_a_core_rule_has_places_the_tool_judges_valid(self):
+        base, valid = R.run_file([self.fixture["base"]] * 3), {}
+        for mid, m in self.proposal.items():
+            mut = R.run_file([{"tool": "eslint", "violations": self.fixture["mutations"][mid]["violations"]}] * 3)
+            reasons, where = CB.judge(m, base, mut)
+            self.assertEqual((reasons, where), ([], {"line": m["line"], "hunk": {"start": m["line"], "end": m["line"]}}), mid)
+            self.assertEqual(CB.judge(m, base, base), (["violation_none"], None), mid)
+            valid.setdefault(m["operator"], []).append(m["line"])
+        # stats.js: a ``let`` line (2) and a ``const`` line (6)
+        lines = {"no-const-assign": [6], "prefer-const": [6], "no-self-assign": [2], "no-cond-assign": [2]}
+        self.assertEqual({op: sorted(found) for op, found in valid.items()},
+                         {op: lines.get(op, [2, 6]) for op in sorted({row[0] for row in CB.PLANTED} | {"no-var", "prefer-const"})})
+        # these are the copy's core rules the catalog has an operator of; the other 11 have none
+        self.assertEqual(self.core - set(valid), set(CORE_WITHOUT))
+        self.assertEqual(set(valid) - self.core, set())
+
+    def test_58_of_the_copys_186_are_producible(self):
+        made = {rule for tool, rule in CC.rules("copy") if CB.producible(tool, rule)}
+        self.assertEqual(made, {row[0] for row in CB.PLANTED} | {"no-var", "prefer-const"})
+        self.assertEqual((len(made), len(CC.rules("copy") - set(CB.rules()))), (58, 128))
+        for rule in ("no-debugger", "valid-typeof", "no-irregular-whitespace"):
+            self.assertEqual(produce("produce", "eslint", rule), (0, '{"producible": true}\n'), rule)
+        for rule in CORE_WITHOUT[:2] + ("@typescript-eslint/no-explicit-any", "react/jsx-key"):
+            self.assertIn(("eslint", rule), CC.rules("copy"))
+            self.assertEqual(produce("produce", "eslint", rule), (0, '{"producible": false}\n'), rule)
 
 
 class Judgement(unittest.TestCase):
@@ -715,11 +855,12 @@ class Hit(unittest.TestCase):
                 self.assertFalse(CB.hit(k3_finding(first), K3, 15))
 
     def test_the_rules_of_the_catalog(self):
-        self.assertEqual(CB.rules(), [("eslint", r) for r in RULES])
+        rules = sorted(RULES + tuple(row[0] for row in CB.PLANTED))
+        self.assertEqual(CB.rules(), [("eslint", r) for r in rules])
         self.assertEqual(set(CB.rules()), {(op["tool"], op["rule_id"]) for op in CB.CATALOG})
         twice = CB.CATALOG + (dict(CB.CATALOG[0]), {"tool": "a", "rule_id": "z"})
         with mock.patch.object(CB, "CATALOG", twice):     # an operator more of a rule is not a rule more; sorted
-            self.assertEqual(CB.rules(), [("a", "z")] + [("eslint", r) for r in RULES])
+            self.assertEqual(CB.rules(), [("a", "z")] + [("eslint", r) for r in rules])
 
     def test_k0_the_right_file_and_rule_on_another_line_is_no_hit(self):
         for name, finding in (
@@ -1235,7 +1376,7 @@ class LivePath(LY.YazBase):
         commit = self.cek()
         proposed = P.read(self.pulled).mutations
         # cek proposed from the commit's files, the unit's inputs and the commit as the seed: the default limit
-        self.assertEqual(proposed, CB.propose(FILES, ["pkg"], commit))
+        self.assertEqual(proposed, CB.propose(FILES, ["pkg"], commit, rules=CC.rules("toy")))
         self.assertEqual(len(proposed), 2)
         runner = LK.RedAs()
         kos = self.hand_over(LK.J.run("kos", {"RUNNER_TEMP": self.temp}, runner=runner))
@@ -1267,7 +1408,7 @@ class LivePath(LY.YazBase):
         shutil.rmtree(os.path.join(self.temp, "out"), ignore_errors=True)
         self.assertEqual(self.cek(dict(LK.state_files(), **{B.STATE_CASES: held})), commit)
         again = P.read(self.pulled).mutations
-        self.assertEqual(again, CB.propose(FILES, ["pkg"], commit, held=[case]))
+        self.assertEqual(again, CB.propose(FILES, ["pkg"], commit, held=[case], rules=CC.rules("toy")))
         self.assertNotIn(valid, again)
         self.assertNotEqual(again, proposed)
 

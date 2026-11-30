@@ -111,8 +111,11 @@ from test_loop_kos import HEADS, TREE, RedAs, candidate, state_files  # noqa: E4
 from test_revert_drill import plant, reverted, row  # noqa: E402
 
 # What ``cases.build.propose`` proposes for this world's target tree (test_kos's ``pkg``: one ``const`` line in
-# each of two files), pinned; tests/test_cases.py reads the proposal itself.
+# each of two files), pinned; tests/test_cases.py reads the proposal itself. The target is a toy: the operators
+# are those of the toy's census rules. ``COPY_MUTATION_IDS`` is the same tree's proposal for a target of kind
+# ``copy``, whose census set holds the planted statements' rules (``cases.census``).
 MUTATION_IDS = ["no-var-5006bf2ab10fe7b6", "prefer-const-332fb56a7732f46b"]
+COPY_MUTATION_IDS = ["no-obj-calls-b8e068a9b00b1b08", "no-shadow-restricted-names-acf6b34879cdd5e1"]
 
 
 def cut_row(base: str, row_id: str = "l1") -> dict:
@@ -1444,6 +1447,7 @@ class CekJob(unittest.TestCase):
 
     def test_every_target_is_served_in_the_summarys_order(self):
         cands = {"t1": ["good"], "t2": ["breaks"]}
+        ids = {"t1": MUTATION_IDS, "t2": COPY_MUTATION_IDS}        # t1 is a toy, t2 a copy: each kind's census rules
         for order in (("t1", "t2"), ("t2", "t1")):
             with self.subTest(order=order):
                 self.clean()
@@ -1458,7 +1462,7 @@ class CekJob(unittest.TestCase):
                                                          "candidates": cands[line["target"]], "organs": [],
                                                          "refused": [],
                                                          "snapshot_id": self.snapshot_id,
-                                                         "mutations": MUTATION_IDS})
+                                                         "mutations": ids[line["target"]]})
                 # served.json lists them in that order, each in its own directory, read by loop.pulled as its own
                 self.assertEqual(self.served(), list(order))
                 self.assertEqual(sorted(os.listdir(os.path.join(self.temp, "out", "pulled"))),

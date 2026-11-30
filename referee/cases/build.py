@@ -19,8 +19,8 @@ reads a clock or the network.
 **The catalog** (``CATALOG``; ``rules()`` gives its distinct ``(tool, rule_id)`` pairs, sorted: the rules this
 library has an operator for): each operator is ``{id, tool, rule_id, match, replace}``; it rewrites one line,
 the first place ``match`` (a regular expression, ``^`` the start of a line, blanks being spaces and tabs) is
-found in it, by ``replace``. Eight operators, all of ``eslint``, one a rule; a "code line" below is one whose
-first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
+found in it, by ``replace``. One operator a rule, all of ``eslint``. Eight are written one by one; a "code
+line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
 
 - ``no-var``: a line that starts a ``const`` or ``let`` declaration starts a ``var`` one;
 - ``prefer-const``: a ``const <name> =`` line becomes ``let``;
@@ -39,23 +39,51 @@ first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
   string with no backslash, ``true``, ``false`` or ``null``) on a line with no word ``typeof`` before it
   becomes ``literal == name``.
 
+**The planted statements** (``PLANTED``, 56 rows ``(rule_id, words, statement)``; ``_planted`` makes each
+row's operator, whose id is the rule's). One mechanism for a rule whose violation is a statement that can
+stand after any declaration: the line is ``operator-assignment``'s (a declaration of one name by one of the
+row's ``words``, ``const``, ``let`` or ``var``, ending in ``;`` with no ``,`` and no other ``;`` after its
+``=``) and it gets a blank and the row's statement after it, on the same line, ``<n>`` in the statement being
+the declared name. ``no-const-assign`` takes a ``const`` line only, ``no-self-assign`` and ``no-cond-assign``
+a ``let`` or ``var`` line only; every other row takes all three. The rows are ESLint core rules of the copy's
+census set (``cases.census``); a new rule of this kind is one row and one capture.
+
 An operator reads text, not syntax, and nothing here says a mutation keeps the program's meaning (13a asks for
 a violation, not for an equivalent program): a match inside a comment or a string plants nothing or breaks the
 line, a place whose line already violates the rule plants no new violation, and a rule the target's
 configuration does not enable reports nothing. All of these are refused by the judgement below, which is the
-only thing that makes a mutation a case. What is shown of each operator: on the toy fixture every census rule's
-operator has a place the tool's own runs judge valid (``tests/fixtures/toy-mutations.json``, the capture of
-ESLint over every place of the fixture; ``tests/test_cases.py``); on any other tree, nothing.
+only thing that makes a mutation a case. What is shown of each operator, and no more:
+
+- on the toy fixture every rule of the toy's census has a place the tool's own runs judge valid
+  (``tests/fixtures/toy-mutations.json``, the capture of ESLint over every place of those seven rules'
+  operators in the fixture; ``tests/test_cases.py``);
+- on the rules fixture (``tests/fixtures/rules-repo/``: one module of this brain's own under a config that
+  enables the 69 ESLint core rules of the copy's census at their default options and the global ``console``)
+  every planted statement's operator, ``no-var``'s and ``prefer-const``'s has a place ESLint 10.13.0 judges
+  valid: one new violation, of the operator's rule, on the mutated line, with the other 68 rules on
+  (``tests/fixtures/rule-mutations.json``, ``tests/capture_rule_mutations.py``);
+- ``eqeqeq`` is in neither census and no capture shows a valid place of it;
+- on any other tree, under another config, another version of the tool, a rule's options, a plugin's rules
+  (the copy enables ``@typescript-eslint`` and others, which the rules fixture does not; the statements were
+  written to stay clear of unused expressions, written with ``void``, and that is not shown by a run), in a
+  TypeScript file, or where the declaration stands somewhere a statement cannot follow: nothing.
 
 **The census** (tohum/29za): ``producible(tool, rule_id)`` is whether the catalog holds an operator of that
-pair; the toy's seven census rules (``cases.census``) each have one, and ``eqeqeq``, which is outside the toy's
-set, stays: a case of it counts as ``harness.score`` says ("outside_rules" there). Of the copy's 186 census
-rules (tohum/29zc) the catalog holds an operator of two, ``no-var`` and ``prefer-const``; for the other 184 the
-answer is false, which tohum/29za:13 calls a red reason and no smaller denominator: their operators are not
-written yet, and no test holds that answer as right.
+pair; the toy's seven census rules (``cases.census``) each have one. Of the copy's 186 census rules
+(tohum/29zc) the catalog holds an operator of 58: ``no-var``, ``prefer-const`` and the 56 planted statements'.
+For the other 128 the answer is false, which tohum/29za:13 calls a red reason and no smaller denominator: 11
+core rules (``no-alert``, ``no-delete-var``, ``no-dupe-args``, ``no-import-assign``,
+``no-nonoctal-decimal-escape``, ``no-octal``, ``no-redeclare``, ``no-restricted-imports``,
+``no-restricted-syntax``, ``no-unexpected-multiline``, ``no-with``) and the 117 rules of plugins; their
+operators are not written, and no test holds that answer as right. ``producible`` says an operator exists,
+not that a case of the rule can be made on a given target (29za:15-17 asks the valid case at the exit).
 
-**The proposal** (``propose(files, inputs, seed, limit, held)``): ``files`` maps a path to its bytes, ``inputs`` are
-the unit's input paths (``.`` is the whole tree). A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
+**The proposal** (``propose(files, inputs, seed, limit, held, rules)``): ``files`` maps a path to its bytes, ``inputs`` are
+the unit's input paths (``.`` is the whole tree). ``rules`` is the set of ``(tool, rule_id)`` whose operators
+take part, every operator of the catalog when it is ``None``: ``loop.cek`` gives the census set of the target's
+kind (``cases.census.rules``), so an operator of a rule the target's set does not hold takes no turn there
+(on the toy ``eqeqeq`` and the planted statements; on the copy the six of the eight that are not in its set);
+a pair of the set the catalog has no operator of proposes nothing. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
 in one of ``SUFFIXES`` and is written in ``PLAIN_PATH``'s characters only (a path git would quote in a diff
 header is left out); the file is UTF-8; the line ends in a newline, holds no carriage return, and the operator
 changes it. The places of each operator are ordered by ``sha256(seed, operator, path, line)``, the operators by
@@ -215,6 +243,76 @@ CATALOG = (
               r"(-?\d+(?:\.\d+)?|\"[^\"\\\n]*\"|'[^'\\\n]*'|true|false|null)(?![\w$.])",
      "replace": r"\1\6\3\4\5\2"},
 )
+# The planted statements: (rule_id, the declaration words whose line takes it, the statement; ``<n>`` is the
+# declared name). See the module docstring, "The planted statements".
+PLANTED = (
+    ("constructor-super", "const|let|var", "void class extends Object { constructor() { void <n>; } };"),
+    ("for-direction", "const|let|var", "for (let i = 0; i < <n>; i--) void i;"),
+    ("getter-return", "const|let|var", "void { get a() { void <n>; } };"),
+    ("no-async-promise-executor", "const|let|var", "void new Promise(async () => <n>);"),
+    ("no-case-declarations", "const|let|var", "switch (<n>) { case 0: class C {} void C; }"),
+    ("no-class-assign", "const|let|var", "void class C { m() { C = <n>; } };"),
+    ("no-compare-neg-zero", "const|let|var", "void (<n> === -0);"),
+    ("no-cond-assign", "let|var", "if (<n> = Math.random()) void 0;"),
+    ("no-console", "const|let|var", "console.log(<n>);"),
+    ("no-const-assign", "const", "<n> = 0;"),
+    ("no-constant-binary-expression", "const|let|var", "void (<n> === {});"),
+    ("no-constant-condition", "const|let|var", "void (true ? <n> : 0);"),
+    ("no-control-regex", "const|let|var", "void /\\x00/.test(<n>);"),
+    ("no-debugger", "const|let|var", "debugger;"),
+    ("no-dupe-class-members", "const|let|var", "void class { a() { return <n>; } a() { return <n>; } };"),
+    ("no-dupe-else-if", "const|let|var", "if (<n>) void 0; else if (<n>) void 0;"),
+    ("no-dupe-keys", "const|let|var", "void { <n>: 0, <n>: 0 };"),
+    ("no-duplicate-case", "const|let|var", "switch (<n>) { case 0: case 0: }"),
+    ("no-empty", "const|let|var", "{}"),
+    ("no-empty-character-class", "const|let|var", "void /a[]/.test(<n>);"),
+    ("no-empty-pattern", "const|let|var", "void (({}) => <n>);"),
+    ("no-empty-static-block", "const|let|var", "void class { static {} };"),
+    ("no-ex-assign", "const|let|var", "try { void <n>; } catch (e) { e = <n>; throw e; }"),
+    ("no-extra-boolean-cast", "const|let|var", "void (!!<n> ? 0 : 1);"),
+    ("no-fallthrough", "const|let|var", "switch (<n>) { case 0: void 0; case 1: void 1; }"),
+    ("no-func-assign", "const|let|var", "void function f() { f = <n>; };"),
+    ("no-global-assign", "const|let|var", "Object = <n>;"),
+    ("no-invalid-regexp", "const|let|var", 'void new RegExp("[");'),
+    ("no-irregular-whitespace", "const|let|var", "void <n>;"),
+    ("no-loss-of-precision", "const|let|var", "void 9007199254740993;"),
+    ("no-misleading-character-class", "const|let|var", "void /[\U0001f44d]/.test(<n>);"),
+    ("no-new-native-nonconstructor", "const|let|var", "void new Symbol();"),
+    ("no-obj-calls", "const|let|var", "void Math();"),
+    ("no-prototype-builtins", "const|let|var", 'void Object(<n>).hasOwnProperty("a");'),
+    ("no-regex-spaces", "const|let|var", "void /a  b/.test(<n>);"),
+    ("no-self-assign", "let|var", "<n> = <n>;"),
+    ("no-setter-return", "const|let|var", "void { set a(v) { return v; } };"),
+    ("no-shadow-restricted-names", "const|let|var", "void ((undefined) => undefined);"),
+    ("no-sparse-arrays", "const|let|var", "void [<n>, , <n>];"),
+    ("no-this-before-super", "const|let|var", "void class extends Object { constructor() { this.a = <n>; super(); } };"),
+    ("no-undef", "const|let|var", "void snowballUndefined;"),
+    ("no-unreachable", "const|let|var", "void (() => { return <n>; void 0; });"),
+    ("no-unsafe-finally", "const|let|var", "void (() => { try { void <n>; } finally { return 0; } });"),
+    ("no-unsafe-negation", "const|let|var", "void (!<n> in {});"),
+    ("no-unsafe-optional-chaining", "const|let|var", "void (<n>?.a)();"),
+    ("no-unused-labels", "const|let|var", "unused: void <n>;"),
+    ("no-unused-private-class-members", "const|let|var", "void class { #a = <n>; };"),
+    ("no-unused-vars", "const|let|var", "const <n>$unused = 0;"),
+    ("no-useless-backreference", "const|let|var", "void /\\1(a)/.test(<n>);"),
+    ("no-useless-catch", "const|let|var", "try { void <n>; } catch (e) { throw e; }"),
+    ("no-useless-escape", "const|let|var", 'void "\\q";'),
+    ("prefer-rest-params", "const|let|var", "void function () { return arguments; };"),
+    ("prefer-spread", "const|let|var", "void Math.max.apply(Math, <n>);"),
+    ("require-yield", "const|let|var", "void function* () { return <n>; };"),
+    ("use-isnan", "const|let|var", "void (<n> === NaN);"),
+    ("valid-typeof", "const|let|var", 'void (typeof <n> === "strnig");'),
+)
+
+
+def _planted(rule_id: str, words: str, statement: str) -> dict:
+    """The operator that puts ``statement`` after a one-name declaration line of ``words``."""
+    return {"id": rule_id, "tool": TOOL, "rule_id": rule_id,
+            "match": r"^([ \t]*(?:%s)[ \t]+(%s)[ \t]*=[^,;\n]*;)[ \t]*$" % (words, _NAME),
+            "replace": r"\1 " + statement.replace("\\", r"\\").replace("<n>", r"\2")}
+
+
+CATALOG += tuple(_planted(*row) for row in PLANTED)
 SUFFIXES = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
 PLAIN_PATH = re.compile(r"[A-Za-z0-9._/@+\-\[\]()]+\Z")
 LIMIT = 2
@@ -250,11 +348,15 @@ def _diff(path: str, line: int, old: str, new: str) -> str:
         p=path, n=line, old=old, new=new)
 
 
-def _places(files: dict[str, bytes], inputs: list[str]) -> dict[str, list[tuple[str, int]]]:
-    """Every place ``(path, line)`` of every operator (see the module docstring), by operator id. One scan of
-    each file per operator: a tree of millions of lines is read in seconds, and nothing is kept of a place but
-    its path and line."""
-    out: dict[str, list[tuple[str, int]]] = {op["id"]: [] for op in CATALOG}
+def _of(rules: frozenset[tuple[str, str]]) -> tuple[dict, ...]:
+    """The catalog's operators whose ``(tool, rule_id)`` is one of ``rules``, in the catalog's order."""
+    return tuple(op for op in CATALOG if (op["tool"], op["rule_id"]) in rules)
+
+
+def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...]) -> dict[str, list[tuple[str, int]]]:
+    """Every place ``(path, line)`` of every operator of ``catalog`` (see the module docstring), by operator id.
+    One scan of each file per operator, and nothing is kept of a place but its path and line."""
+    out: dict[str, list[tuple[str, int]]] = {op["id"]: [] for op in catalog}
     for path in sorted(files):
         if not (path.endswith(SUFFIXES) and PLAIN_PATH.match(path)
                 and any(i == "." or path == i or path.startswith(i + "/") for i in inputs)):
@@ -263,7 +365,7 @@ def _places(files: dict[str, bytes], inputs: list[str]) -> dict[str, list[tuple[
             text = files[path].decode("utf-8")
         except UnicodeDecodeError:
             continue
-        for op in CATALOG:
+        for op in catalog:
             line, at, last = 1, 0, 0
             for found in _MATCH[op["id"]].finditer(text):
                 line += text.count("\n", at, found.start())
@@ -292,9 +394,10 @@ def case_id(mid: str) -> str:
 
 
 def propose(files: dict[str, bytes], inputs: list[str], seed: str, limit: int = LIMIT,
-            held: Iterable[dict] = ()) -> dict[str, dict]:
+            held: Iterable[dict] = (), rules: Iterable[tuple[str, str]] | None = None) -> dict[str, dict]:
     """``{mutation id: mutation}``, at most ``limit``; see the module docstring, "The proposal"."""
-    places = _places(files, inputs)
+    catalog = CATALOG if rules is None else _of(frozenset(rules))
+    places = _places(files, inputs, catalog)
     for op_id, found in places.items():
         found.sort(key=lambda p: _sha(seed, op_id, p[0], str(p[1])))
     held = list(held)
@@ -309,7 +412,7 @@ def propose(files: dict[str, bytes], inputs: list[str], seed: str, limit: int = 
                 yield mid, mutation
 
     out: dict[str, dict] = {}
-    turns = [fresh(op) for op in sorted(CATALOG, key=lambda op: ((op["tool"], op["rule_id"]) in cased,
+    turns = [fresh(op) for op in sorted(catalog, key=lambda op: ((op["tool"], op["rule_id"]) in cased,
                                                                  _sha(seed, "operator", op["id"])))]
     while turns and len(out) < limit:
         turn = turns.pop(0)

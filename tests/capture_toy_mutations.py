@@ -5,7 +5,8 @@ The toy is the Founder's own fixture; this script runs the toy's lint on a copy 
 target. It copies ``tests/fixtures/toy-repo/`` to a fresh directory, links the given ``node_modules`` (installed
 from the toy's lock with ``npm ci --ignore-scripts``) into the unit, runs the recipe's ``lint_cmd``
 (``targets/toy/units.json``, one source for the command) on the base tree, then for every place of every
-operator (``cases.build.propose`` with no limit over the unit's inputs) applies the mutation's diff with the
+operator of the toy's census rules (``cases.build.propose`` with no limit over the unit's inputs and
+``cases.census.rules("toy")``, the proposal ``loop.cek`` asks for a toy) applies the mutation's diff with the
 referee's own ``gate.diffguard.apply``, runs the same command and puts the file back. Each output is read into
 the gate's run record by ``runner.lint_record.record``, the reader ``koş`` uses.
 
@@ -32,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "referee"))
 
 from cases import build as CB  # noqa: E402
+from cases import census  # noqa: E402
 from gate import diffguard  # noqa: E402
 from runner import lint_record  # noqa: E402
 
@@ -46,36 +48,42 @@ def recipe() -> dict:
     return units[0]
 
 
-def toy_files() -> dict[str, bytes]:
-    """The toy fixture's files, ``{path: bytes}``; the tests read the same tree by this function."""
+def tree_files(tree: str) -> dict[str, bytes]:
+    """The files of a fixture tree, ``{path: bytes}``."""
     files = {}
-    for folder, _, names in os.walk(TOY):
+    for folder, _, names in os.walk(tree):
         for name in names:
             path = os.path.join(folder, name)
             with open(path, "rb") as fh:
-                files[os.path.relpath(path, TOY).replace(os.sep, "/")] = fh.read()
+                files[os.path.relpath(path, tree).replace(os.sep, "/")] = fh.read()
     return files
+
+
+def toy_files() -> dict[str, bytes]:
+    """The toy fixture's files, ``{path: bytes}``; the tests read the same tree by this function."""
+    return tree_files(TOY)
 
 
 def run(cmd: list[str], cwd: str) -> bytes:
     return subprocess.run(cmd, cwd=cwd, capture_output=True, env={"PATH": os.environ["PATH"], "NO_COLOR": "1"}).stdout
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 1 or not os.path.isdir(argv[0]):
-        sys.stderr.write("usage: python3 tests/capture_toy_mutations.py NODE_MODULES\n")
-        return 2
-    unit, files = recipe(), toy_files()
-    work = tempfile.mkdtemp(prefix="toy-")
+def capture(tree: str, unit: dict, node_modules: str, rules: frozenset) -> dict:
+    """The fixture of ``tree`` (a directory of this brain's own) under ``unit``'s ``path``, ``inputs`` and
+    ``lint_cmd``, with ``node_modules`` linked into the unit: the base run and the run of every place of every
+    operator of ``rules`` (``cases.build.propose``'s). ``tests/capture_rule_mutations.py`` makes its fixture by
+    this function too."""
+    files = tree_files(tree)
+    work = tempfile.mkdtemp(prefix="capture-")
     shutil.rmtree(work)
-    shutil.copytree(TOY, work)
-    os.symlink(os.path.abspath(argv[0]), os.path.join(work, unit["path"], "node_modules"))
+    shutil.copytree(tree, work)
+    os.symlink(os.path.abspath(node_modules), os.path.join(work, unit["path"], "node_modules"))
     try:
         def lint() -> dict:
             return lint_record.record(run(unit["lint_cmd"], work), work, work)
 
         base, mutations = lint(), {}
-        for mid, mutation in sorted(CB.propose(files, unit["inputs"], "", limit=10 ** 9).items()):
+        for mid, mutation in sorted(CB.propose(files, unit["inputs"], "", limit=10 ** 9, rules=rules).items()):
             target = os.path.join(work, mutation["path"])
             with open(target, "wb") as fh:
                 fh.write(diffguard.apply(diffguard.parse(mutation["diff"])[0], files[mutation["path"]]))
@@ -90,11 +98,21 @@ def main(argv: list[str]) -> int:
         node = run(["node", "--version"], work).decode().strip()
     finally:
         shutil.rmtree(work)
-    with open(OUT, "w", encoding="utf-8") as fh:
-        json.dump({"eslint": eslint, "node": node, "lint_cmd": unit["lint_cmd"], "base": base,
-                   "mutations": mutations}, fh, indent=None, sort_keys=True, separators=(",", ":"))
+    return {"eslint": eslint, "node": node, "lint_cmd": unit["lint_cmd"], "base": base, "mutations": mutations}
+
+
+def write(out: str, fixture: dict) -> None:
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(fixture, fh, indent=None, sort_keys=True, separators=(",", ":"))
         fh.write("\n")
-    print(len(mutations), "mutations captured;", len(base["violations"]), "base violations")
+    print(len(fixture["mutations"]), "mutations captured;", len(fixture["base"]["violations"]), "base violations")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1 or not os.path.isdir(argv[0]):
+        sys.stderr.write("usage: python3 tests/capture_toy_mutations.py NODE_MODULES\n")
+        return 2
+    write(OUT, capture(TOY, recipe(), argv[0], census.rules("toy")))
     return 0
 
 
