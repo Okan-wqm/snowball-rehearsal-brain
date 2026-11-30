@@ -353,8 +353,12 @@ def _of(rules: frozenset[tuple[str, str]]) -> tuple[dict, ...]:
 
 def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...]) -> dict[str, list[tuple[str, int]]]:
     """Every place ``(path, line)`` of every operator of ``catalog`` (see the module docstring), by operator id.
-    One scan of each file per operator, and nothing is kept of a place but its path and line."""
+    One scan of each file per distinct pattern (the planted operators share theirs), and nothing is kept of a
+    place but its path and line."""
     out: dict[str, list[tuple[str, int]]] = {op["id"]: [] for op in catalog}
+    sharing: dict[str, list[str]] = {}
+    for op in catalog:
+        sharing.setdefault(op["match"], []).append(op["id"])
     for path in sorted(files):
         if not (path.endswith(SUFFIXES) and PLAIN_PATH.match(path)
                 and any(i == "." or path == i or path.startswith(i + "/") for i in inputs)):
@@ -363,9 +367,9 @@ def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...
             text = files[path].decode("utf-8")
         except UnicodeDecodeError:
             continue
-        for op in catalog:
+        for ids in sharing.values():
             line, at, last = 1, 0, 0
-            for found in _MATCH[op["id"]].finditer(text):
+            for found in _MATCH[ids[0]].finditer(text):
                 line += text.count("\n", at, found.start())
                 at = found.start()
                 if line == last:
@@ -373,7 +377,8 @@ def _places(files: dict[str, bytes], inputs: list[str], catalog: tuple[dict, ...
                 last = line
                 end = text.find("\n", at)
                 if end >= 0 and "\r" not in text[text.rfind("\n", 0, at) + 1:end]:
-                    out[op["id"]].append((path, line))      # not a last line without its newline, no carriage return
+                    for op_id in ids:       # not a last line without its newline, no carriage return
+                        out[op_id].append((path, line))
     return out
 
 

@@ -254,6 +254,28 @@ class Proposal(unittest.TestCase):
         everywhere = propose(files, ["."], SEED, limit=100)
         self.assertEqual({m["path"] for m in everywhere.values()}, set(files))
 
+    def test_a_file_is_scanned_once_for_each_distinct_pattern(self):
+        class Counted:
+            def __init__(self, pattern, calls):
+                self.pattern, self.calls = pattern, calls
+
+            def finditer(self, text):
+                self.calls.append(self.pattern.pattern)
+                return self.pattern.finditer(text)
+
+        calls, catalog = [], CB._of(frozenset(CC.rules("copy")))
+        kept = CB._MATCH
+        CB._MATCH = {op_id: Counted(pattern, calls) for op_id, pattern in kept.items()}
+        try:
+            places = CB._places({"pkg/a.js": b"let a = 1;\nvar b = 2;\n"}, ["."], catalog)
+        finally:
+            CB._MATCH = kept
+        self.assertEqual(sorted(calls), sorted({op["match"] for op in catalog}))
+        self.assertLess(len(calls), len(catalog))
+        for op in catalog:      # and each operator still has its own places
+            self.assertEqual(places[op["id"]], [("pkg/a.js", n) for n in (1, 2) if kept[op["id"]].search(
+                "let a = 1;\nvar b = 2;\n".split("\n")[n - 1])], op["id"])
+
     def test_places_left_out(self):
         left_out = {
             "pkg/readme.md": b"const a = 1;\n",                 # not a suffix of the tool
