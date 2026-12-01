@@ -71,8 +71,10 @@ declared twice as a parameter under both), so there it is refused as two violati
 An operator reads text, not syntax, and nothing here says a mutation keeps the program's meaning (13a asks for
 a violation, not for an equivalent program): a match inside a comment or a string plants nothing or breaks the
 line, a place whose line already violates the rule plants no new violation, and a rule the target's
-configuration does not enable reports nothing. All of these are refused by the judgement below, which is the
-only thing that makes a mutation a case. What is shown of each operator, and no more:
+configuration does not enable reports nothing. Each of these is refused: a line so broken that the tool cannot
+parse the file by ``koş`` (as a script statement in a module is, above), every other one by the judgement
+below; a valid judgement is the only thing that makes a mutation a case. What is shown of each operator, and no
+more:
 
 - on the toy fixture every rule of the toy's census has a place the tool's own runs judge valid
   (``tests/fixtures/toy-mutations.json``, the capture of ESLint over every place of those seven rules'
@@ -150,8 +152,9 @@ judged:
   line). 13a counts "in the region" and is silent on the others; refusing is the choice made here, so a case's
   tree differs from its base by exactly one violation (reports/seed-075);
 - ``rule_unexpected``: the one new violation in the region is not of the mutation's ``rule_id`` (the injected
-  violation is a *known* one of the catalog, 13a; e.g. a parse error where the operator meant ``no-var``;
-  the same report).
+  violation is a *known* one of the catalog, 13a; e.g. ``no-redeclare`` alone where the operator meant
+  ``no-var``; the same report). A parse error is never this reason: it is no violation of a run record, the
+  run is ``koş``'s refusal and no run file reaches this function.
 
 Valid (no reason) gives the violation's line and the hunk that holds it.
 

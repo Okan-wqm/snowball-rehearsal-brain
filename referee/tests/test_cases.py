@@ -1381,6 +1381,18 @@ class KosRuns(World):
         self.assertEqual(got["bad id!"]["reasons"], ["candidate_id_invalid"])
         self.assertEqual(self.build({"noisy": noisy})["refused"], {"noisy": ["tool_nondeterministic"]})
 
+    def test_a_mutation_that_is_a_parse_error_is_koss_refusal_and_never_the_judgements(self):
+        """The module docstring's "script statements": the tool's fatal message is no record, so ``koş`` refuses the
+        mutation and writes no run file for ``judge`` to read; ``build`` carries the reason."""
+        broken = mutation(one_line("pkg/a.js", 2, "const b = 2;", "const b = 2; // PARSE_ERROR"), line=2)
+        index = self.kos({"broken": broken})
+        self.assertEqual(index["base"]["verdict"], "verified")
+        self.assertEqual(index["mutations"], {"broken": {"verdict": "refused", "reasons": ["lint_output:fatal:pkg/a.js"],
+                                                         "run_sha256": None}})
+        self.assertFalse(os.path.lexists(os.path.join(self.out, "m")))
+        self.assertEqual(self.build({"broken": broken}),
+                         dict(self.build({}), refused={"broken": ["kos:lint_output:fatal:pkg/a.js"]}))
+
     def test_a_red_control_that_passes_judges_nothing(self):
         index = self.kos({NO_VAR_2: ALL[NO_VAR_2]}, red=TK.GREEN_RED)
         entry = index["mutations"][NO_VAR_2]
