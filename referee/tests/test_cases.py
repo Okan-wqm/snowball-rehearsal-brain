@@ -23,7 +23,8 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
 - the reader of a target's set (``Reader``, tohum/29zd): ``cases.census.of`` of a ``targets[]`` entry, an entry
   without the key, each refusal; where the seed's vector file is, a set written from its ``census_copy`` cases
   is read whole, by the numbers of tohum/29zc (the cases' commands are not run: the catalog has no operator of
-  a part of the 186 rules, open against tohum/29za:13); this tree holds no target's set;
+  a part of the 186 rules, open against tohum/29za:13); the module holds no set (the tests write their own
+  entries, the toy's seven rules among them as test data);
 - the planted statements (``Planted``): rewrites by hand, each row on each declaration word, and over the rules
   fixture the proposal is the one ESLint was captured on (``tests/fixtures/rule-mutations.json``,
   ``tests/capture_rule_mutations.py``): every place of the fixture is judged as the table of rules says, and
@@ -571,8 +572,8 @@ class Reader(unittest.TestCase):
         # a set without units asks nothing of the candidates
         self.assertEqual(len(CC.of({"census": good}).rules), 2)
 
-    def test_this_tree_keeps_no_set(self):
-        # tohum/29zd (3): no table by kind, the toy's neither; what the module holds is its reader
+    def test_the_module_keeps_no_set(self):
+        # tohum/29zd (3): no table by kind, the toy's neither; the module's names are its reader's
         self.assertEqual(sorted(name for name in vars(CC) if not name.startswith("_")),
                          ["Census", "Invalid", "KEYS", "annotations", "dataclass", "of"])
         self.assertEqual(CC.KEYS, {"tool", "vector", "rules"})

@@ -65,7 +65,7 @@ from profile_tree import writable_base, write_tree  # noqa: E402
 from target import branches as B  # noqa: E402
 from test_kos import BREAKS_TEST, GOOD, diff, recipe  # noqa: E402
 from test_loop_cek import POLICY, install_listing_git  # noqa: E402
-from test_loop_kos import FINDING, TREE, RedAs  # noqa: E402
+from test_loop_kos import FINDING, TREE, RedAs, census  # noqa: E402
 from test_loop_write import DRILL_PATCHES as D8_PATCHES, SENTINEL_PY, SENTINEL_UNITS, drill_catalog, fixtures_value  # noqa: E402,E501
 from test_pass_row import RD_BUILD, RD_LINT, RD_TEST  # noqa: E402
 from test_rekor import entry_for  # noqa: E402
@@ -76,6 +76,8 @@ from status import exit_b as EB  # noqa: E402
 
 REFEREE_REPO = "o/referee"
 TARGETS = (("t1", "toy", "o/toy"), ("c1", "copy", "o/copy"))
+# each target's own census set (tohum/29zd): the toy's seven rules, and for the copy another set of core rules
+CENSUS = {"t1": census(), "c1": census(("no-var", "prefer-const", "no-debugger", "no-obj-calls"), vector="census_copy")}
 MERGE = {"decision": "merge"}
 CANDIDATES = {"t1": {"good": (GOOD, MERGE), "breaks": (BREAKS_TEST, {"decision": "reject", "reason": "tests_red"})},
               "c1": {"good": (GOOD, MERGE)}}
@@ -165,7 +167,8 @@ class Flow:
                                   if not k[1].startswith(("/app", "/installation"))})
             self.hubs[repo] = hub
             targets.append({"id": tid, "kind": kind, "repo": repo, "excluded_paths": [], "unit_candidates": [],
-                            "base_sha": AW.summary_base(kind, hub.refs["main"]), "identifiers": []})
+                            "base_sha": AW.summary_base(kind, hub.refs["main"]), "identifiers": [],
+                            "census": CENSUS[tid]})
         summary = {"seed_epochs": [AW.seed_epoch()], "targets": targets,
                    "drift": AW.baseline({tid: (kind, repo) for tid, kind, repo in TARGETS})}
         tree = T.digest([(p, "file", d) for p, d in self.brain.items()])
