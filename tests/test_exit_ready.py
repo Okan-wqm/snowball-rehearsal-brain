@@ -201,11 +201,36 @@ class Declared(Base):
         self.assertEqual(E.declared(rows, man, names), [])
         for done in ([1], [], [2, 1], [1, 2, 3], None):
             self.assertEqual(E.declared(rows, dict(man, done_mf=done), names), ["done_mf:%s" % json.dumps(done)])
-        tests = dict(man["tests"], T4=dict(man["tests"]["T4"], stage=0))
+        tests = dict(man["tests"], T4=[dict(man["tests"]["T4"][0], stage=0)])
         del tests["T3"]
         names.remove("referee/beta/two.py")
         self.assertEqual(E.declared(rows, dict(man, tests=tests), names + ["beta/two.py"]),
                          ["test_undeclared:T3", "test_stage:T4", "module_missing:MF2"])
+
+    def test_one_and_true_are_not_the_number_1(self):
+        """JSON's ``true`` and ``1.0`` equal 1 in python; a stage or an MF written so is not the page's number."""
+        self.world()
+        rows, man, names = E.table(self.root, "B1"), E.manifest(self.root), self.names()
+        for done in ([True, 2], [1.0, 2], [1, 2.0]):
+            self.assertEqual(E.declared(rows, dict(man, done_mf=done), names), ["done_mf:%s" % json.dumps(done)])
+        for stage in (True, 1.0, "1", None):
+            tests = dict(man["tests"], T3=[dict(man["tests"]["T3"][0], stage=stage)])
+            self.assertEqual(E.declared(rows, dict(man, tests=tests), names), ["test_stage:T3"])
+
+    def test_the_commands_are_the_runners_and_an_id_held_twice_keeps_both(self):
+        self.world()
+        doc = self.read("snowball-tests.json")
+        doc["tests"].append({"id": "T3", "cmd": "exit 0", "stage": 0})
+        self.put("snowball-tests.json", doc)
+        man = E.manifest(self.root)
+        self.assertEqual([(t["id"], t["cmd"]) for ts in man["tests"].values() for t in ts],
+                         sorted([(t["id"], t["cmd"]) for t in E.R.manifest(self.root)],
+                                key=lambda t: [x["id"] for x in doc["tests"]].index(t[0])))
+        self.assertEqual([t["stage"] for t in man["tests"]["T3"]], [1, 0])
+        rows, names = E.table(self.root, "B1"), self.names()
+        self.assertEqual(E.declared(rows, man, names), ["test_stage:T3"])  # one entry of the id is not Stage 1's
+        # each command of the id runs without the module: the second stays green
+        self.assertEqual(E.module_less(self.root, rows, man, names, 2, 60.0), ["module_less_green:MF1:T3"])
 
     def test_a_manifest_that_cannot_be_read(self):
         for doc in ("{", "[]", {"tests": []}, {"done_mf": [], "tests": [{"id": "T1", "cmd": "x"}]}):
@@ -227,7 +252,7 @@ class ModuleLess(Base):
         self.world()
         man = E.manifest(self.root)
         # T4 needs MF1's module, not its own row's (MF2): green without beta/two.py
-        man["tests"]["T4"]["cmd"] = NEEDS % "alpha.one"
+        man["tests"]["T4"][0]["cmd"] = NEEDS % "alpha.one"
         self.assertEqual(E.module_less(self.root, E.table(self.root, "B1"), man, self.names(), 2, 60.0),
                          ["module_less_green:MF2:T4"])
 
@@ -235,15 +260,15 @@ class ModuleLess(Base):
         self.world()
         man = E.manifest(self.root)
         # green only if every file but the row's module is there: red would mean more was taken away
-        man["tests"]["T3"]["cmd"] = "test ! -e referee/alpha/one.py && test -e referee/beta/two.py && test -e exit-request.json"
-        man["tests"]["T4"]["cmd"] = "test -e referee/beta/two.py"
+        man["tests"]["T3"][0]["cmd"] = "test ! -e referee/alpha/one.py && test -e referee/beta/two.py && test -e exit-request.json"
+        man["tests"]["T4"][0]["cmd"] = "test -e referee/beta/two.py"
         self.assertEqual(E.module_less(self.root, E.table(self.root, "B1"), man, self.names(), 1, 60.0),
                          ["module_less_green:MF1:T3"])
 
     def test_a_command_stopped_at_the_limit_is_not_red(self):
         self.world()
         man = E.manifest(self.root)
-        man["tests"]["T3"]["cmd"] = SLEEPS
+        man["tests"]["T3"][0]["cmd"] = SLEEPS
         self.assertEqual(E.module_less(self.root, E.table(self.root, "B1"), man, self.names(), 2, 0.5),
                          ["module_less_timed_out:MF1:T3"])
 
@@ -251,7 +276,7 @@ class ModuleLess(Base):
         self.world()
         man = E.manifest(self.root)
         del man["tests"]["T3"]  # undeclared: no run of MF1
-        man["tests"]["T4"]["cmd"] = man["tests"]["T5"]["cmd"] = "exit 0"
+        man["tests"]["T4"][0]["cmd"] = man["tests"]["T5"][0]["cmd"] = "exit 0"
         names = [n for n in self.names() if n != "referee/beta/two.py"]  # MF2's module is not there: no run
         self.assertEqual(E.module_less(self.root, E.table(self.root, "B1"), man, names, 1, 60.0), [])
 
@@ -355,13 +380,15 @@ class Parts(Base):
         self.put("referee/a.py", "the HERON flies\n")
         self.put("referee/gate/Blue/b.py", "x = 2\n")
         self.put("referee/c.md", "réunïon\n")  # 'uni' with marks, as the part is written with them
-        self.put("referee/tests/d.batch", b"\xffheron")  # not text: generality's reason, not searched here
+        self.put("referee/tests/d.batch", b"\xffheron")  # not text: generality's reason, its bytes not searched
+        self.put("referee/gate/blue.bin", b"\x00")  # not text: its path is searched, as a name's is
         self.put("docs/heron.md", "heron\n")  # outside referee/
         reasons, found = E.generality(self.root)
         self.assertEqual(found, {"targets[0].parts[0]": ["referee/a.py"],
-                                 "targets[0].parts[1]": ["referee/gate/Blue/b.py"],
+                                 "targets[0].parts[1]": ["referee/gate/Blue/b.py", "referee/gate/blue.bin"],
                                  "targets[1].parts[0]": ["referee/c.md"]})
-        self.assertEqual(reasons, ["referee_file_not_text:referee/tests/d.batch",
+        self.assertEqual(reasons, ["referee_file_not_text:referee/gate/blue.bin",
+                                   "referee_file_not_text:referee/tests/d.batch",
                                    "candidate_unjudged:targets[0].parts[0]", "candidate_unjudged:targets[0].parts[1]",
                                    "candidate_unjudged:targets[1].parts[0]"])
 
@@ -487,9 +514,19 @@ class Check(Base):
         self.assertEqual([(row["by"], row["ok"], row["reasons"]) for row in answer["rows"]],
                          [(by, True, []) for _, by, _ in E.ROWS if by])
         self.assertEqual(answer["rows"][2]["candidates"], {})
-        self.assertEqual(answer["not_read"], [{"ids": list(ids), "why": why} for ids, by, why in E.ROWS if by is None])
+        # every row prints what is not seen here, the one with a reader too (ok true is said beside it)
+        self.assertEqual([row["not_seen"] for row in answer["rows"]], [why for _, by, why in E.ROWS if by])
+        self.assertEqual(answer["not_read"], [{"ids": list(ids), "why": why}
+                                              for ids, by, why in E.ROWS + E.BESIDE if by is None])
         self.assertEqual(sorted(i for part in ("rows", "not_read") for row in answer[part] for i in row["ids"]),
-                         sorted(i for row in E.ROWS for i in row[0]))
+                         sorted(i for row in E.ROWS + E.BESIDE for i in row[0]))
+
+    def test_the_canary_is_among_what_is_not_read(self):
+        """tohum/29b:73 makes the canary a condition of an exit and the conditions page's table has no row for it."""
+        self.assertEqual([(ids, by) for ids, by, _ in E.BESIDE], [(("canary",), None)])
+        self.assertNotIn("canary", " ".join(E.page_ids(ROOT)))
+        with open(os.path.join(ROOT, "spec/tohum/29b-onyukleme-hakemi.md"), encoding="utf-8") as f:
+            self.assertIn("`canary:<durum>`", f.read())
 
     def test_one_reason_of_any_reader_is_not_ready(self):
         for break_it, by, reason in (

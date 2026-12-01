@@ -24,25 +24,5 @@
    "unread": []
   }
  ],
- "judged": [
-  {
-   "part": "platform",
-   "files": [
-    "referee/cases/census.py",
-    "referee/profile/unit_verify.py",
-    "referee/runner/deps_npm.py",
-    "referee/tests/capture_npm_platform.py",
-    "referee/tests/fixtures/npm-platform.json",
-    "referee/tests/mutants/cases.json",
-    "referee/tests/mutants/deps_npm.json",
-    "referee/tests/mutants/install_as_npm.json",
-    "referee/tests/test_cases.py",
-    "referee/tests/test_deps_npm.py",
-    "referee/tests/test_npm_capture.py",
-    "referee/tests/test_profile_fit.py",
-    "referee/tests/test_unit_verify.py"
-   ],
-   "why": "In these files the word is npm's own term for a lock entry's os, cpu and libc (deps_npm, unit_verify and their tests, captures and mutants) or the first path segment of unit paths the seed itself gives (/work/logs/targets.json unit_candidates; tohum/29zc's census_copy cases). The referee's #genellik on head 945322c read all thirteen and named two of them, both for another name (targets[1].identifiers[1], founder ledger f2516), so the operator's list does not hold this word alone. Judged 2026-12-01."
-  }
- ]
+ "judged": []
 }

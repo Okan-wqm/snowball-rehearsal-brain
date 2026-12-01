@@ -18,7 +18,9 @@ Rules, each bound by ``tests/test_exit_ready.py``:
   holds that the page's ids and the rows' ids are the same set, each id in one row, so a condition the page gains
   is a red test until it has a row.
 - **check** runs every reader once and prints one JSON line: ``ready``, ``batch``, ``rows`` (per page row that has
-  a reader: ``ids``, ``by``, ``ok``, ``reasons``) and ``not_read`` (per row without one: ``ids``, ``why``).
+  a reader: ``ids``, ``by``, ``ok``, ``reasons``, ``not_seen``: what an ``ok`` of that reader does not say) and
+  ``not_read`` (per row without one, and per condition of ``BESIDE``, those of an exit that the page's table has
+  no row for, today the canary of tohum/29b:73: ``ids``, ``why``).
   ``ready`` is true only when every reader ran and gave no reason. ``--skip`` leaves a reader out: its rows carry
   ``ok`` null and the reason ``skipped``, and ``ready`` is false. Exit 0 when ready, 1 when not, 2
   (``{"ok": false, "reason"}``) when the page, the manifest, the request, the result, the parts file or git cannot
@@ -33,7 +35,10 @@ Rules, each bound by ``tests/test_exit_ready.py``:
 - **declared** (``#testler``, its part a file list shows): ``done_mf:<the list>`` when ``snowball-tests.json``'s
   ``done_mf`` is not 1..n for the n MFs of the table (29b: ``not_all_micro_features_done``);
   ``test_undeclared:T<n>`` for a table test the manifest does not hold; ``test_stage:T<n>`` for one whose ``stage``
-  is not 1; ``module_missing:MF<k>`` when ``referee/<module>`` is not among the files a commit would hold.
+  is not 1; ``module_missing:MF<k>`` when ``referee/<module>`` is not among the files a commit would hold. A
+  number is the integer: JSON's ``true`` and ``1.0`` are neither an MF nor Stage 1. The manifest's ids and
+  commands are read by ``run_like_referee.manifest`` (one reader of what runs); an id it holds twice keeps both
+  entries: one of them outside Stage 1 is ``test_stage``, and ``module_less`` runs each.
 - **module_less** (``#modulsuz``; asama-0/14:17-19): for every MF and every test of its row, the test's command
   runs as ``run_like_referee.run_one`` runs it on the commit's files without ``referee/<module>``, on a warm
   python (no time is read from these runs). ``module_less_green:MF<k>:T<n>`` when the command exits 0;
@@ -52,7 +57,7 @@ Rules, each bound by ``tests/test_exit_ready.py``:
   *candidates*: ``candidate_unjudged:targets[i].parts[j]`` for every part of ``targets/parts.json`` that is found
   in files of ``referee/`` and has no judgement for exactly those files. A part is searched as a name is
   (``generality.fold``, a substring of the path after ``referee/`` or of the text; a file that is not text is
-  ``check``'s reason and is not searched). The row's ``candidates`` holds each found part's files, under its
+  ``check``'s reason and only its path is searched). The row's ``candidates`` holds each found part's files, under its
   label (the index, not the part).
 - **targets/parts.json** (``load_parts``): ``{"targets": [{"repo", "commit", "parts": [{"part", "from"}],
   "unread": []}], "judged": [{"part", "files": [], "why"}]}``, exactly these keys; strings non-empty, a part at
@@ -69,7 +74,8 @@ Rules, each bound by ``tests/test_exit_ready.py``:
   are left out; a part found twice is listed once, words first, each kind in sorted order.
 
 Not seen, stated: everything in ``not_read`` (the rival, the seed's own spec, workflow, tree and ledger checks, the
-honesty key, the canary of tohum/29b:73, which the page's table does not list); for ``declared``, that the tests
+honesty key, the canary); a condition of an exit that neither the page's table nor ``BESIDE`` holds (``BESIDE``
+is kept by hand from the pages read; no test finds one it lacks); for ``declared``, that the tests
 are green and the vector groups pass (``tests/prepush.py`` says the first of this machine; the vectors' expected
 values are not in a session); for ``module_less``, what ``run_like_referee`` lists as out of scope, and why a
 command is red (a red for another cause than the missing module is red there as here); for ``request``, whether
@@ -134,6 +140,10 @@ ROWS = (
     (("#tekrar",), None, "reported by the referee, gates nothing"),
     (("#yalniz",), "request", "the same reader as #lock: one request, read once"),
 )
+# Conditions of an exit that the page's table has no row for, in the same form: printed in not_read as the rows are
+BESIDE = (
+    (("canary",), None, "tohum/29b:73: the referee's own run of runner.contained outside the container, at the exit"),
+)
 
 
 class Unreadable(Exception):
@@ -192,23 +202,36 @@ def table(root: str, batch: str) -> list[dict]:
 
 
 def manifest(root: str) -> dict:
-    """``snowball-tests.json``: ``{"done_mf": [...], "tests": {id: {id, cmd, stage}}}``."""
+    """``snowball-tests.json``: ``{"done_mf": [...], "tests": {id: [{id, cmd, stage}, ...]}}``. The ids and the
+    commands are ``run_like_referee.manifest``'s, in its order (one reader of what runs); beside them this reads
+    what that reader leaves out, each entry's ``stage`` and ``done_mf``."""
     try:
+        entries = R.manifest(root)
         doc = json.loads(_read(root, "snowball-tests.json", "manifest_unreadable"))
-        tests = {t["id"]: {"id": t["id"], "cmd": t["cmd"], "stage": t["stage"]} for t in doc["tests"]}
-        return {"done_mf": doc["done_mf"], "tests": tests}
-    except (ValueError, KeyError, TypeError):
+        stages = [t["stage"] for t in doc["tests"]]
+        done = doc["done_mf"]
+    except (R.Unreadable, ValueError, KeyError, TypeError):
         raise Unreadable("manifest_unreadable") from None
+    tests: dict[str, list[dict]] = {}
+    for entry, stage in zip(entries, stages, strict=True):
+        tests.setdefault(entry["id"], []).append(dict(entry, stage=stage))
+    return {"done_mf": done, "tests": tests}
+
+
+def _is(value: object, number: int) -> bool:
+    """The integer itself: JSON's ``true`` and ``1.0`` equal 1 in python and are not it."""
+    return type(value) is int and value == number
 
 
 def declared(rows: list[dict], man: dict, names: list[str]) -> list[str]:
     reasons = []
-    if man["done_mf"] != [r["mf"] for r in rows]:
+    done = man["done_mf"]
+    if not isinstance(done, list) or len(done) != len(rows) or not all(_is(d, r["mf"]) for d, r in zip(done, rows)):
         reasons.append("done_mf:%s" % json.dumps(man["done_mf"]))
     for test in sorted({t for r in rows for t in r["tests"]}, key=lambda t: int(t[1:])):
         if test not in man["tests"]:
             reasons.append("test_undeclared:%s" % test)
-        elif man["tests"][test]["stage"] != STAGE:
+        elif not all(_is(entry["stage"], STAGE) for entry in man["tests"][test]):
             reasons.append("test_stage:%s" % test)
     held = set(names)
     reasons.extend("module_missing:MF%d" % r["mf"] for r in rows if G.REFEREE + "/" + r["module"] not in held)
@@ -223,7 +246,7 @@ def module_less(root: str, rows: list[dict], man: dict, names: list[str], jobs: 
         if gone not in names:
             continue
         left = [n for n in names if n != gone]
-        jobs_.extend((r["mf"], man["tests"][t], left) for t in r["tests"] if t in man["tests"])
+        jobs_.extend((r["mf"], entry, left) for t in r["tests"] for entry in man["tests"].get(t, ()))
     work = tempfile.mkdtemp(prefix="exit-ready-")
     try:
         path, _ = R.pythons(work, cold=False)
@@ -233,10 +256,10 @@ def module_less(root: str, rows: list[dict], man: dict, names: list[str], jobs: 
         R.remove(work)
     reasons = []
     for (mf, test, _), result in zip(jobs_, results):
-        if result["timed_out"]:
-            reasons.append("module_less_timed_out:MF%d:%s" % (mf, test["id"]))
-        elif result["exit"] == 0:
-            reasons.append("module_less_green:MF%d:%s" % (mf, test["id"]))
+        reason = ("module_less_timed_out:MF%d:%s" if result["timed_out"] else "module_less_green:MF%d:%s"
+                  if result["exit"] == 0 else None)
+        if reason and reason % (mf, test["id"]) not in reasons:
+            reasons.append(reason % (mf, test["id"]))
     return reasons
 
 
@@ -412,11 +435,11 @@ def check(root: str, batch: str, result: str = RESULT, git: str = "git", jobs: i
     }
     ran = {name: readers[name]() for name in READERS if name not in skip}
     out, not_read = [], []
-    for ids, by, not_seen in ROWS:
+    for ids, by, not_seen in ROWS + BESIDE:
         if by is None:
             not_read.append({"ids": list(ids), "why": not_seen})
             continue
-        row = {"ids": list(ids), "by": by, "ok": None, "reasons": ["skipped"]}
+        row = {"ids": list(ids), "by": by, "ok": None, "reasons": ["skipped"], "not_seen": not_seen}
         if by in ran:
             reasons, found = ran[by]
             row.update(ok=not reasons, reasons=reasons)
