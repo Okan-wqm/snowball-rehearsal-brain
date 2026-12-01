@@ -1,5 +1,6 @@
+import { ZERO } from "./zero.js";
 export function mean(list) {
-  let sum = 0;
+  let sum = ZERO;
   for (const n of list) {
     sum += n;
   }

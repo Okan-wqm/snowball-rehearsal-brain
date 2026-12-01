@@ -992,6 +992,33 @@
     "test_cases.Census",
     "test_cases.Planted"
    ]
+  },
+  {
+   "id": "diff_of_two_lines_counts_one",
+   "file": "cases/build.py",
+   "old": "count=\"\" if len(lines) == 1 else \",%d\" % len(lines), old=old,",
+   "new": "count=\"\", old=old,",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "import_assign_takes_any_first_name",
+   "file": "cases/build.py",
+   "old": "(?=[ \\t]*[,}]|[ \\t]+from[ \\t])",
+   "new": "",
+   "tests": [
+    "test_cases.Planted"
+   ]
+  },
+  {
+   "id": "dupe_args_without_the_clash",
+   "file": "cases/build.py",
+   "old": "void function (a, a) { return a; };",
+   "new": "void function (a, b) { return a; };",
+   "tests": [
+    "test_cases.Planted"
+   ]
   }
  ]
 }

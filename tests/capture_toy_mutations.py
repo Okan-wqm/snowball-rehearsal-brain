@@ -11,7 +11,8 @@ referee's own ``gate.diffguard.apply``, runs the same command and puts the file 
 the gate's run record by ``runner.lint_record.record``, the reader ``koş`` uses.
 
 The fixture is ``{eslint, node, lint_cmd, base: record, mutations: {mid: {operator, path, line, diff_sha256,
-violations}}}``. The tool runs once a tree here (``koş`` runs it three times and compares; whether ESLint is
+violations}}}``; a mutation whose output the reader refuses (``RecordError``: a parse error is ``fatal:<path>``)
+has ``refused``, the reader's reasons, in the place of ``violations`` (no place of the toy is so). The tool runs once a tree here (``koş`` runs it three times and compares; whether ESLint is
 deterministic on the toy is test 3's fixture, not this one's).
 
 This is how the fixture was made, not what the referee runs: in the loop the lint runs in ``koş``.
@@ -87,9 +88,12 @@ def capture(tree: str, unit: dict, node_modules: str, rules: frozenset) -> dict:
             target = os.path.join(work, mutation["path"])
             with open(target, "wb") as fh:
                 fh.write(diffguard.apply(diffguard.parse(mutation["diff"])[0], files[mutation["path"]]))
+            try:
+                said = {"violations": lint()["violations"]}
+            except lint_record.RecordError as error:        # no record: koş does not verify such a run
+                said = {"refused": error.reasons}
             mutations[mid] = {"operator": mutation["operator"], "path": mutation["path"], "line": mutation["line"],
-                              "diff_sha256": hashlib.sha256(mutation["diff"].encode("utf-8")).hexdigest(),
-                              "violations": lint()["violations"]}
+                              "diff_sha256": hashlib.sha256(mutation["diff"].encode("utf-8")).hexdigest(), **said}
             with open(target, "wb") as fh:
                 fh.write(files[mutation["path"]])
         assert lint() == base, "the base tree was not put back"

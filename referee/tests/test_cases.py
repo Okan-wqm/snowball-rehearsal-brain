@@ -24,8 +24,9 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
   not run: the catalog has no operator of a part of the 186 rules, open against tohum/29za:13);
 - the planted statements (``Planted``): rewrites by hand, each row on each declaration word, and over the rules
   fixture the proposal is the one ESLint was captured on (``tests/fixtures/rule-mutations.json``,
-  ``tests/capture_rule_mutations.py``): every operator of a rule of the copy's set has places ``judge`` finds
-  valid by those runs;
+  ``tests/capture_rule_mutations.py``): every place of the fixture is judged as the table of rules says, and
+  every operator of a rule of the copy's set has a place ``judge`` finds valid by those runs; a statement of
+  two lines through ``build``;
 - the judgement (``Judgement``): each reason; a violation a hunk shifted is not new;
 - the case (``Built``): the fields, the group read on the tree; ``koş``'s refusal, a missing entry, a run file
   that is not the index's;
@@ -314,7 +315,8 @@ class Proposal(unittest.TestCase):
     def test_only_the_operators_of_the_rules_given(self):
         everything = CB.propose(FILES, ["pkg"], SEED, limit=1000, rules=CB.rules())
         self.assertEqual({m: e for m, e in everything.items() if e["operator"] in RULES}, ALL)
-        # FILES has a ``var``, a ``const`` and a ``let`` line of one name: every planted statement has a place
+        # FILES has a ``var``, a ``const`` and a ``let`` line of one name: every planted statement has a place;
+        # it has no import line, so no-import-assign has none
         self.assertEqual({e["operator"] for e in everything.values()} - set(OPERATORS), {row[0] for row in CB.PLANTED})
         row = {"case_id": "k0-elsewhere", "tool": "eslint", "rule_id": "no-debugger"}
         for rules in ([], [("eslint", "no-var")], [("eslint", "no-debugger")], [("tslint", "no-var")],
@@ -347,9 +349,10 @@ def rewritten(operator: str, line: str) -> "str | None":
     if not got:
         return None
     (m,) = got
-    head, old, new, end = m["diff"].split("\n")[3:]
-    assert (head, old, end) == ("@@ -1 +1 @@", "-" + line, ""), m["diff"]
-    return new[1:]
+    head, old, *new, end = m["diff"].split("\n")[3:]
+    count = "" if len(new) == 1 else ",%d" % len(new)
+    assert (head, old, end) == ("@@ -1 +1%s @@" % count, "-" + line, "") and all(n[:1] == "+" for n in new), m["diff"]
+    return "\n".join(n[1:] for n in new)
 
 
 def produce(*argv: str) -> tuple[int, str]:
@@ -465,7 +468,8 @@ class Census(unittest.TestCase):
     def test_the_toys_census_is_the_pages_seven_rules_and_each_is_producible(self):
         self.assertEqual(CC.rules("toy"), {("eslint", rule) for rule in CENSUS})
         self.assertLessEqual(CC.rules("toy"), set(CB.rules()))
-        self.assertEqual(set(CB.rules()) - CC.rules("toy"), {("eslint", row[0]) for row in CB.PLANTED})
+        self.assertEqual(set(CB.rules()) - CC.rules("toy"),
+                         {("eslint", row[0]) for row in CB.PLANTED} | {("eslint", "no-import-assign")})
         for kind in ("real", "", "Copy", "copy ", None, 1, ["toy"], ("copy",)):
             self.assertIsNone(CC.rules(kind), kind)
         self.assertEqual(sorted(CC.RULES), ["copy", "toy"])
@@ -576,6 +580,18 @@ class Planted(unittest.TestCase):
                 ("no-irregular-whitespace", "const r = 1;", "const r = 1; void r;"),
                 ("no-misleading-character-class", "const r = 1;", "const r = 1; void /[\U0001f44d]/.test(r);"),
                 ("valid-typeof", "let v = 1;", 'let v = 1; void (typeof v === "strnig");'),
+                ("no-alert", "let v = 1;", "let v = 1; globalThis.alert(v);"),
+                ("no-delete-var", "let v = 1;", "let v = 1; delete v;"),
+                ("no-nonoctal-decimal-escape", "let v = 1;", 'let v = 1; void "\\8";'),
+                ("no-with", "  const v = {};", "  const v = {}; with (Object(v)) void 0;"),
+                # the one statement of two lines: the declaration line is replaced by two
+                ("no-unexpected-multiline", "  let v = 1;  ", "  let v = 1; void v\n(0);"),
+                ("no-import-assign", "import X from \"m\";", "import X from \"m\"; X = 0;"),
+                ("no-import-assign", "  import X, { y } from 'm';  ", "  import X, { y } from 'm'; X = 0;"),
+                ("no-import-assign", "import { a } from \"m\";", "import { a } from \"m\"; a = 0;"),
+                ("no-import-assign", "import {$a, b} from \"m\";", "import {$a, b} from \"m\"; $a = 0;"),
+                ("no-import-assign", "import type from \"m\";", "import type from \"m\"; type = 0;"),
+                ("no-import-assign", 'import X from "m" with { type: "json" };', 'import X from "m" with { type: "json" }; X = 0;'),
         ):
             with self.subTest(operator=operator, line=line):
                 self.assertEqual(rewritten(operator, line), new)
@@ -588,6 +604,14 @@ class Planted(unittest.TestCase):
                 ("no-debugger", "const a = 1; // b"), ("no-debugger", "export const a = 1;"),
                 ("no-const-assign", "let a = 1;"), ("no-const-assign", "var a = 1;"),
                 ("no-self-assign", "const a = 1;"), ("no-cond-assign", "const a = 1;"),
+                # no-import-assign: a namespace, a renamed first name, types, an effect, an import cut by the
+                # line's end, text after the ``;``, no ``;``, and lines that are no import declaration
+                ("no-import-assign", 'import * as n from "m";'), ("no-import-assign", 'import { a as b } from "m";'),
+                ("no-import-assign", 'import type X from "m";'), ("no-import-assign", 'import { type X } from "m";'),
+                ("no-import-assign", 'import "m";'), ("no-import-assign", "import {"),
+                ("no-import-assign", 'import X from "m"; // c'), ("no-import-assign", 'import X from "m"'),
+                ("no-import-assign", 'import x = require("m");'), ("no-import-assign", 'import("m");'),
+                ("no-import-assign", 'const a = import("m");'), ("no-import-assign", 'imports.X = 1;'),
         ):
             with self.subTest(operator=operator, line=line):
                 self.assertIsNone(rewritten(operator, line))
@@ -614,26 +638,91 @@ class Planted(unittest.TestCase):
                           for mid, m in self.fixture["mutations"].items()})
         self.assertEqual((self.fixture["lint_cmd"], self.fixture["base"]),
                          (self.capture.UNIT["lint_cmd"], {"tool": "eslint", "violations": []}))
-        # the config is outside the unit's inputs and enables the copy's core rules, each as "error" alone
+        # the config is outside the unit's inputs and enables the copy's core rules, each as "error" alone, by
+        # one object that both of its blocks take (modules and scripts); one script turns one rule off for itself
         config = self.files["eslint.config.mjs"].decode()
         self.assertEqual(sorted(re.findall(r'^ +"([^"\n]+)": "error",$', config, re.M)), sorted(self.core))
-        self.assertEqual((config.count('"error"'), config.count("rules:")), (len(self.core), 1))
+        self.assertEqual((config.count('"error"'), config.count("const rules = {"), config.count("    rules,\n"),
+                          config.count("rules"), config.count("sourceType")), (len(self.core), 1, 2, 3, 2))
+        self.assertEqual(re.findall(r'files: (.*),\n +languageOptions: \{ ecmaVersion: 2024, sourceType: ("\w+"), '
+                                    r'globals: \{ console: "readonly" \} \},\n', config),
+                         [('["**/*.js"]', '"module"'), ('["**/*.cjs"]', '"commonjs"')])
+        self.assertEqual({path: data.count(b"eslint") for path, data in self.files.items() if path.startswith("pkg/")},
+                         {"pkg/package.json": 0, "pkg/src/stats.js": 0, "pkg/src/zero.js": 0, "pkg/src/total.cjs": 0,
+                          "pkg/src/count.cjs": 1})
+        self.assertEqual(self.files["pkg/src/count.cjs"].split(b"\n")[0], b'/* eslint no-redeclare: "off" */')
 
-    def test_every_operator_of_a_core_rule_has_places_the_tool_judges_valid(self):
-        base, valid = R.run_file([self.fixture["base"]] * 3), {}
-        for mid, m in self.proposal.items():
-            mut = R.run_file([{"tool": "eslint", "violations": self.fixture["mutations"][mid]["violations"]}] * 3)
-            reasons, where = CB.judge(m, base, mut)
-            self.assertEqual((reasons, where), ([], {"line": m["line"], "hunk": {"start": m["line"], "end": m["line"]}}), mid)
-            self.assertEqual(CB.judge(m, base, base), (["violation_none"], None), mid)
-            valid.setdefault(m["operator"], []).append(m["line"])
-        # stats.js: a ``let`` line (2) and a ``const`` line (6)
-        lines = {"no-const-assign": [6], "prefer-const": [6], "no-self-assign": [2], "no-cond-assign": [2]}
-        self.assertEqual({op: sorted(found) for op, found in valid.items()},
-                         {op: lines.get(op, [2, 6]) for op in sorted({row[0] for row in CB.PLANTED} | {"no-var", "prefer-const"})})
-        # every operator of a rule of the copy's set is among them: none is left unjudged by the capture
+    # The declaration lines of the fixture, by word, and its one import line.
+    LET = (("pkg/src/stats.js", 3), ("pkg/src/total.cjs", 2), ("pkg/src/count.cjs", 3))
+    CONST = (("pkg/src/stats.js", 7),)
+    IMPORT = (("pkg/src/stats.js", 1),)
+    # The statements that are a syntax error in strict code (the module docstring's "script statements").
+    SCRIPT_ONLY = ("no-delete-var", "no-dupe-args", "no-nonoctal-decimal-escape", "no-octal", "no-with")
+
+    def said(self, mid: str) -> tuple:
+        """What the capture and the judgement say of one place: ``("refused", the reader's reasons)`` for an
+        output the reader gave no record of, else ``judge``'s answer."""
+        m, captured = self.proposal[mid], self.fixture["mutations"][mid]
+        if "refused" in captured:
+            self.assertNotIn("violations", captured)
+            return ("refused", captured["refused"])
+        base = R.run_file([self.fixture["base"]] * 3)
+        self.assertEqual(CB.judge(m, base, base), (["violation_none"], None), mid)
+        return CB.judge(m, base, R.run_file([{"tool": "eslint", "violations": captured["violations"]}] * 3))
+
+    def expected(self, operator: str, path: str, line: int) -> tuple:
+        """The whole table, as rules: what the tool's run of each place of the fixture comes to."""
+        if operator in self.SCRIPT_ONLY and path.endswith(".js"):
+            return ("refused", ["fatal:" + path])               # a module: a parse error, no record
+        if operator == "no-dupe-args" and path == "pkg/src/total.cjs":
+            return (["violations_many:2"], None)                # no-redeclare is on there and reports the name too
+        if operator == "no-redeclare" and path == "pkg/src/count.cjs":
+            return (["violation_none"], None)                   # the file turns the rule off
+        if operator == "no-unexpected-multiline":               # two lines; the tool reports the second
+            return ([], {"line": line + 1, "hunk": {"start": line, "end": line + 1}})
+        return ([], {"line": line, "hunk": {"start": line, "end": line}})
+
+    def test_every_place_of_the_fixture_is_judged_as_the_table_says(self):
+        words = {"no-const-assign": self.CONST, "prefer-const": self.CONST, "no-self-assign": self.LET,
+                 "no-cond-assign": self.LET, "no-import-assign": self.IMPORT}
+        operators = sorted({row[0] for row in CB.PLANTED} | {"no-var", "prefer-const", "no-import-assign"})
+        want = {(op, path, line): self.expected(op, path, line)
+                for op in operators for path, line in words.get(op, self.LET + self.CONST)}
+        got = {(m["operator"], m["path"], m["line"]): self.said(mid) for mid, m in self.proposal.items()}
+        self.assertEqual(got, want)
+        # every operator of a rule of the copy's set is among them, and each has a place the tool judges valid
+        valid = {op for (op, _, _), (reasons, _) in got.items() if reasons == []}
         self.assertEqual({("eslint", op) for op in valid}, CC.rules("copy") & set(CB.rules()))
-        self.assertLessEqual(set(valid), self.core)
+        self.assertEqual(valid, set(operators))
+        self.assertLessEqual(valid, self.core)
+        # a script statement is valid in scripts alone, and no-dupe-args only in the one without no-redeclare
+        for op in self.SCRIPT_ONLY:
+            ok = sorted(path for (o, path, _), (reasons, _) in got.items() if o == op and reasons == [])
+            self.assertEqual(ok, ["pkg/src/count.cjs"] if op == "no-dupe-args" else ["pkg/src/count.cjs", "pkg/src/total.cjs"])
+
+    def test_a_statement_of_two_lines_makes_a_case_of_both_lines_with_the_oracle_on_the_second(self):
+        source = b"let v = 1;\nexport { v };\n"
+        ((mid, m),) = CB.propose({"a.js": source}, ["."], SEED, rules={("eslint", "no-unexpected-multiline")}).items()
+        self.assertEqual(m["diff"], "diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1 +1,2 @@\n"
+                                    "-let v = 1;\n+let v = 1; void v\n+(0);\n")
+        self.assertEqual((m["line"], m["path"], m["operator"]), (1, "a.js", "no-unexpected-multiline"))
+
+        def built(*violations):
+            files = {"base.jsonl": run(), CB.run_path(mid): run(*violations)}
+            index = {"base_run_sha256": sha(files["base.jsonl"]),
+                     "mutations": {mid: {"verdict": "verified", "reasons": [], "run_sha256": sha(files[CB.run_path(mid)])}}}
+            return CB.build(SEED, {mid: m}, index, files.get, {"a.js": source}.get, FW.fingerprint, ".")
+
+        got = built(v("no-unexpected-multiline", 2, "a.js"))
+        (case,) = got["cases"]
+        self.assertEqual(case["touched_paths"], [{"path": "a.js", "hunks": [{"start": 1, "end": 2}]}])
+        self.assertEqual(got["oracle"][case["case_id"]]["evidence_refs"], [{"path": "a.js", "line_start": 2, "line_end": 2}])
+        self.assertTrue(CB.hit(got["oracle"][case["case_id"]], case, None))
+        # the line after the two is outside the region, and a second violation on the first line is one too many
+        self.assertEqual(built(v("no-unexpected-multiline", 3, "a.js"))["refused"],
+                         {mid: ["violation_none", "violation_outside_region:1"]})
+        self.assertEqual(built(v("no-unexpected-multiline", 2, "a.js"), v("no-unexpected-multiline", 1, "a.js"))["refused"],
+                         {mid: ["violations_many:2"]})
 
     def test_produce_answers_true_for_each(self):
         for rule in ("no-debugger", "valid-typeof", "no-irregular-whitespace"):
@@ -872,7 +961,7 @@ class Hit(unittest.TestCase):
                 self.assertFalse(CB.hit(k3_finding(first), K3, 15))
 
     def test_the_rules_of_the_catalog(self):
-        rules = sorted(RULES + tuple(row[0] for row in CB.PLANTED))
+        rules = sorted(RULES + tuple(row[0] for row in CB.PLANTED) + ("no-import-assign",))
         self.assertEqual(CB.rules(), [("eslint", r) for r in rules])
         self.assertEqual(set(CB.rules()), {(op["tool"], op["rule_id"]) for op in CB.CATALOG})
         twice = CB.CATALOG + (dict(CB.CATALOG[0]), {"tool": "a", "rule_id": "z"})

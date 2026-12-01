@@ -1,9 +1,14 @@
 """Capture the tool's judgement of every place the mutation library finds in the rules fixture:
 ``tests/fixtures/rule-mutations.json`` (asama-1/13a, tohum/29za, tohum/29zc).
 
-The rules fixture (``tests/fixtures/rules-repo/``) is the Founder's own: one module (``pkg/``, the unit) and,
-above it and outside the unit's inputs, an ESLint config (``eslint.config.mjs``) that enables, at each rule's default options, the ESLint core rules of the copy's census set (``cases.census``; the
-config's list is held to that set by ``tests/test_cases.py``) and declares the global ``console``. It enables
+The rules fixture (``tests/fixtures/rules-repo/``) is the Founder's own: one package (``pkg/``, the unit) and,
+above it and outside the unit's inputs, an ESLint config (``eslint.config.mjs``) that enables, at each rule's
+default options, the ESLint core rules of the copy's census set (``cases.census``; the config's list is held
+to that set by ``tests/test_cases.py``) and declares the global ``console``, for ``.js`` files as modules and
+for ``.cjs`` files as CommonJS scripts. The package holds a module that imports a name from a second one
+(``src/stats.js``, ``src/zero.js``) and two scripts (``src/total.cjs``; ``src/count.cjs``, whose first line
+turns ``no-redeclare`` off for that file): a statement that is a syntax error in strict code can be reported
+in a script alone, and ``no-dupe-args``'s only without ``no-redeclare`` beside it. It enables
 no plugin's rule, so what a planted statement does under the copy's other rules (``@typescript-eslint`` and the
 rest) or under the copy's own options is not shown by it. The places are those of the operators of the copy's
 census rules (``cases.census.rules("copy")``). The capture is ``capture_toy_mutations.capture``, the

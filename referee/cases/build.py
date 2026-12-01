@@ -19,8 +19,9 @@ reads a clock or the network.
 **The catalog** (``CATALOG``; ``rules()`` gives its distinct ``(tool, rule_id)`` pairs, sorted: the rules this
 library has an operator for): each operator is ``{id, tool, rule_id, match, replace}``; it rewrites one line,
 the first place ``match`` (a regular expression, ``^`` the start of a line, blanks being spaces and tabs) is
-found in it, by ``replace``. One operator a rule, all of ``eslint``. Seven are written one by one; a "code
-line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
+found in it, by ``replace``; what it puts there is one line, or two when ``replace`` holds a newline (one
+operator's does, ``no-unexpected-multiline``'s). One operator a rule, all of ``eslint``. Eight are written one
+by one; a "code line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` or ``*``:
 
 - ``no-var``: a line that starts a ``const`` or ``let`` declaration starts a ``var`` one;
 - ``prefer-const``: a ``const <name> =`` line becomes ``let``;
@@ -36,7 +37,12 @@ line" below is one whose first non-blank text is not ``import``, ``//``, ``/*`` 
 - ``yoda``: the first ``name == literal`` (``===``, ``!==``, ``==``, ``!=``; the left side a name or a dotted
   chain of names that does not start with ``true``, ``false`` or ``null``; the literal a number, a one-line
   string with no backslash, ``true``, ``false`` or ``null``) on a line with no word ``typeof`` before it
-  becomes ``literal == name``.
+  becomes ``literal == name``;
+- ``no-import-assign``: a line that is one whole ``import`` declaration ending in ``;`` whose first binding is a
+  default import (``import name from``, ``import name,``) or the first name in braces written without ``as``
+  (``import { name,``, ``import { name }``) gets `` name = 0;`` after it, on the same line. An import of a
+  namespace (``* as``), of a renamed first name, of types (``import type``), for effect alone, over several
+  lines, or with anything after its ``;`` has no place.
 
 **The planted statements** (``PLANTED``, rows ``(rule_id, words, statement)``; ``_planted`` makes each
 row's operator, whose id is the rule's). One mechanism for a rule whose violation is a statement that can
@@ -44,8 +50,21 @@ stand after any declaration: the line is ``operator-assignment``'s (a declaratio
 row's ``words``, ``const``, ``let`` or ``var``, ending in ``;`` with no ``,`` and no other ``;`` after its
 ``=``) and it gets a blank and the row's statement after it, on the same line, ``<n>`` in the statement being
 the declared name. ``no-const-assign`` takes a ``const`` line only, ``no-self-assign`` and ``no-cond-assign``
-a ``let`` or ``var`` line only; every other row takes all three. The rows are ESLint core rules of the copy's
+a ``let`` or ``var`` line only; every other row takes all three. One statement holds a newline
+(``no-unexpected-multiline``'s: the rule reports the start of a second line), so its mutation replaces the
+declaration line by two lines and its violation is on the second. The rows are ESLint core rules of the copy's
 census set (``cases.census``); a new rule of this kind is one row and one capture.
+
+**The script statements** (five of the rows: ``no-delete-var``, ``no-dupe-args``,
+``no-nonoctal-decimal-escape``, ``no-octal``, ``no-with``). What each plants is a syntax error in strict code,
+so the rule can report it only in a file the tool parses as a script that is not strict; in a module the tool
+gives a parse error and no violation. Their operators take the same lines of the same files as every other
+row's: nothing here knows how the target's configuration parses a file, and the judgement refuses the
+mutation where it is a parse error (``koş`` does not verify a run whose lint output is fatal). So on a tree
+with no such file these five never make a case and their turns in a proposal are spent; no filter is built.
+``no-dupe-args``'s statement breaks ``no-redeclare`` too wherever that rule is on (ESLint reports a name
+declared twice as a parameter under both), so there it is refused as two violations and is valid only where
+``no-redeclare`` is off.
 
 An operator reads text, not syntax, and nothing here says a mutation keeps the program's meaning (13a asks for
 a violation, not for an equivalent program): a match inside a comment or a string plants nothing or breaks the
@@ -56,20 +75,28 @@ only thing that makes a mutation a case. What is shown of each operator, and no 
 - on the toy fixture every rule of the toy's census has a place the tool's own runs judge valid
   (``tests/fixtures/toy-mutations.json``, the capture of ESLint over every place of those seven rules'
   operators in the fixture; ``tests/test_cases.py``);
-- on the rules fixture (``tests/fixtures/rules-repo/``: one module of this brain's own under a config that
-  enables the ESLint core rules of the copy's census at their default options and the global ``console``)
-  every planted statement's operator, ``no-var``'s and ``prefer-const``'s has a place ESLint 10.13.0 judges
-  valid: one new violation, of the operator's rule, on the mutated line, with the other rules on
+- on the rules fixture (``tests/fixtures/rules-repo/``: this brain's own, a module that imports another and
+  two CommonJS scripts, under a config that enables the ESLint core rules of the copy's census at their
+  default options and the global ``console``; one of the scripts turns ``no-redeclare`` off for itself by a
+  comment) every planted statement's operator, ``no-var``'s, ``prefer-const``'s and ``no-import-assign``'s has
+  a place ESLint 10.13.0 judges valid: one new violation, of the operator's rule, in the mutation's region
+  (on the mutated line; for ``no-unexpected-multiline`` on the second of its two lines), with the other rules
+  on. For a script statement that place is in a script, and each of its places in the module is a parse
+  error; ``no-dupe-args``'s one valid place is in the script without ``no-redeclare``. ``tests/test_cases.py``
+  (``Planted``) holds the whole table: every place of the fixture, valid or with its reason
   (``tests/fixtures/rule-mutations.json``, ``tests/capture_rule_mutations.py``);
 - on any other tree, under another config, another version of the tool, a rule's options, a plugin's rules
   (the copy enables ``@typescript-eslint`` and others, which the rules fixture does not; the statements were
   written to stay clear of unused expressions, written with ``void``, and that is not shown by a run), in a
   TypeScript file, or where the declaration stands somewhere a statement cannot follow: nothing.
+  ``no-alert``'s statement calls ``globalThis.alert``: where the configuration does not know the global
+  ``globalThis`` (the fixture's does, by its ``ecmaVersion``) ``no-undef`` would report beside it; not run.
 
 **The census** (tohum/29za): ``producible(tool, rule_id)`` is whether the catalog holds an operator of that
 pair; the toy's seven census rules (``cases.census``) each have one. Of the copy's census rules (tohum/29zc)
-the catalog holds an operator of ``no-var``, of ``prefer-const`` and of each planted statement's rule, all
-ESLint core rules. For every other rule of the copy's set (the rest of its core rules and every rule of a
+the catalog holds an operator of ``no-var``, of ``prefer-const``, of ``no-import-assign`` and of each planted
+statement's rule, all ESLint core rules. For every other rule of the copy's set (two core rules that report
+only what their options name, ``no-restricted-imports`` and ``no-restricted-syntax``, and every rule of a
 plugin) the answer is false, which tohum/29za:13 calls a red reason and no smaller denominator; their
 operators are not written, no test holds that answer or their number as right, and the Founder ledger's open
 row keeps the count. ``producible`` says an operator exists, not that a case of the rule can be made on a given
@@ -98,7 +125,8 @@ is no string is no place's. One proposal still holds at most ``limit`` mutations
 remembers a place the judgement refused: with the same seed it is proposed again (the seed is the commit, so
 until ``brain/integration`` moves). Each is ``{operator, tool,
 rule_id, path, line, diff}`` under its mutation id ``<operator>-<16 hex of sha256(operator, path, line, the
-file's sha256)>``; ``diff`` is a git diff of one hunk that replaces that one line. Same inputs, same proposal.
+file's sha256)>``; ``diff`` is a git diff of one hunk that replaces that one line (by one line, or by the two
+of a ``replace`` with a newline). Same inputs, same proposal.
 
 **The judgement** (``judge(mutation, base_run, mut_run)``; the two run files are ``runner.kos``'s, three run
 records each). Every reason that holds is listed, in this order; with any of the first four nothing more is
@@ -189,7 +217,7 @@ the scorer's rule (``harness.score.match``), not this function's; the scorer is 
 ``build`` itself does not call it.
 
 Out of scope, stated: the dev set's file (``cases.store``: ``yaz`` adds this module's cases to
-``<state_root>/cases/dev.jsonl`` through ``loop.write_cycle``, tohum/26m); 13a's first source (history, ``human_fix``); a mutation of more than one line or of a
+``<state_root>/cases/dev.jsonl`` through ``loop.write_cycle``, tohum/26m); 13a's first source (history, ``human_fix``); a mutation that replaces more than one line or of a
 file that is not UTF-8; tools other than ESLint; the exit sample (``exit.sample``).
 
 **The command**, run from ``referee/`` (tohum/29za's ``census`` vectors)::
@@ -240,6 +268,9 @@ CATALOG = (
               r"(" + _NAME + r"(?:\." + _NAME + r")*)([ \t]*)(===|!==|==|!=)([ \t]*)"
               r"(-?\d+(?:\.\d+)?|\"[^\"\\\n]*\"|'[^'\\\n]*'|true|false|null)(?![\w$.])",
      "replace": r"\1\6\3\4\5\2"},
+    {"id": "no-import-assign", "tool": TOOL, "rule_id": "no-import-assign",
+     "match": r"^([ \t]*import[ \t]+(?:\{[ \t]*)?(" + _NAME + r")(?=[ \t]*[,}]|[ \t]+from[ \t])[^;\n]*;)[ \t]*$",
+     "replace": r"\1 \2 = 0;"},
 )
 # The planted statements: (rule_id, the declaration words whose line takes it, the statement; ``<n>`` is the
 # declared name). See the module docstring, "The planted statements".
@@ -247,6 +278,7 @@ PLANTED = (
     ("constructor-super", "const|let|var", "void class extends Object { constructor() { void <n>; } };"),
     ("for-direction", "const|let|var", "for (let i = 0; i < <n>; i--) void i;"),
     ("getter-return", "const|let|var", "void { get a() { void <n>; } };"),
+    ("no-alert", "const|let|var", "globalThis.alert(<n>);"),
     ("no-async-promise-executor", "const|let|var", "void new Promise(async () => <n>);"),
     ("no-case-declarations", "const|let|var", "switch (<n>) { case 0: class C {} void C; }"),
     ("no-class-assign", "const|let|var", "void class C { m() { C = <n>; } };"),
@@ -258,6 +290,8 @@ PLANTED = (
     ("no-constant-condition", "const|let|var", "void (true ? <n> : 0);"),
     ("no-control-regex", "const|let|var", "void /\\x00/.test(<n>);"),
     ("no-debugger", "const|let|var", "debugger;"),
+    ("no-delete-var", "const|let|var", "delete <n>;"),
+    ("no-dupe-args", "const|let|var", "void function (a, a) { return a; };"),
     ("no-dupe-class-members", "const|let|var", "void class { a() { return <n>; } a() { return <n>; } };"),
     ("no-dupe-else-if", "const|let|var", "if (<n>) void 0; else if (<n>) void 0;"),
     ("no-dupe-keys", "const|let|var", "void { <n>: 0, <n>: 0 };"),
@@ -276,8 +310,11 @@ PLANTED = (
     ("no-loss-of-precision", "const|let|var", "void 9007199254740993;"),
     ("no-misleading-character-class", "const|let|var", "void /[\U0001f44d]/.test(<n>);"),
     ("no-new-native-nonconstructor", "const|let|var", "void new Symbol();"),
+    ("no-nonoctal-decimal-escape", "const|let|var", 'void "\\8";'),
     ("no-obj-calls", "const|let|var", "void Math();"),
+    ("no-octal", "const|let|var", "void 01;"),
     ("no-prototype-builtins", "const|let|var", 'void Object(<n>).hasOwnProperty("a");'),
+    ("no-redeclare", "const|let|var", "void function () { function f() {} function f() {} return f; };"),
     ("no-regex-spaces", "const|let|var", "void /a  b/.test(<n>);"),
     ("no-self-assign", "let|var", "<n> = <n>;"),
     ("no-setter-return", "const|let|var", "void { set a(v) { return v; } };"),
@@ -285,6 +322,7 @@ PLANTED = (
     ("no-sparse-arrays", "const|let|var", "void [<n>, , <n>];"),
     ("no-this-before-super", "const|let|var", "void class extends Object { constructor() { this.a = <n>; super(); } };"),
     ("no-undef", "const|let|var", "void snowballUndefined;"),
+    ("no-unexpected-multiline", "const|let|var", "void <n>\n(0);"),
     ("no-unreachable", "const|let|var", "void (() => { return <n>; void 0; });"),
     ("no-unsafe-finally", "const|let|var", "void (() => { try { void <n>; } finally { return 0; } });"),
     ("no-unsafe-negation", "const|let|var", "void (!<n> in {});"),
@@ -292,6 +330,7 @@ PLANTED = (
     ("no-unused-labels", "const|let|var", "unused: void <n>;"),
     ("no-unused-private-class-members", "const|let|var", "void class { #a = <n>; };"),
     ("no-unused-vars", "const|let|var", "const <n>$unused = 0;"),
+    ("no-with", "const|let|var", "with (Object(<n>)) void 0;"),
     ("no-useless-backreference", "const|let|var", "void /\\1(a)/.test(<n>);"),
     ("no-useless-catch", "const|let|var", "try { void <n>; } catch (e) { throw e; }"),
     ("no-useless-escape", "const|let|var", 'void "\\q";'),
@@ -342,8 +381,11 @@ def run_path(mid: str) -> str:
 # ---------------------------------------------------------------- the proposal
 
 def _diff(path: str, line: int, old: str, new: str) -> str:
-    return "diff --git a/{p} b/{p}\n--- a/{p}\n+++ b/{p}\n@@ -{n} +{n} @@\n-{old}\n+{new}\n".format(
-        p=path, n=line, old=old, new=new)
+    """The diff that replaces line ``line`` of ``path``, ``old``, by the line or lines of ``new``."""
+    lines = new.split("\n")
+    return "diff --git a/{p} b/{p}\n--- a/{p}\n+++ b/{p}\n@@ -{n} +{n}{count} @@\n-{old}\n{new}".format(
+        p=path, n=line, count="" if len(lines) == 1 else ",%d" % len(lines), old=old,
+        new="".join("+%s\n" % one for one in lines))
 
 
 def _of(rules: frozenset[tuple[str, str]]) -> tuple[dict, ...]:
