@@ -111,11 +111,12 @@ from test_loop_kos import HEADS, TREE, RedAs, candidate, state_files  # noqa: E4
 from test_revert_drill import plant, reverted, row  # noqa: E402
 
 # What ``cases.build.propose`` proposes for this world's target tree (test_kos's ``pkg``: one ``const`` line in
-# each of two files), pinned; tests/test_cases.py reads the proposal itself. The target is a toy: the operators
-# are those of the toy's census rules. ``COPY_MUTATION_IDS`` is the same tree's proposal for a target of kind
-# ``copy``, whose census set holds the planted statements' rules (``cases.census``).
+# each of two files), pinned; tests/test_cases.py reads the proposal itself. The target's entry carries the toy's
+# seven census rules (``LK.census()``): the operators are those rules'. ``OTHER_MUTATION_IDS`` is the same tree's
+# proposal for an entry whose own census is ``OTHER_RULES`` (tohum/29zd: the set is the entry's, not its kind's).
 MUTATION_IDS = ["no-var-5006bf2ab10fe7b6", "prefer-const-332fb56a7732f46b"]
-COPY_MUTATION_IDS = ["no-obj-calls-b8e068a9b00b1b08", "no-shadow-restricted-names-acf6b34879cdd5e1"]
+OTHER_RULES = ("no-obj-calls", "no-shadow-restricted-names", "no-such-rule")
+OTHER_MUTATION_IDS = ["no-obj-calls-b8e068a9b00b1b08", "no-shadow-restricted-names-acf6b34879cdd5e1"]
 
 
 def cut_row(base: str, row_id: str = "l1") -> dict:
@@ -587,7 +588,7 @@ class CekJob(unittest.TestCase):
         for d in (self.temp, os.path.join(self.work, "setup"), self.bin):
             os.makedirs(d)
         self.summary = {"targets": [{"id": "t1", "kind": "toy", "repo": "o/target", "excluded_paths": [],
-                                     "unit_candidates": []}]}
+                                     "unit_candidates": [], "census": LK.census()}]}
         YW.AW.write_checkout(self.work)  # the operator files yaz hashes (tohum/01c); the policy among them is POLICY
         self.setUp_state()
 
@@ -1429,7 +1430,8 @@ class CekJob(unittest.TestCase):
 
     # -------------------------------------------------------------------------------- tohum/29s: every target
 
-    COPY = {"id": "t2", "kind": "copy", "repo": "o/copy", "excluded_paths": [], "unit_candidates": []}
+    COPY = {"id": "t2", "kind": "copy", "repo": "o/copy", "excluded_paths": [], "unit_candidates": [],
+            "census": LK.census(OTHER_RULES, vector="census_other")}
     URL = {"t1": "https://github.com/o/target", "t2": "https://github.com/o/copy"}
 
     def two(self, order=("t1", "t2")) -> dict:
@@ -1445,9 +1447,33 @@ class CekJob(unittest.TestCase):
         both = self.listing(S.store(self.TARGET)[1])
         return {self.URL[t]: over.get(t, both) for t in ("t1", "t2")}
 
+    def test_the_proposal_is_of_the_entrys_own_census(self):
+        """tohum/29zd (3), (5): the set is read from the served entry; its kind selects none; an entry without
+        one is served with nothing proposed; a set that is not the page's form refuses the pull."""
+        entry = self.summary["targets"][0]
+        bare = {k: v for k, v in entry.items() if k != "census"}
+        for kind in ("toy", "copy"):
+            for census, ids in ((entry["census"], MUTATION_IDS), (self.COPY["census"], OTHER_MUTATION_IDS)):
+                with self.subTest(kind=kind, vector=census["vector"]):
+                    self.clean()
+                    out, _, _ = self.run_cek(summary={"targets": [dict(bare, kind=kind, census=census)]})
+                    self.assertEqual((out["ok"], self.one(out)["assembled"]["mutations"]), (True, ids), out)
+            self.clean()
+            out, _, _ = self.run_cek(summary={"targets": [dict(bare, kind=kind)]})
+            self.assertEqual((out["ok"], self.one(out)["assembled"]["mutations"]), (True, []), out)
+            self.assertEqual(P.read(os.path.join(self.temp, "out", "pulled", "t1")).mutations, {})
+        for census in (None, {}, dict(entry["census"], rules=[]), dict(entry["census"], kind="toy"),
+                       LK.census(["no-var", "no-var"]), LK.census(["no-var"], {"no-var": ["pkg"]})):
+            with self.subTest(census=census):
+                self.clean()
+                out, _, _ = self.run_cek(summary={"targets": [dict(bare, census=census)]})
+                self.assertEqual((out["ok"], out["reason"], out["reasons"]),
+                                 (False, "pulled_refused", ["census_invalid"]), out)
+                self.assertFalse(os.path.exists(os.path.join(self.temp, "out", "pulled")))
+
     def test_every_target_is_served_in_the_summarys_order(self):
         cands = {"t1": ["good"], "t2": ["breaks"]}
-        ids = {"t1": MUTATION_IDS, "t2": COPY_MUTATION_IDS}        # t1 is a toy, t2 a copy: each kind's census rules
+        ids = {"t1": MUTATION_IDS, "t2": OTHER_MUTATION_IDS}        # each entry's own census rules
         for order in (("t1", "t2"), ("t2", "t1")):
             with self.subTest(order=order):
                 self.clean()

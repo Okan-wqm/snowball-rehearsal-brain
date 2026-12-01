@@ -18,14 +18,16 @@ on a line holding ``eval(``; it knows no other rule, as an ESLint whose configur
 - the census (``Census``, tohum/29za, 26q (10)): each operator's rewrite by hand and the lines it leaves; over the
   toy fixture the proposal is the one ESLint was captured on (``tests/fixtures/toy-mutations.json``,
   ``tests/capture_toy_mutations.py``) and ``judge`` reads those runs: every rule of the toy's census has a valid
-  mutation, the counts by hand; the ``produce`` command as the seed's ``census`` vectors run it; the toy's set
-  (``cases.census``) is the vectors' rules; the copy's table (tohum/29zc) by the page's numbers and, where the
-  seed's vector file is, its rules and their units as the ``census_copy`` cases give them (their commands are
-  not run: the catalog has no operator of a part of the 186 rules, open against tohum/29za:13);
+  mutation, the counts by hand; the ``produce`` command as the seed's ``census`` vectors run it; the seven
+  rules written here are the vectors' rules;
+- the reader of a target's set (``Reader``, tohum/29zd): ``cases.census.of`` of a ``targets[]`` entry, an entry
+  without the key, each refusal; where the seed's vector file is, a set written from its ``census_copy`` cases
+  is read whole, by the numbers of tohum/29zc (the cases' commands are not run: the catalog has no operator of
+  a part of the 186 rules, open against tohum/29za:13); this tree holds no target's set;
 - the planted statements (``Planted``): rewrites by hand, each row on each declaration word, and over the rules
   fixture the proposal is the one ESLint was captured on (``tests/fixtures/rule-mutations.json``,
   ``tests/capture_rule_mutations.py``): every place of the fixture is judged as the table of rules says, and
-  every operator of a rule of the copy's set has a place ``judge`` finds valid by those runs; a statement of
+  every operator of the capture's rules has a place ``judge`` finds valid by those runs; a statement of
   two lines through ``build``;
 - the judgement (``Judgement``): each reason; a violation a hunk shifted is not new;
 - the case (``Built``): the fields, the group read on the tree; ``koş``'s refusal, a missing entry, a run file
@@ -264,7 +266,7 @@ class Proposal(unittest.TestCase):
                 self.calls.append(self.pattern.pattern)
                 return self.pattern.finditer(text)
 
-        calls, catalog = [], CB._of(frozenset(CC.rules("copy")))
+        calls, catalog = [], CB._of(frozenset(CB.rules()))
         kept = CB._MATCH
         CB._MATCH = {op_id: Counted(pattern, calls) for op_id, pattern in kept.items()}
         try:
@@ -338,6 +340,7 @@ class Proposal(unittest.TestCase):
 
 # tohum/29za: the toy's census rules, as the page lists them; each has an operator written by itself.
 CENSUS = ("dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda")
+TOY = frozenset(("eslint", rule) for rule in CENSUS)
 BRAIN = os.path.dirname(REFEREE)
 VEC = "/vec/cases.json"
 
@@ -369,7 +372,8 @@ class Census(unittest.TestCase):
         cls.files = capture.toy_files()
         with open(capture.OUT, encoding="utf-8") as fh:
             cls.fixture = json.load(fh)
-        cls.proposal = CB.propose(cls.files, ["textkit"], SEED, limit=10 ** 9, rules=CC.rules("toy"))
+        cls.proposal = CB.propose(cls.files, ["textkit"], SEED, limit=10 ** 9, rules=TOY)
+        cls.capture = capture
 
     def test_each_operators_rewrite_by_hand(self):
         for operator, line, new in (
@@ -465,41 +469,11 @@ class Census(unittest.TestCase):
                 if (m["rule_id"], m["path"], m["line"]) != (o["rule_id"], o["path"], o["line"]):
                     self.assertNotEqual(CB.judge(m, base, run_of_other)[0], [])
 
-    def test_the_toys_census_is_the_pages_seven_rules_and_each_is_producible(self):
-        self.assertEqual(CC.rules("toy"), {("eslint", rule) for rule in CENSUS})
-        self.assertLessEqual(CC.rules("toy"), set(CB.rules()))
-        self.assertEqual(set(CB.rules()) - CC.rules("toy"),
+    def test_each_of_the_pages_seven_rules_is_producible_and_the_capture_is_of_them(self):
+        self.assertEqual((len(TOY), self.capture.RULES, LK.TOY_RULES), (7, TOY, CENSUS))
+        self.assertLessEqual(TOY, set(CB.rules()))
+        self.assertEqual(set(CB.rules()) - TOY,
                          {("eslint", row[0]) for row in CB.PLANTED} | {("eslint", "no-import-assign")})
-        for kind in ("real", "", "Copy", "copy ", None, 1, ["toy"], ("copy",)):
-            self.assertIsNone(CC.rules(kind), kind)
-        self.assertEqual(sorted(CC.RULES), ["copy", "toy"])
-
-    def test_the_copys_census_is_the_pages_table(self):
-        # tohum/29zc:16-19, the numbers by hand: the units' sets, their union, a rule's number of units, and the
-        # rules of the web modules only
-        units = {"platform/libs/outbox": 127, "libs/storage": 130, "web/modules/messaging-module": 182,
-                 "web/modules/hr-module": 103}
-        copy = CC.rules("copy")
-        self.assertEqual((len(copy), {tool for tool, _ in copy}), (186, {"eslint"}))
-        self.assertEqual(copy, set(CC.ENABLED_IN))
-        self.assertEqual(sum(len(group) for _, group in CC.COPY), 186)      # a rule is in one group
-        self.assertEqual(len({frozenset(names) for names, _ in CC.COPY}), len(CC.COPY))
-        for names, group in CC.COPY:
-            self.assertEqual((len(set(names)), type(group)), (len(names), tuple), names)
-            for rule in group:
-                self.assertEqual(CC.ENABLED_IN["eslint", rule], frozenset(names), rule)
-        self.assertEqual({unit: sum(unit in names for names in CC.ENABLED_IN.values()) for unit in units}, units)
-        self.assertEqual(set().union(*CC.ENABLED_IN.values()), set(units))
-        by_count = [sum(len(names) == n for names in CC.ENABLED_IN.values()) for n in (4, 3, 2, 1)]
-        self.assertEqual(by_count, [101, 25, 3, 57])
-        web = {"web/modules/messaging-module", "web/modules/hr-module"}
-        self.assertEqual(sum(names <= web for names in CC.ENABLED_IN.values()), 56)
-        self.assertEqual(sum(names == {"web/modules/messaging-module"} for names in CC.ENABLED_IN.values()), 54)
-        # the copy's set is not the toy's (tohum/29za): it holds two rules of it
-        self.assertEqual(copy & CC.rules("toy"), {("eslint", "no-var"), ("eslint", "prefer-const")})
-        self.assertIs(CC.units("copy"), CC.ENABLED_IN)
-        for kind in ("toy", "real", "", "Copy", None, 1, ["copy"], ("copy",)):
-            self.assertIsNone(CC.units(kind), kind)
 
     def test_produce_as_the_census_vectors_run_it(self):
         for rule in CENSUS:
@@ -527,24 +501,108 @@ class Census(unittest.TestCase):
             asked.add(tuple(words[4:]))
             self.assertEqual(produce(*words[3:]), (0, '{"producible": true}\n'), case["id"])
             self.assertEqual(produce(*case["changed"]["cmd"].split()[3:]), (0, '{"producible": false}\n'), case["id"])
-        self.assertEqual(asked, CC.rules("toy"))
+        self.assertEqual(asked, TOY)
+
+
+class Reader(unittest.TestCase):
+    """``cases.census.of``: the set of one ``targets[]`` entry (tohum/29zd (1), (3), (5))."""
+
+    ENTRY = dict(LK.TARGET, unit_candidates=["lib/a", "web/b"])
+
+    def test_an_entrys_set_is_read_as_written(self):
+        got = CC.of(dict(self.ENTRY, census=LK.census()))
+        self.assertEqual((got.tool, got.vector, got.rules, got.units), ("eslint", "census", TOY, None))
+        self.assertIs(type(got.rules), frozenset)
+        # the tool and the rule ids are the entry's own words, whatever the kind; a rule's units are a set
+        entry = {"id": "t9", "kind": "copy", "unit_candidates": ["lib/a", "web/b", "c"],
+                 "census": {"tool": "tsc", "vector": "v", "rules": [{"rule_id": "x/one", "units": ["web/b", "lib/a", "web/b"]},
+                                                                    {"rule_id": "two", "units": ["lib/a"]}]}}
+        for kind in ("copy", "toy", "other", None):
+            got = CC.of(dict(entry, kind=kind))
+            self.assertEqual((got.tool, got.vector, got.rules), ("tsc", "v", {("tsc", "x/one"), ("tsc", "two")}))
+            self.assertEqual(got.units, {("tsc", "x/one"): {"lib/a", "web/b"}, ("tsc", "two"): {"lib/a"}})
+        self.assertEqual(CC.of({"census": LK.census(["only"])}).rules, {("eslint", "only")})
+        self.assertEqual(CC.of({"census": dict(LK.census(["only"]), tool="tsc")}).rules, {("tsc", "only")})
+
+    def test_an_entry_without_the_key_has_no_set_whatever_its_kind(self):
+        for kind in ("toy", "copy"):
+            self.assertIsNone(CC.of(dict(self.ENTRY, kind=kind)))
+        self.assertIsNone(CC.of({}))
+
+    def test_a_set_that_is_not_the_pages_form_is_invalid(self):
+        good, units = LK.census(["a", "b"]), {"a": ["lib/a"], "b": ["lib/a", "web/b"]}
+        with_units = LK.census(["a", "b"], units)
+        self.assertEqual((len(CC.of(dict(self.ENTRY, census=good)).rules), len(CC.of(dict(self.ENTRY, census=with_units)).units)),
+                         (2, 2))
+        rule = {"rule_id": "a"}
+        bad = [None, [], "eslint", 7, {}, [good],
+               {k: v for k, v in good.items() if k != "tool"}, {k: v for k, v in good.items() if k != "vector"},
+               {k: v for k, v in good.items() if k != "rules"}, dict(good, units=["lib/a"]), dict(good, kind="toy"),
+               dict(good, tool=""), dict(good, tool=["eslint"]), dict(good, tool=None), dict(good, tool=["eslint", "tsc"]),
+               dict(good, vector=""), dict(good, vector=None), dict(good, vector=3),
+               dict(good, rules=[]), dict(good, rules={}), dict(good, rules={"rule_id": "a"}), dict(good, rules=None),
+               dict(good, rules="a"), dict(good, rules=["a"]), dict(good, rules=[["eslint", "a"]]), dict(good, rules=[{}]),
+               dict(good, rules=[rule, None]),
+               dict(good, rules=[{"rule_id": ""}]), dict(good, rules=[{"rule_id": 1}]), dict(good, rules=[{"rule_id": None}]),
+               dict(good, rules=[dict(rule, tool="eslint")]), dict(good, rules=[rule, {"rule_id": "b", "options": []}]),
+               dict(good, rules=[{"id": "a"}]),
+               dict(good, rules=[rule, rule]), dict(good, rules=[rule, {"rule_id": "b"}, rule]),
+               # units in some rules only, whichever comes first
+               dict(good, rules=[dict(rule, units=["lib/a"]), {"rule_id": "b"}]),
+               dict(good, rules=[rule, {"rule_id": "b", "units": ["lib/a"]}]),
+               # units that are no non-empty list of the entry's unit candidates
+               LK.census(["a", "b"], dict(units, b=[])), LK.census(["a", "b"], dict(units, b="lib/a")),
+               LK.census(["a", "b"], dict(units, b=None)), LK.census(["a", "b"], dict(units, b={"lib/a": 1})),
+               LK.census(["a", "b"], dict(units, b=["lib/a", "lib"])), LK.census(["a", "b"], dict(units, b=["lib/a/"])),
+               LK.census(["a", "b"], dict(units, b=["lib/a", 1])), LK.census(["a", "b"], dict(units, a=[["lib/a"]])),
+               LK.census(["a", "b"], dict(units, b=["other"]))]
+        for census in bad:
+            with self.subTest(census=census), self.assertRaises(CC.Invalid) as caught:
+                CC.of(dict(self.ENTRY, census=census))
+            self.assertEqual(caught.exception.reasons, ["census_invalid"])
+        # the units are the entry's own candidates: the same set under an entry that does not name them
+        for candidates in ([], ["lib/a"], "lib/a web/b", None, {"lib/a": 1, "web/b": 1}, [["lib/a", "web/b"]]):
+            with self.subTest(candidates=candidates), self.assertRaises(CC.Invalid):
+                CC.of(dict(self.ENTRY, unit_candidates=candidates, census=with_units))
+        entry = dict(self.ENTRY, census=with_units)
+        del entry["unit_candidates"]
+        with self.assertRaises(CC.Invalid):
+            CC.of(entry)
+        # a set without units asks nothing of the candidates
+        self.assertEqual(len(CC.of({"census": good}).rules), 2)
+
+    def test_this_tree_keeps_no_set(self):
+        # tohum/29zd (3): no table by kind, the toy's neither; what the module holds is its reader
+        self.assertEqual(sorted(name for name in vars(CC) if not name.startswith("_")),
+                         ["Census", "Invalid", "KEYS", "annotations", "dataclass", "of"])
+        self.assertEqual(CC.KEYS, {"tool", "vector", "rules"})
 
     @unittest.skipUnless(os.path.exists(VEC), "the seed's vector file is not here")
-    def test_the_seeds_census_copy_vectors_ask_for_the_copys_set_and_name_its_units(self):
+    def test_a_set_written_from_the_seeds_census_copy_vectors_is_read_whole(self):
+        # tohum/29zc:16-19, the numbers by hand: the set written as tohum/29zd (1) from the cases (a rule's units
+        # from the case's purpose) is read as its 186 rules, each in its units
         with open(VEC, encoding="utf-8") as fh:
             cases = [case for case in json.load(fh) if case["id"].startswith("census_copy.")]
         asked = {}
         for case in cases:
             words = case["cmd"].split()
-            self.assertEqual((words[:4], len(words)), (["python", "-m", "cases.build", "produce"], 6), case["id"])
-            self.assertNotIn(tuple(words[4:]), asked, case["id"])
+            self.assertEqual((words[:5], len(words)), (["python", "-m", "cases.build", "produce", "eslint"], 6), case["id"])
+            self.assertNotIn(words[5], asked, case["id"])
             self.assertEqual(case["purpose"].count("; enabled in: "), 1, case["id"])
             named = case["purpose"].split("; enabled in: ")[1]
             self.assertTrue(named.endswith("."), case["id"])
-            asked[tuple(words[4:])] = frozenset(named[:-1].split(", "))
+            asked[words[5]] = named[:-1].split(", ")
             self.assertEqual(case["changed"]["cmd"], "python -m cases.build produce eslint no-such-rule", case["id"])
-        self.assertEqual(asked, CC.ENABLED_IN)
-        self.assertEqual(set(asked), CC.rules("copy"))
+        candidates = sorted(set().union(*asked.values()))
+        got = CC.of({"id": "t2", "kind": "copy", "unit_candidates": candidates,
+                     "census": LK.census(sorted(asked), asked, vector="census_copy")})
+        self.assertEqual((len(got.rules), got.rules, got.vector), (186, set(got.units), "census_copy"))
+        self.assertEqual(got.units, {("eslint", rule): frozenset(units) for rule, units in asked.items()})
+        self.assertEqual(sorted(sum(unit in units for units in got.units.values()) for unit in candidates),
+                         [103, 127, 130, 182])
+        self.assertEqual([sum(len(units) == n for units in got.units.values()) for n in (4, 3, 2, 1)], [101, 25, 3, 57])
+        # the copy's set is not the toy's (tohum/29za): it holds two rules of it
+        self.assertEqual(got.rules & TOY, {("eslint", "no-var"), ("eslint", "prefer-const")})
 
 
 class Planted(unittest.TestCase):
@@ -559,8 +617,8 @@ class Planted(unittest.TestCase):
         cls.files = capture.toy.tree_files(capture.TREE)
         with open(capture.OUT, encoding="utf-8") as fh:
             cls.fixture = json.load(fh)
-        cls.proposal = CB.propose(cls.files, capture.UNIT["inputs"], SEED, limit=10 ** 9, rules=CC.rules("copy"))
-        cls.core = {rule for _, rule in CC.rules("copy") if "/" not in rule}
+        cls.proposal = CB.propose(cls.files, capture.UNIT["inputs"], SEED, limit=10 ** 9, rules=capture.RULES)
+        cls.enabled = re.findall(r'^ +"([^"\n]+)": "error",$', cls.files["eslint.config.mjs"].decode(), re.M)
 
     def test_each_statement_by_hand(self):
         for operator, line, new in (
@@ -640,12 +698,13 @@ class Planted(unittest.TestCase):
                           for mid, m in self.fixture["mutations"].items()})
         self.assertEqual((self.fixture["lint_cmd"], self.fixture["base"]),
                          (self.capture.UNIT["lint_cmd"], {"tool": "eslint", "violations": []}))
-        # the config is outside the unit's inputs and enables the copy's core rules, each as "error" alone, by
-        # one object that both of its blocks take (modules and scripts); one script turns one rule off for itself
+        # the config is outside the unit's inputs and enables 69 core rules (no plugin's), each once and as
+        # "error" alone, by one object that both of its blocks take (modules and scripts); one script turns one
+        # rule off for itself
         config = self.files["eslint.config.mjs"].decode()
-        self.assertEqual(sorted(re.findall(r'^ +"([^"\n]+)": "error",$', config, re.M)), sorted(self.core))
+        self.assertEqual((len(self.enabled), len(set(self.enabled)), [r for r in self.enabled if "/" in r]), (69, 69, []))
         self.assertEqual((config.count('"error"'), config.count("const rules = {"), config.count("    rules,\n"),
-                          config.count("rules"), config.count("sourceType")), (len(self.core), 1, 2, 3, 2))
+                          config.count("rules"), config.count("sourceType")), (69, 1, 2, 3, 2))
         self.assertEqual(re.findall(r'files: (.*),\n +languageOptions: \{ ecmaVersion: 2024, sourceType: ("\w+"), '
                                     r'globals: \{ console: "readonly" \} \},\n', config),
                          [('["**/*.js"]', '"module"'), ('["**/*.cjs"]', '"commonjs"')])
@@ -692,11 +751,12 @@ class Planted(unittest.TestCase):
                 for op in operators for path, line in words.get(op, self.LET + self.CONST)}
         got = {(m["operator"], m["path"], m["line"]): self.said(mid) for mid, m in self.proposal.items()}
         self.assertEqual(got, want)
-        # every operator of a rule of the copy's set is among them, and each has a place the tool judges valid
+        # every operator of the capture's rules is among them, each has a place the tool judges valid, and the
+        # config enables each one's rule
         valid = {op for (op, _, _), (reasons, _) in got.items() if reasons == []}
-        self.assertEqual({("eslint", op) for op in valid}, CC.rules("copy") & set(CB.rules()))
+        self.assertEqual({("eslint", op) for op in valid}, self.capture.RULES)
         self.assertEqual(valid, set(operators))
-        self.assertLessEqual(valid, self.core)
+        self.assertLessEqual(valid, set(self.enabled))
         # a script statement is valid in scripts alone, and no-dupe-args only in the one without no-redeclare
         for op in self.SCRIPT_ONLY:
             ok = sorted(path for (o, path, _), (reasons, _) in got.items() if o == op and reasons == [])
@@ -731,7 +791,6 @@ class Planted(unittest.TestCase):
             self.assertEqual(produce("produce", "eslint", rule), (0, '{"producible": true}\n'), rule)
         for rule, _, _ in CB.PLANTED:
             self.assertTrue(CB.producible("eslint", rule), rule)
-            self.assertIn(("eslint", rule), CC.rules("copy"), rule)
 
 
 class Judgement(unittest.TestCase):
@@ -1486,7 +1545,7 @@ class LivePath(LY.YazBase):
         objects, commit = TC.target_objects(self.src)
         os.makedirs(os.path.dirname(self.pulled))
         P.write_served(os.path.dirname(self.pulled), ["t1"])
-        summary = {"targets": [dict(LK.TARGET, repo=YW.REPO)]}
+        summary = {"targets": [dict(LK.TARGET, repo=YW.REPO, census=LK.census())]}
         C.assemble(brain.__getitem__, brain_commit, json.dumps(summary).encode(), TC.POLICY, "t1",
                    objects.__getitem__, commit, LK.HEADS["brain/state"],
                    LK.state_files() if state is None else state, None, self.pulled)
@@ -1502,7 +1561,7 @@ class LivePath(LY.YazBase):
         commit = self.cek()
         proposed = P.read(self.pulled).mutations
         # cek proposed from the commit's files, the unit's inputs and the commit as the seed: the default limit
-        self.assertEqual(proposed, CB.propose(FILES, ["pkg"], commit, rules=CC.rules("toy")))
+        self.assertEqual(proposed, CB.propose(FILES, ["pkg"], commit, rules=TOY))
         self.assertEqual(len(proposed), 2)
         runner = LK.RedAs()
         kos = self.hand_over(LK.J.run("kos", {"RUNNER_TEMP": self.temp}, runner=runner))
@@ -1534,7 +1593,7 @@ class LivePath(LY.YazBase):
         shutil.rmtree(os.path.join(self.temp, "out"), ignore_errors=True)
         self.assertEqual(self.cek(dict(LK.state_files(), **{B.STATE_CASES: held})), commit)
         again = P.read(self.pulled).mutations
-        self.assertEqual(again, CB.propose(FILES, ["pkg"], commit, held=[case], rules=CC.rules("toy")))
+        self.assertEqual(again, CB.propose(FILES, ["pkg"], commit, held=[case], rules=TOY))
         self.assertNotIn(valid, again)
         self.assertNotEqual(again, proposed)
 

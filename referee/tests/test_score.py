@@ -21,8 +21,8 @@
 - ``Report``: the fields, the census over the rule set the caller gives (none: no count and never ``PASS``;
   with the units of each rule, tohum/29zc:18-20, a case outside its rule's units makes no rule cased),
   the verdicts in their order, the cases refused;
-- ``Composed``: ``harness.score.params`` of a policy and ``cases.census.rules`` and ``units`` of a target
-  kind are ``report``'s arguments;
+- ``Composed``: ``harness.score.params`` of a policy and ``rules`` and ``units`` of a ``targets[]`` entry's
+  census set (``cases.census.of``) are ``report``'s arguments;
 - ``Live``: from ``çek`` through ``koş`` to ``yaz``'s line: ``harness`` is ``{reason: "no_hunter_run"}`` with
   a case and without (tohum/26q (6)).
 """
@@ -360,15 +360,22 @@ class RefLength(Base):
 
 
 class Composed(Base):
-    """``harness.score.params`` of a policy and ``cases.census.rules`` and ``units`` of a target kind as
-    ``report``'s arguments
-    (no job composes them today: ``Live``)."""
+    """``harness.score.params`` of a policy and ``rules`` and ``units`` of a ``targets[]`` entry's census set
+    (``cases.census.of``, tohum/29zd) as ``report``'s arguments (no job composes them today: ``Live``)."""
 
     K3 = {"class_level": "K3", "property": "p"}
+    TOY_ENTRY = dict(LK.TARGET, census=LK.census())
+    # a second target's own set, made up: two of the toy's rules in both of its units, one rule in each alone
+    UNITS = {"no-var": ["lib/store", "web/mod/hr"], "prefer-const": ["web/mod/hr", "lib/store"],
+             "no-alert": ["web/mod/hr"], "no-debugger": ["lib/store"]}
+    OTHER_ENTRY = dict(LK.TARGET, id="t2", unit_candidates=["lib/store", "web/mod/hr", "unused"],
+                       census=LK.census(sorted(UNITS), UNITS, vector="census_other"))
 
-    def harness(self, policy, findings: list, cases: list, kind: str = "toy") -> dict:
-        return HS.report(observed(self.stamped(findings)), cases, self.snapshot, self.read, census=CC.rules(kind),
-                         enabled_in=CC.units(kind), **HS.params(policy))
+    def harness(self, policy, findings: list, cases: list, entry: dict = TOY_ENTRY) -> dict:
+        census = CC.of(entry)
+        return HS.report(observed(self.stamped(findings)), cases, self.snapshot, self.read,
+                         census=census.rules if census else None, enabled_in=census.units if census else None,
+                         **HS.params(policy))
 
     def policy(self, level="0.900000", **params) -> dict:
         params = dict({"match_window_lines": 1, "evidence_ref_max_lines": 30}, **params)
@@ -380,42 +387,52 @@ class Composed(Base):
         return cases, [finding(c["case_id"], c["touched_paths"][0]["hunks"][0]["start"], rule=c["rule_id"],
                                path=c["touched_paths"][0]["path"]) for c in cases]
 
-    def test_the_census_is_the_target_kinds(self):
+    def test_the_census_is_the_target_entrys(self):
+        self.assertEqual(LK.TOY_RULES, TOY_RULES)
         cases, findings = self.toy_hit()
         toy = self.harness(self.policy(), findings, cases)
         self.assertEqual((toy["report"]["census"], toy["report"]["verdict"], toy["uncased_rules"], toy["outside_rules"]),
                          ({"rules_total": 7, "rules_covered": 7, "misses": 0}, "PASS", [], []))
-        # a case of ``eqeqeq``, which the toy's set does not hold, is named and not counted
+        # a case of ``eqeqeq``, which the entry's set does not hold, is named and not counted
         more = self.harness(self.policy(), findings + self.full_hit()[:1], cases + [FULL[0]])
         self.assertEqual((more["report"]["census"], more["outside_rules"], more["report"]["n"]),
                          ({"rules_total": 7, "rules_covered": 7, "misses": 0}, [["eslint", "eqeqeq"]], 8))
         fewer = self.harness(self.policy(), findings, cases[1:])
         self.assertEqual((fewer["report"]["verdict"], fewer["verdict_reason"], fewer["uncased_rules"]),
                          ("UNMEASURABLE", "rule_without_case", [["eslint", "dot-notation"]]))
-        # a kind with no census vector (tohum/26q (10)): the same cases and findings, no count and no PASS
-        for kind in ("real", "other", None):
-            none = self.harness(self.policy(), findings, cases, kind=kind)
+        # an entry without ``census`` (tohum/29zd (5)), of either kind: the same cases and findings, no count and
+        # no PASS
+        for kind in ("toy", "copy"):
+            none = self.harness(self.policy(), findings, cases, entry=dict(LK.TARGET, kind=kind))
             self.assertEqual((none["hits"], none["report"]["census"], none["report"]["verdict"], none["verdict_reason"]),
                              (7, None, "UNMEASURABLE", "census_vector_absent"), kind)
-            self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind=kind)["report"]["verdict"], "FAIL")
-        # the copy's set (tohum/29zc, 186 rules) holds two of the toy's seven, and these cases lie in no unit of
-        # the copy: the other five rules are named outside the set, the two cases are named misplaced, and no
-        # rule of the set is cased
-        copy = self.harness(self.policy(), findings, cases, kind="copy")
-        self.assertEqual((copy["hits"], copy["report"]["census"], copy["report"]["verdict"], copy["verdict_reason"]),
-                         (7, {"rules_total": 186, "rules_covered": 0, "misses": 0}, "UNMEASURABLE", "rule_without_case"))
-        self.assertEqual(copy["outside_rules"], [["eslint", rule] for rule in TOY_RULES if rule not in ("no-var", "prefer-const")])
-        self.assertEqual(copy["misplaced_cases"], ["t1", "t4"])
-        self.assertEqual(sorted(map(tuple, copy["uncased_rules"])), sorted(CC.rules("copy")))
-        self.assertEqual(self.harness(self.policy(), findings[1:], cases, kind="copy")["report"]["verdict"], "FAIL")
+            self.assertEqual(self.harness(self.policy(), findings[1:], cases, entry=dict(LK.TARGET, kind=kind))["report"]["verdict"],
+                             "FAIL")
+        # an entry whose set is not the page's form gives ``report`` nothing: the reader refuses it
+        with self.assertRaises(CC.Invalid):
+            self.harness(self.policy(), findings, cases, entry=dict(LK.TARGET, census=dict(LK.census(), rules=[])))
+        # the other entry's set holds two of the toy's seven, and these cases lie in no unit of it: the other five
+        # rules are named outside the set, the two cases are named misplaced, and no rule of the set is cased;
+        # the kind changes nothing
+        for kind in ("toy", "copy"):
+            entry = dict(self.OTHER_ENTRY, kind=kind)
+            other = self.harness(self.policy(), findings, cases, entry=entry)
+            self.assertEqual((other["hits"], other["report"]["census"], other["report"]["verdict"], other["verdict_reason"]),
+                             (7, {"rules_total": 4, "rules_covered": 0, "misses": 0}, "UNMEASURABLE", "rule_without_case"))
+            self.assertEqual(other["outside_rules"],
+                             [["eslint", rule] for rule in TOY_RULES if rule not in ("no-var", "prefer-const")])
+            self.assertEqual(other["misplaced_cases"], ["t1", "t4"])
+            self.assertEqual(other["uncased_rules"], [["eslint", rule] for rule in sorted(self.UNITS)])
+            self.assertEqual(self.harness(self.policy(), findings[1:], cases, entry=entry)["report"]["verdict"], "FAIL")
         self.assertEqual((toy["misplaced_cases"], none["misplaced_cases"]), (None, None))
 
-    def test_a_copy_case_counts_in_a_unit_its_rule_is_enabled_in(self):
-        # tohum/29zc:18-20: ``no-alert`` is enabled in the two web modules only, ``no-var`` in all four units
-        tree = os.path.join(self.root, "copy")
-        write_tree(tree, {"libs/storage/a.js": "var a = 1;\nvar b = 2;\n", "web/modules/hr-module/b.js": "var c = 3;\n",
-                          "web/modules/hr-modules/c.js": "var d = 4;\n"})
+    def test_a_case_counts_in_a_unit_the_entry_enables_its_rule_in(self):
+        # tohum/29zc:18-20: the entry enables ``no-alert`` in ``web/mod/hr`` only, ``no-var`` in both units
+        tree = os.path.join(self.root, "other")
+        write_tree(tree, {"lib/store/a.js": "var a = 1;\nvar b = 2;\n", "web/mod/hr/b.js": "var c = 3;\n",
+                          "web/mod/hrs/c.js": "var d = 4;\n"})
         snapshot = LK.snapshot_of(tree)
+        read = CC.of(self.OTHER_ENTRY)
 
         def census(*placed: tuple) -> tuple:
             cases = [case("c%d" % n, line, path=path, rule=rule, group=path.split("/")[0])
@@ -423,16 +440,16 @@ class Composed(Base):
             found = [dict(finding(c["case_id"], c["touched_paths"][0]["hunks"][0]["start"], rule=c["rule_id"],
                                   path=c["touched_paths"][0]["path"]), snapshot_id=snapshot["snapshot_id"]) for c in cases]
             out = HS.report(observed(found), cases, snapshot, lambda path: D._read_regular(tree, path),
-                            census=CC.rules("copy"), enabled_in=CC.units("copy"), **HS.params(self.policy()))
+                            census=read.rules, enabled_in=read.units, **HS.params(self.policy()))
             self.assertEqual((out["hits"], len(out["uncased_rules"]) + out["report"]["census"]["rules_covered"]),
-                             (len(cases), 186))
+                             (len(cases), 4))
             return out["report"]["census"]["rules_covered"], out["misplaced_cases"]
 
-        self.assertEqual(census(("no-var", "libs/storage/a.js", 1), ("no-alert", "web/modules/hr-module/b.js", 1)), (2, []))
-        self.assertEqual(census(("no-var", "libs/storage/a.js", 1), ("no-alert", "libs/storage/a.js", 2)), (1, ["c1"]))
+        self.assertEqual(census(("no-var", "lib/store/a.js", 1), ("no-alert", "web/mod/hr/b.js", 1)), (2, []))
+        self.assertEqual(census(("no-var", "lib/store/a.js", 1), ("no-alert", "lib/store/a.js", 2)), (1, ["c1"]))
         # a directory whose name a unit's name begins is not the unit; a placed case beside a misplaced one cases the rule
-        self.assertEqual(census(("no-alert", "web/modules/hr-modules/c.js", 1)), (0, ["c0"]))
-        self.assertEqual(census(("no-alert", "libs/storage/a.js", 2), ("no-alert", "web/modules/hr-module/b.js", 1)), (1, ["c0"]))
+        self.assertEqual(census(("no-alert", "web/mod/hrs/c.js", 1)), (0, ["c0"]))
+        self.assertEqual(census(("no-alert", "lib/store/a.js", 2), ("no-alert", "web/mod/hr/b.js", 1)), (1, ["c0"]))
 
     def test_each_value_reaches_the_report(self):
         cases, findings = self.toy_hit()

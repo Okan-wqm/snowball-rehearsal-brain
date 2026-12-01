@@ -53,8 +53,8 @@ row's ``words``, ``const``, ``let`` or ``var``, ending in ``;`` with no ``,`` an
 the declared name. ``no-const-assign`` takes a ``const`` line only, ``no-self-assign`` and ``no-cond-assign``
 a ``let`` or ``var`` line only; every other row takes all three. One statement holds a newline
 (``no-unexpected-multiline``'s: the rule reports the start of a second line), so its mutation replaces the
-declaration line by two lines and its violation is on the second. The rows are ESLint core rules of the copy's
-census set (``cases.census``); a new rule of this kind is one row and one capture.
+declaration line by two lines and its violation is on the second. The rows are ESLint core rules, each
+enabled by the rules fixture's config; a new rule of this kind is one row and one capture.
 
 **The script statements** (five of the rows: ``no-delete-var``, ``no-dupe-args``,
 ``no-nonoctal-decimal-escape``, ``no-octal``, ``no-with``). What each plants is a syntax error in strict code,
@@ -76,12 +76,12 @@ parse the file by ``koş`` (as a script statement in a module is, above), every 
 below; a valid judgement is the only thing that makes a mutation a case. What is shown of each operator, and no
 more:
 
-- on the toy fixture every rule of the toy's census has a place the tool's own runs judge valid
+- on the toy fixture every one of the seven rules tohum/29za lists for the toy has a place the tool's own runs judge valid
   (``tests/fixtures/toy-mutations.json``, the capture of ESLint over every place of those seven rules'
   operators in the fixture; ``tests/test_cases.py``);
 - on the rules fixture (``tests/fixtures/rules-repo/``: this brain's own, a module that imports another and
-  two CommonJS scripts, under a config that enables the ESLint core rules of the copy's census at their
-  default options and the global ``console``; one of the scripts turns ``no-redeclare`` off for itself by a
+  two CommonJS scripts, under a config that enables the ESLint core rules written in it (69, the catalog's
+  among them: ``tests/test_cases.py`` ``Planted``) at their default options and the global ``console``; one of the scripts turns ``no-redeclare`` off for itself by a
   comment) every planted statement's operator, ``no-var``'s, ``prefer-const``'s and ``no-import-assign``'s has
   a place ESLint 10.13.0 judges valid: one new violation, of the operator's rule, in the mutation's region
   (on the mutated line; for ``no-unexpected-multiline`` on the second of its two lines), with the other rules
@@ -98,20 +98,19 @@ more:
   ``globalThis`` (the fixture's does, by its ``ecmaVersion``) ``no-undef`` would report beside it; not run.
 
 **The census** (tohum/29za): ``producible(tool, rule_id)`` is whether the catalog holds an operator of that
-pair; the toy's seven census rules (``cases.census``) each have one. Of the copy's census rules (tohum/29zc)
-the catalog holds an operator of ``no-var``, of ``prefer-const``, of ``no-import-assign`` and of each planted
-statement's rule, all ESLint core rules. For every other rule of the copy's set (two core rules that report
-only what their options name, ``no-restricted-imports`` and ``no-restricted-syntax``, and every rule of a
-plugin) the answer is false, which tohum/29za:13 calls a red reason and no smaller denominator; their
-operators are not written, no test holds that answer or their number as right, and the Founder ledger's open
-row keeps the count. ``producible`` says an operator exists, not that a case of the rule can be made on a given
+pair; the seven rules tohum/29za lists for the toy each have one (``tests/test_cases.py``). The catalog's
+other operators are of ``no-import-assign`` and of each planted statement's rule, all ESLint core rules. Which
+rules a target's set holds is the operator's data (tohum/29zd: ``targets[].census``, read by
+``cases.census``), not this module's: for a rule of a set that the catalog holds no operator of (a rule of a
+plugin, a core rule that reports only what its options name) the answer is false, which tohum/29za:13 calls a
+red reason and no smaller denominator; their operators are not written, no test holds that answer or their
+number as right, and the Founder ledger's open row keeps the count. ``producible`` says an operator exists, not that a case of the rule can be made on a given
 target (29za:15-17 asks the valid case at the exit).
 
 **The proposal** (``propose(files, inputs, seed, limit, held, rules)``): ``files`` maps a path to its bytes, ``inputs`` are
 the unit's input paths (``.`` is the whole tree). ``rules`` is the set of ``(tool, rule_id)`` whose operators
-take part: ``loop.cek`` gives the census set of the target's kind (``cases.census.rules``), so an operator of a
-rule the target's set does not hold takes no turn there (on the toy the planted statements and
-``no-import-assign``; on the copy the five of the toy's seven that are not in its set); a pair of the set the catalog has no operator of proposes nothing,
+take part: ``loop.cek`` gives the rules of the target's own census set (``cases.census.of`` of its ``targets[]``
+entry), so an operator of a rule the target's set does not hold takes no turn there; a pair of the set the catalog has no operator of proposes nothing,
 and so does an empty set. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
 in one of ``SUFFIXES`` and is written in ``PLAIN_PATH``'s characters only (a path git would quote in a diff
 header is left out); the file is UTF-8; the line ends in a newline, holds no carriage return, and the operator

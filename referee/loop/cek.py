@@ -93,9 +93,11 @@ for the tree is the commit the tree was read from. Nothing here reads the networ
   commit's id as the seed, and the rows of ``state``'s dev case set (``target.branches.STATE_CASES``,
   ``cases.store.held``; none when the head has no such file) as the cases held, so the proposal goes first to
   the rules the set has no case of and passes over the places it has (``cases.build``, "The proposal"), and
-  the census rule set of the target's ``kind`` (``cases.census.rules``) as the rules proposed: an operator of
-  a rule outside that set takes no turn (the set is one of the kind, not of a unit: a rule the copy enables
-  in one unit is still proposed in the files of another);
+  the rules of the target's own census set (tohum/29zd: its ``targets[]`` entry's ``census``, read by
+  ``cases.census.of``; the entry's ``kind`` selects nothing) as the rules proposed: an operator of a rule
+  outside that set takes no turn, and for an entry without ``census`` nothing is proposed (the set is one of
+  the target, not of a unit: a rule the entry enables in one unit is still proposed in the files of another);
+  ``census_invalid``: the entry's ``census`` is not the page's form (``cases.census``);
   ``cases_invalid``: that file is no case set (D1's ``loop.state.verify`` refuses such a head before this is
   called; said again here for a caller that did not verify); the proposal is the artifact's ``mutations.json`` (``loop.pulled``, "Mutations"),
   which ``kos`` runs and ``yaz`` judges (``cases.build``).
@@ -180,6 +182,12 @@ def targets(summary: bytes) -> tuple[list[dict], list[str]]:
     if not all(isinstance(t, dict) and t.get("kind") in KINDS for t in entries):
         reasons.append("target_kind_invalid")
     return ([], reasons) if reasons else (entries, [])
+
+
+def _census_rules(target: dict | None) -> frozenset[tuple[str, str]]:
+    """The rules of this entry's census set (``cases.census.of``); none for no entry or an entry without one."""
+    census = CC.of(target) if target else None
+    return census.rules if census else frozenset()
 
 
 def _candidates(brain: G.Source, commit: str,
@@ -350,7 +358,9 @@ def assemble(brain: G.Source, brain_commit: str, summary: bytes, policy: bytes, 
         cases = state.get(B.STATE_CASES, b"") if isinstance(state, dict) else b""
         mutations = CB.propose(made.files, _inputs(units), commit,
                                held=CS.held(cases if isinstance(cases, bytes) else b""),
-                               rules=CC.rules(target.get("kind")) if target else ())
+                               rules=_census_rules(target))
+    except CC.Invalid as exc:
+        reasons += exc.reasons
     except CS.Broken:
         reasons.append("cases_invalid")
     except P.PulledError as exc:

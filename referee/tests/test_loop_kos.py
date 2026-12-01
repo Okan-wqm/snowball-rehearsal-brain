@@ -72,6 +72,14 @@ TREE = {
     "pkg/red.py": "raise SystemExit(1)\n", "pkg/green.py": "raise SystemExit(0)\n",
 }
 TARGET = {"id": "t1", "kind": "toy", "excluded_paths": [], "unit_candidates": []}
+# tohum/29za: the toy's seven census rules, as the page lists them
+TOY_RULES = ("dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda")
+
+
+def census(rules=TOY_RULES, units: dict | None = None, vector: str = "census") -> dict:
+    """A ``targets[].census`` (tohum/29zd (1)) of these ESLint rules; with ``units``, each rule's units."""
+    return {"tool": "eslint", "vector": vector,
+            "rules": [dict({"rule_id": rule}, **({"units": units[rule]} if units is not None else {})) for rule in rules]}
 HEADS = {"brain/state": "a" * 40, "brain/integration": "b" * 40}
 
 

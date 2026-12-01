@@ -508,7 +508,7 @@
   {
    "id": "cek_proposes_nothing",
    "file": "loop/cek.py",
-   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=CC.rules(target.get(\"kind\")) if target else ())",
+   "old": "        mutations = CB.propose(made.files, _inputs(units), commit,\n                               held=CS.held(cases if isinstance(cases, bytes) else b\"\"),\n                               rules=_census_rules(target))",
    "new": "        mutations = {}",
    "tests": [
     "test_cases.LivePath",
@@ -705,84 +705,111 @@
    ]
   },
   {
-   "id": "toy_census_without_a_rule",
+   "id": "census_null_read_as_absent",
    "file": "cases/census.py",
-   "old": "\"operator-assignment\", \"prefer-const\", \"prefer-template\",\n        \"yoda\")),",
-   "new": "\"operator-assignment\", \"prefer-const\", \"prefer-template\")),",
+   "old": "    if \"census\" not in entry:\n",
+   "new": "    if entry.get(\"census\") is None:\n",
    "tests": [
-    "test_cases.Census"
+    "test_cases.Reader"
    ]
   },
   {
-   "id": "census_of_the_toy_for_any_kind",
+   "id": "census_with_another_key_accepted",
    "file": "cases/census.py",
-   "old": "    return RULES.get(kind) if isinstance(kind, str) else None",
-   "new": "    return RULES[\"toy\"]",
+   "old": "set(census) == KEYS",
+   "new": "set(census) >= KEYS",
    "tests": [
-    "test_cases.Census"
+    "test_cases.Reader"
    ]
   },
   {
-   "id": "copy_census_without_a_rule",
+   "id": "census_rule_with_another_key_accepted",
    "file": "cases/census.py",
-   "old": "\"no-alert\", \"react-hooks/rules-of-hooks\",)),",
-   "new": "\"react-hooks/rules-of-hooks\",)),",
+   "old": "    if not all(set(row) == keys and _word(row[\"rule_id\"]) for row in rows):",
+   "new": "    if not all(set(row) >= keys and _word(row[\"rule_id\"]) for row in rows):",
    "tests": [
-    "test_cases.Census"
+    "test_cases.Reader"
    ]
   },
   {
-   "id": "copy_census_rule_in_two_groups",
+   "id": "census_rule_twice_read",
    "file": "cases/census.py",
-   "old": "\"aquaculture/no-unpinned-ssrf-fetch\",)),",
-   "new": "\"aquaculture/no-unpinned-ssrf-fetch\", \"no-alert\",)),",
-   "tests": [
-    "test_cases.Census"
-   ]
-  },
-  {
-   "id": "copy_census_group_in_other_units",
-   "file": "cases/census.py",
-   "old": "    ((\"libs/storage\", \"platform/libs/outbox\",), (",
-   "new": "    ((\"libs/storage\", \"web/modules/hr-module\",), (",
-   "tests": [
-    "test_cases.Census"
-   ]
-  },
-  {
-   "id": "copy_census_the_catalogs_two_rules",
-   "file": "cases/census.py",
-   "old": "    \"copy\": frozenset(ENABLED_IN),",
-   "new": "    \"copy\": frozenset((\"eslint\", rule) for rule in (\"no-var\", \"prefer-const\")),",
-   "tests": [
-    "test_score.Composed"
-   ]
-  },
-  {
-   "id": "copy_census_absent",
-   "file": "cases/census.py",
-   "old": "    \"copy\": frozenset(ENABLED_IN),\n",
+   "old": "    if len(set(ids)) != len(ids):\n        raise Invalid()\n",
    "new": "",
    "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_units_in_later_rules_only_read",
+   "file": "cases/census.py",
+   "old": "    if not all(set(row) == keys and _word(row[\"rule_id\"]) for row in rows):",
+   "new": "    if not all({\"rule_id\"} <= set(row) <= {\"rule_id\", \"units\"} and _word(row[\"rule_id\"]) for row in rows):",
+   "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_units_outside_the_candidates_read",
+   "file": "cases/census.py",
+   "old": "isinstance(unit, str) and unit in known for unit",
+   "new": "isinstance(unit, str) for unit",
+   "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_units_of_no_unit_read",
+   "file": "cases/census.py",
+   "old": "isinstance(row[\"units\"], list) and row[\"units\"]\n",
+   "new": "isinstance(row[\"units\"], list)\n",
+   "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_tool_not_the_entrys",
+   "file": "cases/census.py",
+   "old": "frozenset((census[\"tool\"], rule) for rule in ids), None)",
+   "new": "frozenset((\"eslint\", rule) for rule in ids), None)",
+   "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_vector_of_any_type",
+   "file": "cases/census.py",
+   "old": "_word(census[\"tool\"]) and _word(census[\"vector\"])):",
+   "new": "_word(census[\"tool\"])):",
+   "tests": [
+    "test_cases.Reader"
+   ]
+  },
+  {
+   "id": "census_units_not_given_to_the_scorer",
+   "file": "cases/census.py",
+   "old": "frozenset(units), units)",
+   "new": "frozenset(units), None)",
+   "tests": [
     "test_score.Composed"
    ]
   },
   {
-   "id": "census_units_for_any_kind",
-   "file": "cases/census.py",
-   "old": "    return ENABLED_IN if isinstance(kind, str) and kind == \"copy\" else None",
-   "new": "    return ENABLED_IN",
+   "id": "cek_reads_an_invalid_census_as_none",
+   "file": "loop/cek.py",
+   "old": "    except CC.Invalid as exc:\n        reasons += exc.reasons\n",
+   "new": "    except CC.Invalid:\n        pass\n",
    "tests": [
-    "test_cases.Census"
+    "test_loop_cek.CekJob.test_the_proposal_is_of_the_entrys_own_census"
    ]
   },
   {
-   "id": "census_units_of_no_kind",
-   "file": "cases/census.py",
-   "old": "    return ENABLED_IN if isinstance(kind, str) and kind == \"copy\" else None",
-   "new": "    return None",
+   "id": "cek_census_by_kind",
+   "file": "loop/cek.py",
+   "old": "    census = CC.of(target) if target else None\n",
+   "new": "    census = CC.of(target) if target and target.get(\"kind\") == \"toy\" else None\n",
    "tests": [
-    "test_score.Composed"
+    "test_loop_cek.CekJob.test_the_proposal_is_of_the_entrys_own_census"
    ]
   },
   {
@@ -905,17 +932,8 @@
   {
    "id": "cek_proposes_every_operator_of_the_catalog",
    "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
+   "old": "                               rules=_census_rules(target))",
    "new": "                               rules=CB.rules())",
-   "tests": [
-    "test_loop_cek.CekJob"
-   ]
-  },
-  {
-   "id": "cek_proposes_the_toys_rules_on_every_kind",
-   "file": "loop/cek.py",
-   "old": "                               rules=CC.rules(target.get(\"kind\")) if target else ())",
-   "new": "                               rules=CC.rules(\"toy\"))",
    "tests": [
     "test_loop_cek.CekJob"
    ]

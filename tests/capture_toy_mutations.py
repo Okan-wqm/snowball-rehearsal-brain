@@ -5,8 +5,8 @@ The toy is the Founder's own fixture; this script runs the toy's lint on a copy 
 target. It copies ``tests/fixtures/toy-repo/`` to a fresh directory, links the given ``node_modules`` (installed
 from the toy's lock with ``npm ci --ignore-scripts``) into the unit, runs the recipe's ``lint_cmd``
 (``targets/toy/units.json``, one source for the command) on the base tree, then for every place of every
-operator of the toy's census rules (``cases.build.propose`` with no limit over the unit's inputs and
-``cases.census.rules("toy")``, the proposal ``loop.cek`` asks for a toy) applies the mutation's diff with the
+operator of the toy's seven census rules (``RULES``, as tohum/29za lists them: ``cases.build.propose`` with
+no limit over the unit's inputs and those rules) applies the mutation's diff with the
 referee's own ``gate.diffguard.apply``, runs the same command and puts the file back. Each output is read into
 the gate's run record by ``runner.lint_record.record``, the reader ``koş`` uses.
 
@@ -34,12 +34,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "referee"))
 
 from cases import build as CB  # noqa: E402
-from cases import census  # noqa: E402
 from gate import diffguard  # noqa: E402
 from runner import lint_record  # noqa: E402
 
 TOY = os.path.join(ROOT, "tests", "fixtures", "toy-repo")
 OUT = os.path.join(ROOT, "tests", "fixtures", "toy-mutations.json")
+# tohum/29za: the toy's seven census rules, as the page lists them
+RULES = frozenset(("eslint", rule) for rule in (
+    "dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda"))
 
 
 def recipe() -> dict:
@@ -116,7 +118,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1 or not os.path.isdir(argv[0]):
         sys.stderr.write("usage: python3 tests/capture_toy_mutations.py NODE_MODULES\n")
         return 2
-    write(OUT, capture(TOY, recipe(), argv[0], census.rules("toy")))
+    write(OUT, capture(TOY, recipe(), argv[0], RULES))
     return 0
 
 

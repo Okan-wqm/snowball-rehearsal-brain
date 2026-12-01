@@ -83,13 +83,13 @@ without them is read as an observation whatever else it holds. ``report`` holds 
   vectors (tohum/26q (10); the caller's: a list or set of distinct pairs of strings, at least one and all of one tool, else ``Unusable``
   ``census_invalid``: a set of no rule would be a ``PASS`` with nothing counted, and the page's denominator is
   per tool while 26b's ``census`` holds one count, so a set of two tools has no stated report;
-  ``cases.census.rules`` gives a target kind's). ``rules_total`` is the size of that set;
+  ``cases.census.of`` reads a target's as ``rules``). ``rules_total`` is the size of that set;
   ``rules_covered`` its rules with a case and no case missed; ``misses`` the cases not hit, of any rule. A case
   of a rule outside the set adds nothing to ``rules_total`` or ``rules_covered`` and is a case everywhere else
   (``n``, ``recall``, ``misses``, the verdict's miss). ``null`` for any other class, and ``null`` without a set
   (``census`` ``None``: a target with no census vector has no count). With ``enabled_in`` (tohum/29zc:18-20:
-  a rule's cases are asked for in the units the rule is enabled in; the caller's, ``cases.census.units`` gives
-  a target kind's: a dict of exactly the set's pairs, each to a non-empty list, tuple, set or frozenset of
+  a rule's cases are asked for in the units the rule is enabled in; the caller's, ``cases.census.of`` reads
+  a target's as ``units``: a dict of exactly the set's pairs, each to a non-empty list, tuple, set or frozenset of
   unit paths, a path a non-empty string, else ``census_invalid``; so is one given without a set) a case of a
   rule of the set is *placed* when it has a touched path the hit rule reads and every such path is a unit of
   its rule or lies under one (``unit/...``), and only a placed case makes its rule cased or covered: a case
@@ -132,7 +132,7 @@ Out of scope, stated:
 - ``precision``, ``precision_lb``, ``unresolved`` (they need the triage of findings that hit no case: the panel
   and the oracle, later parties), ``cost_usd``, ``value_per_usd`` (the cost of a hunter's run: P2);
 - the census of K4 (tohum/26m "Puanlama" 4: stage 3's);
-- which rule set is a target's (``cases.census``), and whether the library can make a case of each of its
+- which rule set is a target's (the operator's ``targets[].census``, tohum/29zd; ``cases.census`` reads it), and whether the library can make a case of each of its
   rules (``cases.build produce``): nothing here reads the library's catalog;
 - where ``alpha``, ``window`` and ``ref_max_lines`` come from: the caller's (``params(policy)`` below reads
   them from a policy); ``stage_params.census_min_groups`` (tohum/26h: the exit sample's,
