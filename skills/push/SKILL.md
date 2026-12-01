@@ -58,7 +58,10 @@ line of a report pushed without a run; founder ledger f1359 onward).
 6. Commit. Then `python3 tests/prepush.py check -j 3`: ok only when the committed tree is the stamped tree, the
    ledger only grew and the push's size is `fits` by `tests/push_size.py` (`size` in its line); it runs again
    the commands that read the ledger. Push only on `"ok": true`. Any reason it
-   prints is the next thing to repair; a changed file means step 4 again.
+   prints is the next thing to repair; a changed file means step 4 again. A push that changes
+   `exit-request.json` has one more check after the commit and before the push:
+   `python3 tests/exit_ready.py check --batch <batch> -j 3` prints `"ready": true`, and its `not_read` is read
+   (the conditions of the exit no command here reads; P1's first request was refused by one, f2516).
 
 What a green check does not say is in the docstrings of `tests/prepush.py` and `tests/run_like_referee.py`
 (this machine is not the referee's sandbox; the vectors' expected values are not here).
