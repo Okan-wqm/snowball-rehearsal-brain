@@ -42,7 +42,8 @@ by one; a "code line" below is one whose first non-blank text is not ``import``,
   default import (``import name from``, ``import name,``) or the first name in braces written without ``as``
   (``import { name,``, ``import { name }``) gets `` name = 0;`` after it, on the same line. An import of a
   namespace (``* as``), of a renamed first name, of types (``import type``), for effect alone, over several
-  lines, or with anything after its ``;`` has no place.
+  lines, with a ``;`` before its last one (in the module's name, say), or with anything after its ``;`` has no
+  place.
 
 **The planted statements** (``PLANTED``, rows ``(rule_id, words, statement)``; ``_planted`` makes each
 row's operator, whose id is the rule's). One mechanism for a rule whose violation is a statement that can
@@ -59,8 +60,9 @@ census set (``cases.census``); a new rule of this kind is one row and one captur
 ``no-nonoctal-decimal-escape``, ``no-octal``, ``no-with``). What each plants is a syntax error in strict code,
 so the rule can report it only in a file the tool parses as a script that is not strict; in a module the tool
 gives a parse error and no violation. Their operators take the same lines of the same files as every other
-row's: nothing here knows how the target's configuration parses a file, and the judgement refuses the
-mutation where it is a parse error (``koş`` does not verify a run whose lint output is fatal). So on a tree
+row's: nothing here knows how the target's configuration parses a file, and where the mutation is a parse
+error ``koş`` refuses it (a lint output that is fatal is no run: ``lint_output:fatal:<path>``) and ``build``
+carries that reason (``kos:<reason>``); the judgement does not see it. So on a tree
 with no such file these five never make a case and their turns in a proposal are spent; no filter is built.
 ``no-dupe-args``'s statement breaks ``no-redeclare`` too wherever that rule is on (ESLint reports a name
 declared twice as a parameter under both), so there it is refused as two violations and is valid only where
@@ -81,8 +83,9 @@ only thing that makes a mutation a case. What is shown of each operator, and no 
   comment) every planted statement's operator, ``no-var``'s, ``prefer-const``'s and ``no-import-assign``'s has
   a place ESLint 10.13.0 judges valid: one new violation, of the operator's rule, in the mutation's region
   (on the mutated line; for ``no-unexpected-multiline`` on the second of its two lines), with the other rules
-  on. For a script statement that place is in a script, and each of its places in the module is a parse
-  error; ``no-dupe-args``'s one valid place is in the script without ``no-redeclare``. ``tests/test_cases.py``
+  on; ``no-dupe-args``'s alone has none with all of them on: its one valid place is in the script without
+  ``no-redeclare``, and in the script that has every rule it is refused as two violations. For a script
+  statement the valid place is in a script, and each of its places in the module is a parse error. ``tests/test_cases.py``
   (``Planted``) holds the whole table: every place of the fixture, valid or with its reason
   (``tests/fixtures/rule-mutations.json``, ``tests/capture_rule_mutations.py``);
 - on any other tree, under another config, another version of the tool, a rule's options, a plugin's rules
@@ -105,8 +108,8 @@ target (29za:15-17 asks the valid case at the exit).
 **The proposal** (``propose(files, inputs, seed, limit, held, rules)``): ``files`` maps a path to its bytes, ``inputs`` are
 the unit's input paths (``.`` is the whole tree). ``rules`` is the set of ``(tool, rule_id)`` whose operators
 take part: ``loop.cek`` gives the census set of the target's kind (``cases.census.rules``), so an operator of a
-rule the target's set does not hold takes no turn there (on the toy the planted statements; on the copy the
-five of the seven that are not in its set); a pair of the set the catalog has no operator of proposes nothing,
+rule the target's set does not hold takes no turn there (on the toy the planted statements and
+``no-import-assign``; on the copy the five of the toy's seven that are not in its set); a pair of the set the catalog has no operator of proposes nothing,
 and so does an empty set. A place is (operator, path, line) where: the path is one of ``inputs`` or under one, ends
 in one of ``SUFFIXES`` and is written in ``PLAIN_PATH``'s characters only (a path git would quote in a diff
 header is left out); the file is UTF-8; the line ends in a newline, holds no carriage return, and the operator

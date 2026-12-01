@@ -139,7 +139,7 @@ ALL = {
 OPERATORS = ("no-var", "prefer-const", "yoda", "operator-assignment")      # those with a place in FILES
 
 
-# The seven operators written one by one (``cases.build``), the toy's census rules: ``propose`` below is the
+# The seven operators of the toy's census rules (``cases.build``): ``propose`` below is the
 # proposal of a target whose rule set is these seven, and ``Proposal`` reads that one; ``Planted`` reads the
 # planted statements' operators.
 RULES = ("dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda")
@@ -336,7 +336,7 @@ class Proposal(unittest.TestCase):
             CB.propose(FILES, ["pkg"], SEED)
 
 
-# tohum/29za: the toy's census rules, as the page lists them; the operators written one by one are these.
+# tohum/29za: the toy's census rules, as the page lists them; each has an operator written by itself.
 CENSUS = ("dot-notation", "no-var", "object-shorthand", "operator-assignment", "prefer-const", "prefer-template", "yoda")
 BRAIN = os.path.dirname(REFEREE)
 VEC = "/vec/cases.json"
@@ -604,9 +604,11 @@ class Planted(unittest.TestCase):
                 ("no-debugger", "const a = 1; // b"), ("no-debugger", "export const a = 1;"),
                 ("no-const-assign", "let a = 1;"), ("no-const-assign", "var a = 1;"),
                 ("no-self-assign", "const a = 1;"), ("no-cond-assign", "const a = 1;"),
-                # no-import-assign: a namespace, a renamed first name, types, an effect, an import cut by the
-                # line's end, text after the ``;``, no ``;``, and lines that are no import declaration
+                # no-import-assign: a namespace, a renamed first name, a ``;`` in the module's name, types, an
+                # effect, an import cut by the line's end, text after the ``;``, no ``;``, and lines that are no
+                # import declaration
                 ("no-import-assign", 'import * as n from "m";'), ("no-import-assign", 'import { a as b } from "m";'),
+                ("no-import-assign", 'import X from "a;b";'),
                 ("no-import-assign", 'import type X from "m";'), ("no-import-assign", 'import { type X } from "m";'),
                 ("no-import-assign", 'import "m";'), ("no-import-assign", "import {"),
                 ("no-import-assign", 'import X from "m"; // c'), ("no-import-assign", 'import X from "m"'),

@@ -30,9 +30,9 @@ its cases ask for, and the copy's units to the ones each case's purpose names (t
 file is the seed's, not this tree's, so without it a wrong rule id that keeps the numbers is not caught).
 
 Open, against tohum/29za:13 ("vektördeki bir kuralı düşüren katalog ... kırmızı bir nedendir"): the library's
-catalog (``cases.build``) holds an operator of a part of the copy's rules only (``no-var``, ``prefer-const`` and
-the core rules of its planted statements); the ``census_copy`` cases of the others (the rest of the core rules
-and every plugin's rule) ask ``produce`` for a rule it answers false for. No test here holds that answer as
+catalog (``cases.build``) holds an operator of a part of the copy's rules only (``no-var``, ``prefer-const``,
+``no-import-assign`` and the core rules of its planted statements); the ``census_copy`` cases of the others (the
+core rules ``cases.build`` names as left and every plugin's rule) ask ``produce`` for a rule it answers false for. No test here holds that answer as
 right, and the vector test of the copy does not run the cases' commands as the toy's does (it would be red on
 each of them); a copy's report over this set is not ``PASS`` while a rule has no case.
 
